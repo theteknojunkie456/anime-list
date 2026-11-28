@@ -4292,6 +4292,13 @@ body.no-party #partyPill:not(.on){display:none!important;}
 /* Friends button: shows only on the public web build (where parties are hidden). */
 .friend-only{display:none;}
 body.no-party .friend-only{display:flex;}
+/* PUBLIC v1 = THE TRACKER. Lists, airing times, notifications, recommendations,
+   import, sync, friends, and where-to-watch links to official services. The
+   in-app player, Read now, custom streaming sources and AI chat are the official
+   app's and a private host's, not the public web's. Same shape as the party
+   split above: every way in is hidden here, and each handler refuses as well, so
+   neither a stale button nor a deep link reaches a feature this build lacks. */
+body.v1public .v1-cut{display:none!important;}
 /* Friends-recommend cards + notes, tinted in the sender's colour (--fc). */
 .rec-card .rec-wrap{outline:2px solid var(--fc);outline-offset:-2px;border-radius:14px;position:relative;}
 /* Two layers in the same box: the title's initial underneath, the cover over it,
@@ -5894,7 +5901,7 @@ body.recsel .pcard{position:relative;}
   <button class="nbtn on" id="nav-home" data-tip="Home" onclick="goHome()"><span><i data-ic="home"></i></span><small>Home</small></button>
   <button class="nbtn" id="nav-stats" data-tip="Stats" onclick="openStats()"><span><i data-ic="chart"></i></span><small>Stats</small></button>
   <button class="nbtn add" id="nav-add" data-tip="Add a title" aria-label="Add a title" onclick="openSheet_add()"><i data-ic="plus"></i></button>
-  <button class="nbtn" id="nav-sources" data-tip="Sources" onclick="openSources(1)"><span><i data-ic="play"></i></span><small>Sources</small></button>
+  <button class="nbtn v1-cut" id="nav-sources" data-tip="Sources" onclick="openSources(1)"><span><i data-ic="play"></i></span><small>Sources</small></button>
   <button class="nbtn" id="nav-settings" data-tip="Settings" onclick="openSheet('settingsSheet')"><span><i data-ic="settings"></i></span><small>Settings</small></button>
   <button class="nbtn rail-fold" id="nav-fold" data-tip="Collapse" onclick="toggleRail()" aria-label="Collapse the sidebar"><span><i data-ic="chevron-left"></i></span></button>
 </div>
@@ -6042,7 +6049,7 @@ body.recsel .pcard{position:relative;}
   </div>
   <div class="ai-tabs">
     <button class="aitab on" id="at-rec" onclick="setAITab('rec')"><i data-ic="bulb"></i> Suggest</button>
-    <button class="aitab" id="at-chat" onclick="setAITab('chat')"><i data-ic="message"></i> Chat</button>
+    <button class="aitab v1-cut" id="at-chat" onclick="setAITab('chat')"><i data-ic="message"></i> Chat</button>
     <button class="aitab" id="at-rank" onclick="setAITab('rank')"><i data-ic="trophy"></i> Rank</button>
   </div>
   <div class="aipanel on" id="ap-rec">
@@ -16713,6 +16720,9 @@ function openSheet(id){
   // Watch parties live only in the official app. On the public web build there's
   // no way in — the entry buttons are hidden (body.no-party) and this is the backstop.
   /* party sheet works on web now — browser can join + watch a broadcast */
+  // The v1 backstop: these three are the front doors of features the public
+  // build does not ship, so they do not open however they were reached.
+  if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC&&(id==='sourceSheet'||id==='srcOfferSheet'||id==='keySheet'))return;
   closeAll();
   // AFTER closeAll, never before: closeAll clears the two-pane state, so setting
   // it in openDetail() meant openSheet immediately undid it. The class belongs
@@ -17774,6 +17784,11 @@ const IS_NATIVE=/WatchListNative/i.test(navigator.userAgent||'');
 // Public web build = pure tracker: hide every party entry point. Only the official
 // app (WatchListNative UA) shows parties. CSS keys off body.no-party.
 if(!IS_NATIVE){try{document.body.classList.add('no-party');}catch(e){}}
+// v1 ships publicly as the tracker alone. The official app (native UA) and a
+// private host keep everything; the public web build drops the player, Read now,
+// custom streaming sources and AI chat. Nothing is deleted -- one flag decides.
+const V1_PUBLIC=!IS_NATIVE&&!isPrivateHost(location.hostname);
+if(V1_PUBLIC){try{document.body.classList.add('v1public');}catch(e){}}
 // The broadcast runs in a separate process with its own storage, so unless it is
 // handed this page's party identity it joins the room as a SECOND member — and
 // then `sharing` comes back as an id this page does not recognise, so the host
@@ -20238,7 +20253,7 @@ function renderSettings(){
       <div class="set-tile-h">Cloud backup</div>
       <div class="set-tile-p">${escH(backupStatusLine())}</div>
     </button>
-    <button class="set-tile" onclick="openSources(0)">
+    <button class="set-tile v1-cut" onclick="openSources(0)">
       <div class="set-tile-ic">${icon('play')}</div>
       <div class="set-tile-h">Sources</div>
       <div class="set-tile-p">Where Watch and Read open</div>
@@ -23163,7 +23178,9 @@ function renderWatch(){
   const streams=a.streams||[];
   const prio=s=>{const k=s.site.toLowerCase();return subHas(k)?0:(s.free?1:2);};
   const avail=streams.slice().sort((x,y)=>prio(x)-prio(y)).map(s=>{const k=s.site.toLowerCase();return {label:s.site,url:s.url,site:k,kind:subHas(k)?'mine':(s.free?'free':'sub'),exact:true};});
-  const mine=customServices().map(s=>({label:s.name,url:customServiceURL(s,a),site:s.name.toLowerCase(),kind:'yours',exact:false}));
+  // Custom sites are a source the public v1 does not carry; the official links
+  // below (and the free-to-watch presets) are the whole of its "where to watch".
+  const mine=(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC)?[]:customServices().map(s=>({label:s.name,url:customServiceURL(s,a),site:s.name.toLowerCase(),kind:'yours',exact:false}));
   // Admin-recommended services (network-wide picks) — templated like a custom
   // service so tokens/search paths fill in the same way. Skipped if the admin's
   // pick is a service the member already added by hand (no duplicate row).
@@ -23171,7 +23188,7 @@ function renderWatch(){
   // Admin-recommended (network-wide) sources are a WEB-only surface. The native app
   // must not present unofficial third-party sources (App Store policy), so on iOS this
   // stays empty and the "Recommended" section never renders — the two-version split.
-  const reco=IS_NATIVE?[]:adminSources().filter(s=>!mineKeys.has(srcKey(s.name))).map(s=>({label:s.name,url:customServiceURL(s,a),site:s.name.toLowerCase(),kind:'reco',exact:false}));
+  const reco=(IS_NATIVE||(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC))?[]:adminSources().filter(s=>!mineKeys.has(srcKey(s.name))).map(s=>({label:s.name,url:customServiceURL(s,a),site:s.name.toLowerCase(),kind:'reco',exact:false}));
   const cat=WATCH_PRESETS.map(p=>({label:p.name,url:fillURL(p.url,a),site:p.name.toLowerCase(),kind:'search',exact:false}));
   // Hidden sources are gone from every show; renames apply everywhere at once.
   const dress=list=>list.filter(o=>!isHiddenSrc(o.label)).map(o=>({...o,label:srcLabel(o.label)}));
@@ -23243,7 +23260,9 @@ function openYT(target,label){
   // chrome, which is what a review or a rights-holder complaint lands on. The
   // native build hands off instead: same destination, their browser, their
   // session. The web build is untouched.
-  if(typeof IS_NATIVE!=='undefined'&&IS_NATIVE&&target){ openExternal(target); return true; }
+  // and the public web build hands off for the same reason the native one does:
+  // v1 presents no video in its own chrome, it points at who has the licence.
+  if(target&&((typeof IS_NATIVE!=='undefined'&&IS_NATIVE)||(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC))){ openExternal(target); return true; }
   if(!v||!f||!target)return false;
   if(t)t.textContent=label||'Watch';
   // Same sandbox the main player uses. embedTarget() can hand this a private
@@ -26011,6 +26030,9 @@ function renderStatsSheet(){
 
 // ─── AI ─────────────────────────────────────────────────────────────────────
 function setAITab(t){
+  // Suggest and Rank stay in v1 -- they are what For You runs on. Only the chat
+  // goes, so a public build asked for it lands on Suggest instead of a blank tab.
+  if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC&&t==='chat')t='rec';
   curAITab=t;
   ['rec','chat','rank'].forEach(x=>{
     document.getElementById(`at-${x}`).classList.toggle('on',x===t);

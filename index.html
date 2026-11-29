@@ -4299,6 +4299,10 @@ body.no-party .friend-only{display:flex;}
    split above: every way in is hidden here, and each handler refuses as well, so
    neither a stale button nor a deep link reaches a feature this build lacks. */
 body.v1public .v1-cut{display:none!important;}
+/* Read now is cut from v1, and its buttons are generated in half a dozen places
+   -- the detail sheet, the chapter list, the home rails. Matching the handler by
+   name catches every one of them, including any written later. */
+body.v1public [onclick*="readManga"]{display:none!important;}
 /* Friends-recommend cards + notes, tinted in the sender's colour (--fc). */
 .rec-card .rec-wrap{outline:2px solid var(--fc);outline-offset:-2px;border-radius:14px;position:relative;}
 /* Two layers in the same box: the title's initial underneath, the cover over it,
@@ -20904,6 +20908,10 @@ function framesHere(){ return !(typeof IS_NATIVE!=='undefined'&&IS_NATIVE); }
 async function watchAnime(id,epArg){
   const a=anime.find(x=>x.id===id); if(!a) return;
   if(kindOf(a)!=='watch'||!a.aniId){toast('Watch is for anime only');return;}
+  // v1 public has no player and no sources to set, so everything below this is a
+  // dead end here -- it would ask for a source and then refuse to open the sheet
+  // that sets one. Watch means "where can I watch this": the official links.
+  if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC){ try{ routeFree(a); }catch(e){} return; }
   if((noSourceMode()||!effectiveSource(a)&&!freeDefault())&&!(a.srcUrl&&String(a.srcUrl).trim())){showNoSourcePrompt();return;}   // no source chosen (and no per-title pin) → prompt
   const reqEp=(epArg>0?epArg:0);   // a specific episode (from the episode list) or 0 = "next up"
   // One request, the first time this show is watched, so the address below can
@@ -21423,6 +21431,10 @@ function readURL(a,chArg){
 }
 async function readManga(id,chArg){
   const a=anime.find(x=>x.id===id); if(!a) return;
+  // v1 public does not carry the reader. The buttons are hidden above; this is
+  // the backstop, and it stays silent -- there is nothing useful to offer here,
+  // and a toast about a missing feature only advertises it.
+  if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC)return;
   if(kindOf(a)!=='read'){toast('Read is for your reading list');return;}
   pvReturnId=id;
   const ch=(chArg>0?chArg:0);

@@ -37,6 +37,12 @@ has("(IS_NATIVE||(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC))?[]:adminSources()"
 has("(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC))){ openExternal(target); return true; }",
   'nothing is framed: the public build hands off to whoever holds the licence');
 
+has('body.v1public [onclick*="readManga"]{display:none!important;}',
+  'every Read now button is hidden, wherever it was generated');
+has("V1_PUBLIC)return;", 'and readManga itself refuses, silently');
+has("V1_PUBLIC){ try{ routeFree(a); }catch(e){} return; }",
+  'Watch goes straight to the official links instead of asking for a source');
+
 // ── what v1 KEEPS must not have been cut by mistake ─────────────────────────
 for (const [needle, what] of [
   ['WATCH_PRESETS', 'the free-to-watch presets'],

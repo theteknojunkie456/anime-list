@@ -6218,6 +6218,16 @@ body.recsel .pcard{position:relative;}
      bottom of a mostly empty sheet, which is a menu pretending to be a screen.
      They are the two halves of everything social in the app, so they get equal
      weight and enough size to hit without aiming — one door, two rooms. -->
+<div class="sheet" id="fbSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="message"></i> Tell me what you think</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <p class="ai-desc" style="margin:0 0 10px">What is confusing, what is missing, what broke. It goes straight to the person who makes this. Your list is not sent.</p>
+  <textarea class="ai-prompt-in" rows="5" id="fbText" placeholder="Type it here" autocomplete="off" spellcheck="true"></textarea>
+  <button class="ai-run-btn" id="fbSend" style="margin-top:10px;width:100%" onclick="sendFeedback()">Send</button>
+</div>
 <div class="sheet" id="hubSheet">
   <div class="sheet-handle"></div>
   <div class="sheet-header"><div class="sheet-title">Social</div><button class="sheet-cancel" onclick="closeAll()">Done</button></div>
@@ -20118,6 +20128,33 @@ function finishOnb(){
 // crash reports are the kind of thing that quietly turns into telemetry, and
 // this app doesn't send anything anywhere without being asked.
 const ERR_KEY='wl_errs';
+function openFeedback(){ openSheet('fbSheet'); setTimeout(()=>{try{document.getElementById('fbText').focus();}catch(e){}},250); }
+// Sends the note and nothing else of theirs: the message, which build it came
+// from, and roughly which browser. Not the list, not a title, not the sync code
+// -- somebody reporting that the app forgot their place should not be handing
+// over what they are watching to say so.
+async function sendFeedback(){
+  const el=document.getElementById('fbText'), btn=document.getElementById('fbSend');
+  const text=(el&&el.value||'').trim();
+  if(text.length<2){toast('Write a line first');return;}
+  if(btn){btn.disabled=true;btn.textContent='Sending…';}
+  let sent=false;
+  try{
+    const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      op:'fb_send', text,
+      v:(typeof RELEASE!=='undefined'&&RELEASE&&RELEASE.v)||'',
+      ua:(navigator.userAgent||'').slice(0,200),
+      where:(function(){try{const o=document.querySelector('.sheet.on,.screen.on');return o&&o.id||'';}catch(e){return '';}})()
+    })});
+    const d=await r.json().catch(()=>null);
+    sent=!!(d&&d.ok);
+  }catch(e){}
+  if(btn){btn.disabled=false;btn.textContent='Send';}
+  if(sent){ if(el)el.value=''; closeAll(); toast('Thank you — that is with me'); }
+  // Keeps what they wrote. Losing somebody's paragraph because the network
+  // blinked is a worse bug than the one they were writing about.
+  else toast('Could not send that. It is still here — try again in a moment.');
+}
 function logProblem(kind,msg,extra){
   try{
     const list=allProblems();
@@ -20256,6 +20293,11 @@ function renderSettings(){
       <div class="set-tile-ic">${icon('cloud')}</div>
       <div class="set-tile-h">Cloud backup</div>
       <div class="set-tile-p">${escH(backupStatusLine())}</div>
+    </button>
+    <button class="set-tile" onclick="closeAll();setTimeout(openFeedback,240)">
+      <span class="set-tile-ic"><i data-ic="message"></i></span>
+      <span class="set-tile-h">Send feedback</span>
+      <span class="set-tile-p">Tell me what is confusing or missing</span>
     </button>
     <button class="set-tile v1-cut" onclick="openSources(0)">
       <div class="set-tile-ic">${icon('play')}</div>

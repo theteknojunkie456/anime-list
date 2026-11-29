@@ -240,6 +240,41 @@ export default {
       return json({ ok: true, updatedAt: now, adopt }, 200, cors);
     }
 
+    // ── FEEDBACK ────────────────────────────────────────────────────────────
+    //
+    // A tester with something to say needs somewhere to say it that is not an
+    // email client. One note, kept under its own key so nothing can overwrite
+    // anything else, and read back only with the admin token.
+    //
+    // What it carries is what the note needs to be answerable: the message, the
+    // build, and the shape of the device. NOT the list -- no titles, no counts
+    // that identify anyone, no sync code. Somebody writing "it keeps forgetting
+    // my place" should not be handing over what they are watching.
+    if (op === 'fb_send') {
+      const text = String(body.text || '').trim().slice(0, 4000);
+      if (text.length < 2) return json({ error: 'empty' }, 400, cors);
+      const rec = {
+        at: Date.now(), text,
+        v: String(body.v || '').slice(0, 40),        // which build
+        ua: String(body.ua || '').slice(0, 200),     // which browser, roughly
+        where: String(body.where || '').slice(0, 60),// which screen they were on
+      };
+      const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      await env.LISTS.put('fb:' + id, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 180 });
+      return json({ ok: true }, 200, cors);
+    }
+    // Reading them back. Without ADMIN_TOKEN set as a secret this answers to
+    // nobody, which is the right default for a store of other people's words.
+    if (op === 'fb_list') {
+      const tok = String(body.token || '');
+      if (!env.ADMIN_TOKEN || tok !== env.ADMIN_TOKEN) return json({ error: 'no' }, 403, cors);
+      const out = [];
+      const ls = await env.LISTS.list({ prefix: 'fb:', limit: 200 });
+      for (const k of ls.keys) { const v = await env.LISTS.get(k.name); if (v) { try { out.push({ id: k.name.slice(3), ...JSON.parse(v) }); } catch {} } }
+      out.sort((a, b) => b.at - a.at);
+      return json({ ok: true, feedback: out }, 200, cors);
+    }
+
     // ── ERASING A BACKUP ────────────────────────────────────────────────────
     //
     // Turning backup off only ever dropped the key from the device. The copy in

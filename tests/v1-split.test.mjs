@@ -45,6 +45,15 @@ has("V1_PUBLIC)return;", 'and readManga itself refuses, silently');
 has("V1_PUBLIC){ try{ routeFree(a); }catch(e){} return; }",
   'Watch goes straight to the official links instead of asking for a source');
 
+// ── feedback: in both builds, and carrying nothing of the list ──────────────
+has('id="fbSheet"', 'the feedback sheet is there');
+has('onclick="closeAll();setTimeout(openFeedback,240)"', 'and a way into it from settings');
+assert.ok(!/id="fbSheet"[\s\S]{0,400}v1-cut/.test(src), 'feedback must NOT be cut from the public build');
+ok('feedback is in the public build too -- it is the whole point of testing');
+assert.ok(/op:'fb_send'[\s\S]{0,400}ua:/.test(src) && !/op:'fb_send'[\s\S]{0,400}anime/.test(src),
+  'the feedback POST must not carry the list');
+ok('a note carries the message and the build, not what they are watching');
+
 // ── what v1 KEEPS must not have been cut by mistake ─────────────────────────
 for (const [needle, what] of [
   ['WATCH_PRESETS', 'the free-to-watch presets'],

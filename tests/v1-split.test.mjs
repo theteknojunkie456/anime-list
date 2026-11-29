@@ -28,8 +28,10 @@ for (const [mark, what] of [
 ]) has(mark, what + ' is hidden in the public build');
 
 // ── and the handlers refuse anyway ──────────────────────────────────────────
-has("V1_PUBLIC&&(id==='sourceSheet'||id==='srcOfferSheet'||id==='keySheet'))return;",
+has("V1_PUBLIC&&(id==='sourceSheet'||id==='srcOfferSheet'||id==='keySheet'||id==='partySheet'))return;",
   'openSheet refuses the cut sheets whatever opened them');
+has('class="hub-card party party-only"',
+  'the Watch party card carries party-only, which is what the stylesheet hides');
 has("V1_PUBLIC&&t==='chat')t='rec';", 'asking for the chat tab lands on Suggest instead');
 has("V1_PUBLIC)?[]:customServices()", 'where-to-watch offers no custom sites');
 has("(IS_NATIVE||(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC))?[]:adminSources()",

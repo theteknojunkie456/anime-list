@@ -21,6 +21,20 @@ That config carries a new `[[migrations]] tag = "v3"` which creates the `ListBox
 class. Wrangler applies it as part of the deploy; there is no separate step and
 no database to create.
 
+## One secret, for reading feedback
+
+The Send feedback button needs nothing to work -- notes arrive whatever happens.
+Reading them back does:
+
+    npx wrangler secret put ADMIN_TOKEN -c cloud/sync-wrangler.toml
+
+Pick any long random string. Without it set, `fb_list` answers nobody, which is
+the right default for a store of other people's words. To read them:
+
+    curl -s -X POST https://watchlist-sync.muhammad-dac.workers.dev \
+      -H 'Content-Type: application/json' \
+      --data '{"op":"fb_list","token":"THE_TOKEN"}'
+
 ## Check it worked
 
 Push and pull a throwaway code. The second command must return the data the first

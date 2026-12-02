@@ -8562,8 +8562,12 @@ function _saveFailed(e){
   if(isQuotaErr(e)){
     // Once it has failed repeatedly the honest advice isn't "free a little
     // space" — it's get the list somewhere it can't be lost.
-    toast(_saveFails>=3?'Storage still full — back up or export your list before you lose it'
-                       :'Storage full — remove an uploaded cover to free space');
+    // Short enough to READ. The long one clipped mid-sentence on his phone --
+    // "Storage full — remove an uploaded cover to free ..." -- which is advice
+    // nobody can act on, about covers that live in IndexedDB and are not what
+    // fills localStorage anyway.
+    toast(_saveFails>=3?'Still full — export your list now'
+                       :'Storage full — your list isn’t saving');
   }else{
     // Name the failure in the message itself. "Something went wrong" is
     // unreportable — on a phone there's no console to open, so the one person
@@ -8621,6 +8625,7 @@ function writeLocal(){
     // write is not protecting anything.
     offloadImages().then(()=>{
       if(_trySave(s))return;
+      if(_dropRestorePoint(s)&&_trySave(s))return;   // silent: nothing could have read it anyway
       if(_dropDisposable()&&_trySave(s)){toast('Storage was full \u2014 cleared some cached data');return;}
       if(_dropSpareCopy(s)&&_trySave(s)){toast('Storage was full \u2014 your list is saved, its spare copy was dropped');return;}
       _saveFailed(new DOMException('quota','QuotaExceededError'));
@@ -8643,6 +8648,16 @@ function _dropDisposable(){
     _DISPOSABLE.forEach(k=>{ try{ if(s.getItem(k)!=null){s.removeItem(k);freed=true;} }catch(e){} });
   }catch(e){}
   return freed;
+}
+// THE FIRST THING TO GO, because it is the only thing here that nothing reads.
+// wl_prepush_backup is written before a merge, a pull and a push, and there is
+// no code anywhere in the app that restores from it -- no button, no boot path,
+// nothing. On a phone there is no console to dig it out with either. So it is a
+// restore point in name only, and it must never be the reason the actual list
+// cannot be written.
+function _dropRestorePoint(s){
+  try{ if(s.getItem('wl_prepush_backup')!=null){s.removeItem('wl_prepush_backup');return true;} }catch(e){}
+  return false;
 }
 // The last thing to go before the list itself: its spare copy. It exists to
 // recover a corrupt primary, which is worth having right up until keeping it is
@@ -10604,7 +10619,12 @@ async function mergeFromCode(){
 function mergeFinish(inner){
   // A restore point before anything is touched, in the same slot a push uses,
   // so the recovery is the one that already exists rather than a new one.
-  try{localStorage.setItem('wl_prepush_backup',JSON.stringify(anime));}catch(e){}
+  // Through preSyncBackup, which writes the list in the SAME lean shape the list
+  // itself is saved in. Writing JSON.stringify(anime) here instead put the
+  // hydrated list in localStorage -- every uploaded cover pulled back out of
+  // IndexedDB as base64 and written straight into the five-megabyte budget the
+  // offload exists to protect. A sync wrote one of these; so did a restore.
+  try{preSyncBackup();}catch(e){}
   const before=anime.length;
   const r=dedupeList(anime.concat(migrate(inner)));
   anime=r.kept;
@@ -10752,8 +10772,10 @@ function pairFinish(code,inner,wraps,key,replace){
   if(replace&&!(Array.isArray(inner)&&inner.length)){
     toast('That backup is empty \u2014 left this device alone');return;
   }
-  // A restore point first, every time, in the slot the push path already uses.
-  try{localStorage.setItem('wl_prepush_backup',JSON.stringify(anime));}catch(e){}
+  // A restore point first, every time, in the slot the push path already uses --
+  // and through the same function, so it is the lean list rather than the one
+  // with every uploaded cover inlined as base64. (See mergeFinish.)
+  try{preSyncBackup();}catch(e){}
   const before=anime.length;
   if(replace){
     // Taking the other list whole, which is what somebody means when the device

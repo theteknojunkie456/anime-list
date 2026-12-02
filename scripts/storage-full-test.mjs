@@ -1,0 +1,136 @@
+// WHAT HAPPENS WHEN THE FIVE MEGABYTES RUN OUT.
+//
+// He sent a photograph of his own phone: a toast reading "Storage full — remove
+// an uploaded cover to free ...", clipped mid-sentence, over a list of 283
+// titles. Two things were wrong behind it.
+//
+// The advice was wrong. Uploaded covers live in IndexedDB — that is what the
+// whole offload exists for — so removing one frees nothing in localStorage.
+// What actually filled it was `wl_prepush_backup`: a restore point written
+// before every merge, pull and push, which two of its three writers built with
+// JSON.stringify(anime) — the HYDRATED list, with every offloaded cover pulled
+// back out of IndexedDB and inlined as base64. A copy nothing reads was eating
+// the budget the list itself needed.
+//
+// And the escalation never dropped it. A save that will not fit already sheds
+// caches and then the list's spare copy, but it left the one thing in the store
+// that no code anywhere can restore from.
+//
+// So this test fills localStorage for real, in a real browser, and asks the two
+// questions that matter: does the list still save, and was the thing that got
+// dropped the dead weight rather than his data.
+//   run: node scripts/storage-full-test.mjs
+import {spawn} from 'node:child_process';
+const PORT=9057,DBG=9597;
+// chrome-headless-shell, not his Chrome: --headless=new on the real browser
+// takes over the one he is sitting in front of.
+const CHS=process.env.CHS||`${process.env.HOME}/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
+// A FRESH PROFILE EVERY RUN. The fillers this test writes are the whole point of
+// it, and they persist in the browser profile -- so the second run started in a
+// store that was already full, the seeded library could not be written, the app
+// booted with two titles instead of two hundred, and every number after that was
+// measured in somebody else's mess.
+import {rmSync} from 'node:fs';
+const PROFILE=`${(process.env.TMPDIR||'/tmp')}/wl-storagefull-${Date.now()}`;
+try{rmSync(PROFILE,{recursive:true,force:true});}catch(e){}
+const srv=spawn('python3',['-m','http.server',String(PORT)],{cwd:process.cwd(),stdio:'ignore'});
+const ch=spawn(CHS,['--remote-debugging-port='+DBG,`--user-data-dir=${PROFILE}`,
+  '--remote-allow-origins=*','--mute-audio','--no-first-run','about:blank'],{stdio:'ignore'});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let tabs=null;
+for(let _i=0;_i<120;_i++){ await wait(500);
+  try{ tabs=await (await fetch('http://127.0.0.1:'+DBG+'/json/list')).json(); if(tabs&&tabs.length)break; }catch(e){ tabs=null; } }
+if(!tabs||!tabs.length){ console.log('could not reach the test browser after 60s');
+  try{srv&&srv.kill();}catch(e){} try{ch&&ch.kill();}catch(e){} process.exit(1); }
+const ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
+await new Promise((r,j)=>{const k=setTimeout(()=>j(new Error('the test browser never accepted a connection')),20000);
+  ws.onopen=()=>{clearTimeout(k);r();};ws.onerror=()=>{clearTimeout(k);j(new Error('refused'));};});
+let id=0;const w={};
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&w[m.id])w[m.id](m);};
+const done=(code)=>{try{srv&&srv.kill();}catch(e){}try{ch&&ch.kill();}catch(e){}
+  try{rmSync(PROFILE,{recursive:true,force:true});}catch(e){}process.exit(code);};
+const _bail=(why)=>{console.log(why);done(1);};
+const cmd=(m,p={})=>new Promise(r=>{const i=++id;
+  const k=setTimeout(()=>{if(w[i]){delete w[i];_bail('the test browser stopped answering ('+m+')');}},45000);
+  w[i]=v=>{clearTimeout(k);r(v);};ws.send(JSON.stringify({id:i,method:m,params:p}));});
+const ev=async x=>{const r=await cmd('Runtime.evaluate',{expression:x,returnByValue:true,awaitPromise:true});
+  if(r.result?.exceptionDetails)return{__err:(r.result.exceptionDetails.exception?.description||'').split('\n')[0]};
+  return r.result?.result?.value;};
+await cmd('Page.enable');await cmd('Runtime.enable');
+
+// A library the size of his, because the bug is a size bug: with two titles the
+// restore point is a few hundred bytes, dropping it frees nothing worth having,
+// and the test proves nothing. (It passed twice that way before I noticed.)
+const MINE=[{id:'m1',kind:'watch',status:'watching',title:'Blue Box',aniId:171018,ep:9,epTotal:12,upd:2000}];
+for(let i=2;i<=200;i++)MINE.push({id:'m'+i,kind:'watch',status:'plan',title:'Title '+i,aniId:1000+i,ep:0,epTotal:12,upd:2000,
+  note:'a line of his own about this one, kept with the title '.repeat(3)});
+await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
+localStorage.setItem('animelist_v4',${JSON.stringify(JSON.stringify(MINE))});
+localStorage.setItem('tut_seen_animelist_v4','1');
+localStorage.setItem('seen_release','2026-11-01.64');
+window.fetch=function(){return new Promise(()=>{});};`});
+await cmd('Page.navigate',{url:`http://localhost:${PORT}/index.html?cb=`+Math.random()});
+await wait(4200);
+
+console.log('    (seeded '+MINE.length+' titles; the app booted with '+(await ev(`anime.length`))+
+  ', stored '+(await ev(`(localStorage.getItem('animelist_v4')||'').length`))+' bytes)');
+let pass=0,fail=0;
+const t=(n,g,e)=>{const ok=JSON.stringify(g)===JSON.stringify(e);ok?pass++:fail++;
+  console.log((ok?'ok  ':'FAIL')+'  '+n+'  -> '+JSON.stringify(g)+(ok?'':' (want '+JSON.stringify(e)+')'));};
+
+// A cover he chose himself, offloaded the way the app offloads it.
+await ev(`(async()=>{const a=anime[0];a.img='data:image/png;base64,'+'A'.repeat(200000);await offloadImages();writeLocal();})()`);
+await wait(900);
+t('the cover is in IndexedDB, not in the list',
+  await ev(`!!anime[0].imgKey && (localStorage.getItem('animelist_v4')||'').indexOf('data:')<0`), true);
+
+// The restore point, written the way a merge or a pull writes one.
+console.log('    (preSyncBackup said '+(await ev(`preSyncBackup()`))+')'); await wait(300);
+t('the restore point carries no inlined artwork',
+  await ev(`(localStorage.getItem('wl_prepush_backup')||'').indexOf('data:')<0`), true);
+const rpLen=await ev(`(localStorage.getItem('wl_prepush_backup')||'').length`);
+const listLen=await ev(`(localStorage.getItem('animelist_v4')||'').length`);
+console.log(`    (the restore point is ${rpLen} bytes against a ${listLen}-byte list)`);
+t('and it is the list, not a second copy of the pictures', rpLen>listLen*0.5 && rpLen<listLen*3, true);
+
+// And the path that actually went wrong: a merge writes its own restore point.
+// This is the one that used to call JSON.stringify(anime) -- the list with the
+// cover hydrated back into it -- so with a 200 KB cover in memory the restore
+// point came out 200 KB heavier than the list it was protecting.
+await ev(`localStorage.removeItem('wl_prepush_backup'); mergeFinish([]);`); await wait(400);
+const mergeRp=await ev(`(localStorage.getItem('wl_prepush_backup')||'').length`);
+t('a merge writes the lean list, not the hydrated one',
+  await ev(`(localStorage.getItem('wl_prepush_backup')||'').indexOf('data:')<0`), true);
+console.log(`    (the merge's restore point is ${mergeRp} bytes; the cover alone is 200 KB)`);
+t('and it is nowhere near the size of the artwork', mergeRp<200000, true);
+
+// Now fill the store, for real, until the browser refuses — then change the
+// list, which is the moment his phone was in when it said "Storage full".
+// Filled to the brim, not merely to the last big block: stopping when a 100 KB
+// write fails leaves ~100 KB free, which a two-title list fits into happily, and
+// then nothing is being tested at all. (It passed that way first time round.)
+const filled=await ev(`(()=>{let n=0;
+  for(const sz of [100000,10000,1000,100]){const blob='x'.repeat(sz);
+    try{for(let k=0;k<3000;k++){localStorage.setItem('wl_fill_'+sz+'_'+k,blob);n++;}}catch(e){}}
+  let headroom=0; try{localStorage.setItem('wl_fill_probe','x'.repeat(2000));headroom=2000;localStorage.removeItem('wl_fill_probe');}catch(e){}
+  return {n,headroom};})()`);
+t('the store is genuinely full', !!filled && filled.n>0 && filled.headroom===0, true);
+// And a change that needs MORE room than the value it replaces. Ticking an
+// episode from 9 to 10 does not: the string is the same length, so the browser
+// writes it in place and a full store never notices. His phone was failing on
+// saves that grow — a note typed, a title added, a cover chosen.
+await ev(`anime[0].ep=10;anime[0].note='x'.repeat(6000);save();`);
+// The recovery is asynchronous -- offloadImages() is awaited before anything is
+// dropped -- so give it room. A second and a half caught it mid-escalation and
+// reported a failure that was only a stopwatch.
+for(let i=0;i<20;i++){ await wait(500);
+  if(await ev(`JSON.parse(localStorage.getItem('animelist_v4')||'[]').find(a=>a.id==='m1')?.ep===10`))break; }
+console.log('    (save attempts that failed: '+(await ev(`_saveFails`))+')');
+
+t('his list still saved', await ev(`JSON.parse(localStorage.getItem('animelist_v4')||'[]').find(a=>a.id==='m1')?.ep`), 10);
+t('the dead restore point is what got dropped', await ev(`localStorage.getItem('wl_prepush_backup')===null`), true);
+t('the cover survived in IndexedDB', await ev(`idbGet(anime[0].imgKey).then(v=>!!v&&v.length>1000)`), true);
+
+console.log('');
+console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
+done(fail?1:0);

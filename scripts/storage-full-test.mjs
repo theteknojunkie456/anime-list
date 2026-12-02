@@ -30,15 +30,18 @@ const CHS=process.env.CHS||`${process.env.HOME}/Apps/chrome-headless-shell/chrom
 // store that was already full, the seeded library could not be written, the app
 // booted with two titles instead of two hundred, and every number after that was
 // measured in somebody else's mess.
-import {rmSync} from 'node:fs';
+import {rmSync, existsSync} from 'node:fs';
 const PROFILE=`${(process.env.TMPDIR||'/tmp')}/wl-storagefull-${Date.now()}`;
 try{rmSync(PROFILE,{recursive:true,force:true});}catch(e){}
+// On a machine without that binary this is a skip, not a failure: it is a browser
+// test, and a browser test with no browser has not found anything wrong.
+if(!existsSync(CHS)){console.log('  skipped: no chrome-headless-shell at '+CHS);process.exit(0);}
 const srv=spawn('python3',['-m','http.server',String(PORT)],{cwd:process.cwd(),stdio:'ignore'});
 const ch=spawn(CHS,['--remote-debugging-port='+DBG,`--user-data-dir=${PROFILE}`,
   '--remote-allow-origins=*','--mute-audio','--no-first-run','about:blank'],{stdio:'ignore'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let tabs=null;
-for(let _i=0;_i<120;_i++){ await wait(500);
+for(let _i=0;_i<240;_i++){ await wait(250);
   try{ tabs=await (await fetch('http://127.0.0.1:'+DBG+'/json/list')).json(); if(tabs&&tabs.length)break; }catch(e){ tabs=null; } }
 if(!tabs||!tabs.length){ console.log('could not reach the test browser after 60s');
   try{srv&&srv.kill();}catch(e){} try{ch&&ch.kill();}catch(e){} process.exit(1); }
@@ -56,6 +59,14 @@ const cmd=(m,p={})=>new Promise(r=>{const i=++id;
 const ev=async x=>{const r=await cmd('Runtime.evaluate',{expression:x,returnByValue:true,awaitPromise:true});
   if(r.result?.exceptionDetails)return{__err:(r.result.exceptionDetails.exception?.description||'').split('\n')[0]};
   return r.result?.result?.value;};
+// Wait for the thing itself, never for a number of milliseconds. My first draft
+// slept 1.5 s for a recovery that is asynchronous and reported a failure that was
+// only a stopwatch -- which is the exact mistake CONVENTIONS bans and
+// sleep-budget-test counts.
+const until=async(what,expr,ms=20000)=>{const t0=Date.now();
+  for(;;){ if(await ev(expr))return true;
+    if(Date.now()-t0>ms){console.log('    (gave up waiting for '+what+')');return false;}
+    await wait(200); } };
 await cmd('Page.enable');await cmd('Runtime.enable');
 
 // A library the size of his, because the bug is a size bug: with two titles the
@@ -70,7 +81,8 @@ localStorage.setItem('tut_seen_animelist_v4','1');
 localStorage.setItem('seen_release','2026-11-01.64');
 window.fetch=function(){return new Promise(()=>{});};`});
 await cmd('Page.navigate',{url:`http://localhost:${PORT}/index.html?cb=`+Math.random()});
-await wait(4200);
+if(!await until('the app to finish booting',`typeof anime!=='undefined'&&anime.length>0&&typeof save==='function'&&typeof preSyncBackup==='function'`))
+  _bail('the app never booted');
 
 console.log('    (seeded '+MINE.length+' titles; the app booted with '+(await ev(`anime.length`))+
   ', stored '+(await ev(`(localStorage.getItem('animelist_v4')||'').length`))+' bytes)');
@@ -80,7 +92,7 @@ const t=(n,g,e)=>{const ok=JSON.stringify(g)===JSON.stringify(e);ok?pass++:fail+
 
 // A cover he chose himself, offloaded the way the app offloads it.
 await ev(`(async()=>{const a=anime[0];a.img='data:image/png;base64,'+'A'.repeat(200000);await offloadImages();writeLocal();})()`);
-await wait(900);
+await until('the cover to reach IndexedDB',`!!anime[0].imgKey&&(localStorage.getItem('animelist_v4')||'').indexOf('data:')<0`);
 t('the cover is in IndexedDB, not in the list',
   await ev(`!!anime[0].imgKey && (localStorage.getItem('animelist_v4')||'').indexOf('data:')<0`), true);
 
@@ -123,8 +135,7 @@ await ev(`anime[0].ep=10;anime[0].note='x'.repeat(6000);save();`);
 // The recovery is asynchronous -- offloadImages() is awaited before anything is
 // dropped -- so give it room. A second and a half caught it mid-escalation and
 // reported a failure that was only a stopwatch.
-for(let i=0;i<20;i++){ await wait(500);
-  if(await ev(`JSON.parse(localStorage.getItem('animelist_v4')||'[]').find(a=>a.id==='m1')?.ep===10`))break; }
+await until('the list to save through the recovery',`JSON.parse(localStorage.getItem('animelist_v4')||'[]').find(a=>a.id==='m1')?.ep===10`);
 console.log('    (save attempts that failed: '+(await ev(`_saveFails`))+')');
 
 t('his list still saved', await ev(`JSON.parse(localStorage.getItem('animelist_v4')||'[]').find(a=>a.id==='m1')?.ep`), 10);

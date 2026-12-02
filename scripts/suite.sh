@@ -17,7 +17,14 @@ case "${1:-}" in
   # in two days by exactly that -- six example fields standing in for a rule in
   # PUSH_FP_IGNORE, and four example ports standing in for every port another
   # project owns. A test added tomorrow lands in the right half on its own.
-  --ci) FILES="$(grep -L 'Google Chrome' scripts/*-test.mjs scripts/*.test.mjs cloud/*.test.mjs 2>/dev/null | tr '\n' ' ')" ;;
+  # ASK WHETHER IT LAUNCHES A BROWSER, not whether it launches one particular
+  # binary. storage-full-test drives chrome-headless-shell instead of the real
+  # Chrome -- deliberately, because --headless=new on his own browser takes over
+  # the window he is sitting in front of -- and so it slipped through a filter
+  # that only knew the words "Google Chrome", ran on a Linux runner with no such
+  # binary, and took the suite down with a Node crash banner. Exactly the failure
+  # this case's own comment warns about: an example standing in for the rule.
+  --ci) FILES="$(grep -LE 'Google Chrome|chrome-headless-shell' scripts/*-test.mjs scripts/*.test.mjs cloud/*.test.mjs 2>/dev/null | tr '\n' ' ')" ;;
   *) FILES="scripts/*-test.mjs scripts/*.test.mjs cloud/*.test.mjs" ;;
 esac
 # Each test spawns a throwaway web server and a headless Chrome and kills both on

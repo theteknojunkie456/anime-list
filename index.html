@@ -22309,16 +22309,47 @@ function allKnownSources(){
 // device (a version flag), merging onto anything already hidden, so it never
 // re-hides what someone later unhides. Doesn't touch custom services (yours).
 const HIDE_SEED_FLAG='hidden_seed_v1';
+// THE SEED LEFT THE PUBLIC APP WITH NOTHING TO WATCH ON.
+//
+// It hid every built-in name, WATCH_PRESETS included, on the understanding that the
+// admin's published list would unhide the chosen ones (fetchAdminSources). That
+// unhiding never reaches the public web app: `reco` is deliberately empty when
+// V1_PUBLIC, which is exactly the build everybody uses at theteknojunkie456.github.io.
+// So the per-title picker was: no custom services, no recommended ones by policy,
+// and all eight presets hidden by this. Measured on the live site on a clean phone
+// profile: WATCH_PRESETS 8, hidden_sources 48, watchServices() 0. Every user who
+// tapped Watch got an empty sheet, which is "they're trying to watch stuff, nothing
+// is working" exactly.
+//
+// The presets are the official free services (Roku Channel, Pluto TV, VIZ's own
+// channel). They are the floor, not clutter, so they stay visible. The long tail --
+// paid services, regional ones, and the names AniList reports -- is what this was
+// written to tidy away, and that still happens.
+const HIDE_SEED_V2='hidden_seed_v2';
 function seedHiddenDefaults(){
   try{
+    // v2: take the presets back OUT of a list v1 already wrote. Without this, every
+    // device that has ever opened the app stays broken, because the v1 flag means
+    // the seed never runs again.
+    if(localStorage.getItem(HIDE_SEED_V2)!=='1'){
+      const presetKeys=WATCH_PRESETS.map(p=>srcKey(p.name));
+      const cleaned=hiddenSrc().filter(k=>!presetKeys.includes(k));
+      localStorage.setItem(HIDE_KEY,JSON.stringify(cleaned));
+      localStorage.setItem(HIDE_SEED_V2,'1');
+    }
     if(localStorage.getItem(HIDE_SEED_FLAG)==='1')return;
     const names=[];
     PAID_SERVICES.forEach(s=>names.push(s.name));
-    WATCH_PRESETS.forEach(p=>names.push(p.name));
     REGIONAL_SERVICES.forEach(s=>names.push(s.name));
     // common names AniList reports as official streaming links (so those hide too)
     ['Crunchyroll','Netflix','Hulu','Disney+','Max','HBO Max','Amazon Prime Video','Prime Video','Apple TV','HIDIVE','Bilibili TV','Bilibili','iQ','iQIYI','WeTV','Youku','YouTube','Hoopla','Tubi','Tubi TV','Adult Swim','VRV','Funimation','Ani-One','Ani-One Asia','Muse Asia','Aniplus','Pluto TV','The Roku Channel','Roku','RetroCrush','Plex','Peacock','VIZ','Freevee','Amazon Freevee','Pokémon TV'].forEach(n=>names.push(n));
-    const keys=[...new Set([...hiddenSrc(),...names.map(srcKey)])].filter(Boolean);
+    // A name can be in two lists at once -- Pluto TV and Tubi are presets AND names
+    // AniList reports -- so dropping the presets from the loop above was not enough:
+    // the same key came back through the other list and six of the eight stayed
+    // hidden. The presets are the floor, so they are subtracted at the end, once,
+    // from whatever the rest of the seed decided.
+    const presetKeys=WATCH_PRESETS.map(p=>srcKey(p.name));
+    const keys=[...new Set([...hiddenSrc(),...names.map(srcKey)])].filter(Boolean).filter(k=>!presetKeys.includes(k));
     localStorage.setItem(HIDE_KEY,JSON.stringify(keys));
     localStorage.setItem(HIDE_SEED_FLAG,'1');
   }catch{}

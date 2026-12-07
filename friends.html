@@ -10637,7 +10637,16 @@ function setLastPushFP(v){try{if(v)localStorage.setItem(PUSH_FP,v);else localSto
 const PUSH_FAIL='pushfail_'+LSKEY;
 function pushState(){try{return JSON.parse(localStorage.getItem(PUSH_FAIL)||'null')||{n:0,at:0,why:''};}catch{return{n:0,at:0,why:''};}}
 function setPushState(v){try{localStorage.setItem(PUSH_FAIL,JSON.stringify(v));}catch{}}
-function notePushOK(){if(pushState().n)setPushState({n:0,at:0,why:''});}
+// TWO SCREENS, ONE FACT, AND THEY DISAGREED. Home draws its warning from this
+// counter and nothing redrew Home when a backup recovered, so "Cloud backup
+// isn't going through" was on his screen at 7:18 while Settings, drawn a minute
+// earlier, said "backed up just now". A warning that outlives the problem is
+// how a working app reads as broken.
+function notePushOK(){
+  if(!pushState().n)return;
+  setPushState({n:0,at:0,why:''});
+  try{renderHome();}catch(e){}
+}
 function notePushFail(why){
   const prev=pushState();
   const next={n:(prev.n||0)+1,at:Date.now(),why:String(why||'').slice(0,140)};

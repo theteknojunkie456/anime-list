@@ -125,5 +125,17 @@ tb('no banner sits above the bands', home.bands[0]==='nudge', false);
 tb('the rail still ranks by how far behind you are',
   await ev(`typeof behindItems==='function'&&behindItems().length>0`), true);
 
+// A WARNING THAT OUTLIVES THE PROBLEM. Home's "Cloud backup isn't going
+// through" is drawn from the failure counter, and nothing redrew Home when a
+// backup finally landed -- so it sat on his screen at 7:18 while Settings,
+// drawn a minute earlier, said "backed up just now".
+tb('a failing backup says so on Home',
+  await ev(`(()=>{localStorage.setItem('pushfail_animelist_v4',JSON.stringify({n:4,at:Date.now(),why:'413'}));
+     renderHome();
+     return /going through/.test(document.getElementById('pageEl').innerHTML);})()`), true);
+tb('and the moment one lands, Home stops saying it',
+  await ev(`(()=>{notePushOK();
+     return !/going through/.test(document.getElementById('pageEl').innerHTML) && !pushState().n;})()`), true);
+
 console.log('\n'+pass+' passed, '+fail+' failed');
 ws.close();ch.kill();srv.kill();process.exit(fail?1:0);

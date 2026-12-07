@@ -8339,6 +8339,15 @@ function adminSrcAddRow(){
   const name=(n.value.trim())||serviceNameFromURL(url);
   if(!/^https?:\/\//i.test(url)){toast('That doesn’t look like a website address');return;}
   if(!name){toast('Give the service a name');return;}
+  // HOW ANINEKO HAPPENED (2026-12-07). `https://anineko.to/` went onto the list
+  // for everyone: a home page, with nothing in it saying which show. Watch filled
+  // in nothing, opened the front door, and every member searched by hand. The
+  // panel is where that has to be caught -- a source nobody can reach a title
+  // through is not a source, and the list reaches 50 people at once.
+  if(!srcReachesTitle({name,url})){
+    toast('That address only opens the site’s home page. Search the site for any show and paste that address instead.',5);
+    return;
+  }
   if(_adminSrcDraft.some(s=>s.name.toLowerCase()===name.toLowerCase())){toast(`${name} is already on the list`);return;}
   _adminSrcDraft.push({name,url});n.value='';u.value='';renderAdminSrcRows();
 }

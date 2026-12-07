@@ -123,6 +123,22 @@ await ev(`localStorage.removeItem('admin_sources')`);
 t('with nothing published at all, the shipped default stands',
   await ev(`netSources().map(s=>s.name).join(',')`), 'Miruro');
 
+// AND IT CANNOT BE PUBLISHED AGAIN. The panel pushes to 50 people at once, so a
+// source nobody can reach a title through has to be refused where it is typed.
+console.log('\n  the panel that publishes it:');
+await ev(`(()=>{const d=document.createElement('div');
+  d.innerHTML='<input id="asName"><input id="asURL">'; document.body.appendChild(d);
+  window.__toasts=[]; window.toast=(m)=>window.__toasts.push(String(m)); return 1;})()`);
+t('a home page is refused, and says what to paste instead',
+  await ev(`(()=>{ _adminSrcDraft=[]; __toasts=[];
+     asName.value='Anineko'; asURL.value='https://anineko.to/'; adminSrcAddRow();
+     return _adminSrcDraft.length===0 && /home page/.test(__toasts.join(' '));})()`), true);
+t('a search on that same site is accepted',
+  await ev(`(()=>{ _adminSrcDraft=[]; __toasts=[];
+     asName.value='Miruro'; asURL.value='https://www.miruro.tv/search?query=blue+box&sort=-popularity';
+     adminSrcAddRow();
+     return _adminSrcDraft.length===1 && /\\{query/.test(_adminSrcDraft[0].url);})()`), true);
+
 
 // The default he set for everyone, as the site itself spells a search. He sent a
 // real one on 2026-12-07 after Cloudflare blocked every attempt to check it from

@@ -76,15 +76,18 @@ const cmd=(m,p={})=>new Promise(r=>{const i=++id;
   // asked only for a site of YOUR OWN and answered 'about:blank' when there was
   // none. The bridge can only open http(s), and nothing checked the answer.
   //
-  // The race is the harness, not the app: this stubs fetch to never resolve, and
-  // the web build's route asks the network before it opens anything.
+  // The fetch stub is the harness, not the app: this file stubs fetch to never
+  // settle, and the web build's route asks the network before it opens anything.
+  // Refusing is the honest stand-in for being offline, and it settles, so the
+  // press finishes on its own instead of being raced against a timer.
   const bare=await ev(`(async()=>{window.__sent=[];
     try{localStorage.removeItem('stream_src');}catch(e){}
     const old=document.getElementById('launchFX'); if(old)old.remove();
     addCustomService('Miruro','https://www.miruro.tv/watch/{slug}?ep={ep}');
     anime.push({id:'b1',title:'Blue Box Season 2',status:'watching',kind:'watch',
                 ep:0,epTotal:12,aniId:171018,epTried:1,upd:Date.now()});
-    await Promise.race([watchAnime('b1'),new Promise(r=>setTimeout(r,4000))]);
+    const _f=window.fetch; window.fetch=()=>Promise.reject(new Error('offline'));
+    try{ await watchAnime('b1'); }finally{ window.fetch=_f; }
     const u=(window.__sent.find(m=>m.type==='openurl')||{}).url||'';
     return {url:u,http:/^https?:\\/\\//.test(u),blank:/about:blank/.test(u),
             said:(document.querySelector('.toast')||{}).textContent||''};})()`);
@@ -92,7 +95,8 @@ const cmd=(m,p={})=>new Promise(r=>{const i=++id;
   // split working, and it is a different outcome from handing out a dead link.
   const nothing=await ev(`(async()=>{window.__sent=[];
     try{localStorage.setItem('custom_services','[]');}catch(e){}
-    await Promise.race([watchAnime('b1'),new Promise(r=>setTimeout(r,4000))]);
+    const _f=window.fetch; window.fetch=()=>Promise.reject(new Error('offline'));
+    try{ await watchAnime('b1'); }finally{ window.fetch=_f; }
     return {sent:window.__sent.length,said:(document.querySelector('.toast')||{}).textContent||''};})()`);
   // And the other half: a hand-off that IS refused must not be celebrated.
   const refused=await ev(`(()=>{window.__sent=[];

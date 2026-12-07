@@ -17,7 +17,7 @@
 // position to ask which kind they just wrote.
 import { readFileSync, readdirSync } from 'node:fs';
 
-const BUDGET = 281;   // measured 2026-11-23 BY THIS SCANNER; lower it whenever you remove some.
+const BUDGET = 280;   // measured 2026-12-07 BY THIS SCANNER; lower it whenever you remove some.
                       // A shell one-liner first said 283 because it required setTimeout(r,900) with no
                       // space. A budget has to be measured by the thing that enforces it, or the first
                       // run fails for a reason that has nothing to do with the code.

@@ -95,10 +95,24 @@ t('and names your reader once you have one',
     setReadSource('');setSrcTab('watch');
     return /my-reader\\.example/.test(txt);})()`), true);
 
-t('nothing anywhere in the app still names the dropped sites',
-  await ev(`(()=>{const html=document.documentElement.outerHTML.toLowerCase();
-    return {asura:html.includes('asurascans'),anineko:html.includes('anineko')};})()`),
-  {asura:false,anineko:false});
+// This used to search the whole document, source and all, for the names. That
+// reads as thorough and is the wrong question: on 2026-12-07 anineko.to went
+// dark, and the code that lets a saved address at it go has to name it to find
+// it. A string search called that a regression. The question is whether the app
+// OFFERS these sites or SHOWS them, so that is what it asks.
+t('no source list offers the dropped sites, and nothing on screen names them',
+  await ev(`(()=>{
+    const offered=[...allKnownSources(),...watchServices(),...customServices()]
+      .map(x=>((x&&x.name)||'')+' '+((x&&x.url)||'')).join(' ').toLowerCase();
+    // innerText, not textContent: the app's whole script lives in <body>, so
+    // textContent hands back the source code as if it were text on the screen.
+    const shown=(document.body.innerText||'').toLowerCase();
+    const hit=s=>({offered:offered.includes(s),shown:shown.includes(s)});
+    return {asura:hit('asurascans'),anineko:hit('anineko')};})()`),
+  {asura:{offered:false,shown:false},anineko:{offered:false,shown:false}});
+// And the one mention that is allowed to exist does the opposite of offering it.
+t('the only anineko left in the code is the rule that retires it',
+  await ev(`(()=>isRetiredSrc('https://anineko.to/')&&!isRetiredSrc('https://hianime.to/'))()`), true);
 
 console.log('\n'+pass+' passed, '+fail+' failed');
 ws.close();ch.kill();srv.kill();process.exit(fail?1:0);

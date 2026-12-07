@@ -197,5 +197,24 @@ t('"Ask me each time" still wins the mark when it is on',
     return [...document.querySelectorAll('#sourceBody .src-choice.on .src-name')].map(x=>x.textContent);})()`),
   ['Ask me each time']);
 
+// HIS SCREEN RECORDING, 2026-12-07. Start Watching on Blue Box Season 2 opened
+// the in-app browser and left it black for the whole four seconds, with nothing
+// but a Done button. The saved source was anineko.to, which stopped answering —
+// it hangs rather than refusing, so there is no error to show and no page to
+// draw. A setting that can only ever do that is not kept.
+t('a saved address at a site that is gone is let go',
+  await ev(`(()=>{ setSource('https://anineko.to'); return streamSource(); })()`), '');
+t('and it is cleared, not just ignored, so it cannot come back',
+  await ev(`(()=>{ setSource('https://anineko.to'); streamSource();
+     return localStorage.getItem('stream_src')||''; })()`), '');
+t('Watch then goes somewhere real instead of the dead site',
+  await ev(`(()=>{ setSource('https://anineko.to');
+     return /anineko/.test((streamURL(anime[0],3)||{}).url||'') ? 'still the dead site' : 'somewhere else'; })()`),
+  'somewhere else');
+t('a pin on one show at the same dead site goes too',
+  await ev(`(()=>{ setSource(''); return effectiveSource({srcUrl:'https://anineko.to/watch/x?ep=1'}); })()`), '');
+t('a site that is still there is left exactly alone',
+  await ev(`(()=>{ setSource(BARE); return streamSource(); })()`), await ev('BARE'));
+
 console.log('\n'+pass+' passed, '+fail+' failed');
 ws.close();ch.kill();srv.kill();process.exit(fail?1:0);

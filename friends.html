@@ -21160,7 +21160,27 @@ function closeStats(){const v=document.getElementById('statsView');if(v)v.classL
 // No built-in streaming source. The app never ships a default player: Watch opens
 // services externally (launchURL / Open-in-service). The in-frame player runs
 // ONLY for a user-provided custom embeddable source that carries {ep}/{slug}.
-function streamSource(){try{return localStorage.getItem('stream_src')||'';}catch{return'';}}
+// A SITE THAT STOPPED ANSWERING IS NOT A SETTING, IT IS A DEAD END.
+//
+// anineko.to stopped resolving on 2026-12-07: a plain request hangs until it
+// times out, it never refuses. On a phone that is not an error, it is nothing —
+// Watch hands the address to the in-app browser and you sit looking at a black
+// sheet with a Done button in the corner, with no word anywhere of which site is
+// being waited on. The address was saved back when the site was there, so the
+// app lets it go and falls back to whatever is current, rather than keeping a
+// setting that can only ever fail.
+//
+// This list is not a blocklist and must never become one: the only thing that
+// belongs in it is a site confirmed gone.
+const RETIRED_SRC=[/(^|\.)anineko\.[a-z]+$/i];
+function isRetiredSrc(u){try{return RETIRED_SRC.some(r=>r.test(new URL(String(u)).hostname));}catch(e){return false;}}
+function streamSource(){
+  try{
+    const v=localStorage.getItem('stream_src')||'';
+    if(v&&isRetiredSrc(v)){try{localStorage.removeItem('stream_src');}catch(e){}return '';}
+    return v;
+  }catch{return'';}
+}
 // Slugify a title for a custom source's {slug} token: lowercase, punctuation dropped,
 // runs of non-alphanumerics collapsed to a single hyphen.
 function streamSlug(title){
@@ -21170,7 +21190,12 @@ function streamSlug(title){
 // set the exact URL once and Watch goes straight there. Falls back to the global
 // custom source, then (empty) to the default free route. No scraping: you
 // supply the mapping, the app just remembers it.
-function effectiveSource(a){return (a&&a.srcUrl&&String(a.srcUrl).trim())||streamSource();}
+function effectiveSource(a){
+  const pin=(a&&a.srcUrl&&String(a.srcUrl).trim())||'';
+  // A pin at a retired site is the same dead end, one show at a time.
+  if(pin&&!isRetiredSrc(pin))return pin;
+  return streamSource();
+}
 // Personalized list of streaming services offered as a per-title "Watch on" choice:
 // the paid services you picked as yours first (official app only), then the free
 // presets, then any custom services you added. Web build uses the free ones only.

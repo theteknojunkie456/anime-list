@@ -8728,15 +8728,27 @@ function storageReport(){
   try{ for(let i=0;i<s.length;i++){ const k=s.key(i); if(k==null)continue;
     const v=s.getItem(k)||''; const n=k.length+v.length; total+=n; rows.push({k,n}); } }catch(e){}
   rows.sort((a,b)=>b.n-a.n);
-  let heavy=[];
+  // MEASURE WHAT IS STORED, NOT WHAT IS IN MEMORY. realList() is the hydrated
+  // list: every offloaded cover has been pulled back out of IndexedDB and is
+  // sitting in the object as base64. Measuring that reported one title as 12.1 MB
+  // inside a 4.0 MB store -- a number that cannot be true, about a field that was
+  // not the culprit. _persistList() is the shape that actually goes into the
+  // quota, so it is the only honest thing to weigh.
+  let heavy=[],fields=[];
   try{
-    heavy=realList().map(a=>{
+    const kept=_persistList()||[];
+    heavy=kept.map(a=>{
       let worst='',wn=0;
       for(const f in a){ const n=JSON.stringify(a[f]===undefined?'':a[f]).length; if(n>wn){wn=n;worst=f;} }
       return {title:a.title||'(untitled)',n:JSON.stringify(a).length,worst,wn};
     }).sort((x,y)=>y.n-x.n).slice(0,5);
+    // Where the megabytes actually go. One fat title is a curiosity; the same
+    // field costing a few kilobytes on all 294 of them is the bill.
+    const by={};
+    kept.forEach(a=>{ for(const f in a){ by[f]=(by[f]||0)+JSON.stringify(a[f]===undefined?'':a[f]).length; } });
+    fields=Object.keys(by).map(f=>({f,n:by[f]})).sort((x,y)=>y.n-x.n).slice(0,6);
   }catch(e){}
-  return {total,rows:rows.slice(0,8),heavy,titles:(realList()||[]).length};
+  return {total,rows:rows.slice(0,8),heavy,fields,titles:(realList()||[]).length};
 }
 function openStorageReport(){
   const box=document.getElementById('shareBody'); if(!box)return;
@@ -8746,6 +8758,8 @@ function openStorageReport(){
     <div class="st-tot">${_fmtBytes(r.total)} <span>used by ${r.titles} titles and everything else</span></div>
     <div class="dt-label" style="margin-top:14px">Biggest things stored</div>
     ${r.rows.map(x=>row(x.k===LSKEY?'Your list':(x.k===LSKEY+'_bak'?'Spare copy of your list':x.k),x.n)).join('')}
+    ${r.fields.length?`<div class="dt-label" style="margin-top:14px">Where the list’s own size goes</div>`
+      +r.fields.map(f=>row(f.f+' — across all ${0}'.replace('${0}',r.titles)+' titles',f.n)).join(''):''}
     ${r.heavy.length?`<div class="dt-label" style="margin-top:14px">Heaviest titles</div>`
       +r.heavy.map(h=>row(h.title+' — mostly '+h.worst,h.n)).join(''):''}
     <button class="wt-paste-go log-save" onclick="freeUpSpace()">${icon('refresh')} Free up what can be freed</button>
@@ -29712,6 +29726,15 @@ try{if(pendingKit())setTimeout(()=>{try{kitWelcome();}catch(e){}},1200);}catch{}
 // may still have it. Late enough not to race the normal boot, early enough that
 // nobody has started retyping anything.
 try{setTimeout(()=>{try{recoverFromMirror();}catch(e){}},1200);}catch(e){}
+// A spare copy written before the list outgrew it sits there until the next save
+// happens to clear it -- which is a megabyte of the quota held by something the
+// app has already decided not to keep. Hand it back on the way in instead.
+try{setTimeout(()=>{try{
+  const s=store(); if(!s)return;
+  if(s.getItem(LSKEY+'_bak')==null)return;
+  if(typeof appLocked!=='undefined'&&appLocked)return;
+  if(JSON.stringify(_persistList()).length>LS_BAK_MAX){flushMirror();_dropSpareCopy(s);}
+}catch(e){}},1600);}catch(e){}
 try{setTimeout(fetchAdminCard,1400);window.addEventListener('focus',()=>{try{fetchAdminCard();}catch{}});}catch{}
 try{setTimeout(fetchAdminSources,1600);window.addEventListener('focus',()=>{try{fetchAdminSources();}catch{}});}catch{}
 // Admin nav button appears only where your token is stored (your device only).

@@ -197,6 +197,26 @@ const repO=JSON.parse(String(rep));
 t('it names the biggest thing in the store', repO.top, 'animelist_v4');
 t('and which field of the heaviest title is doing it', repO.heavy, 'notes');
 
+// THE REPORT HAS TO WEIGH WHAT IS STORED. He opened it on his phone and the
+// heaviest title read 12.1 MB inside a 4.0 MB store -- a number that cannot be
+// true. It was measuring the HYDRATED list, where every offloaded cover has been
+// pulled back out of IndexedDB and is sitting in the object as base64, so it
+// blamed a field that was not costing anything in the quota.
+console.log('\n  it weighs what is stored, not what is in memory:');
+const hyd=await ev(`(async()=>{
+  anime=[{id:'h1',title:'Hydrated',kind:'watch',status:'watching',ep:1,epTotal:12,upd:1,
+          img:'data:image/png;base64,'+'A'.repeat(400000),notes:'n'.repeat(500)}];
+  await offloadImages();           // the cover moves to IndexedDB, the key is kept
+  writeLocal();
+  const r=storageReport();
+  return JSON.stringify({inMemory:JSON.stringify(anime[0]).length,
+    reported:r.heavy[0]&&r.heavy[0].n, worst:r.heavy[0]&&r.heavy[0].worst});})()`);
+const hydO=JSON.parse(String(hyd));
+console.log('    (in memory '+hydO.inMemory+' bytes, stored '+hydO.reported+')');
+t('an offloaded cover is not counted against its title', hydO.reported<5000, true);
+t('and the field it blames is one that is actually stored', hydO.worst, 'notes');
+
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

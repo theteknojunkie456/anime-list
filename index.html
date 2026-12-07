@@ -21447,7 +21447,17 @@ function srcURLBroken(u){
 }
 function findUrl(a){
   const src=effectiveSource(a);
-  if(!src) return 'about:blank';   // no source to search
+  // NO SITE OF YOUR OWN IS NOT NOWHERE TO GO.
+  //
+  // This returned 'about:blank', and every caller treats what it returns as an
+  // address. On the official app that went straight to the bridge, which can
+  // only open http(s), so pressing Start Watching produced "That link can't be
+  // opened" on a screen whose own button read "Episode 1 -> Miruro" — the label
+  // asked the free route, this asked only your own source, and they disagreed.
+  // The free route is what the button names, so it is what this returns, and
+  // when there is genuinely nothing it returns nothing, which every caller
+  // already handles.
+  if(!src){ const d=freeDefault(); return d?customServiceURL(d,a):''; }
   // Episode 1 was hardcoded here, so the recovery from a bad deep link on a show
   // you're 214 episodes into opened episode 1 of it. If the template addresses an
   // episode at all, it should address the one you're actually on.
@@ -21602,8 +21612,11 @@ async function watchAnime(id,epArg){
     const u=findUrl(a);
     if(!u){showNoSourcePrompt();return;}
     const _ep=(reqEp>0?reqEp:watchEpisode(a)||1);
+    // Only once it has gone. Arming marks you as away and counts the episode on
+    // your return; the card names where you went. Neither is true of a press
+    // that opened nothing.
+    if(!openExternal(u))return;
     try{armExternalWatch(a,_ep);}catch(e){}
-    openExternal(u);
     try{tap('tap');launchFX(a,_ep,sourceName());}catch(e){}
     return;
   }
@@ -26131,8 +26144,12 @@ function openExternal(url){
   url=String(url==null?'':url).trim();
   // Only ever hand off real web links. Anything else — javascript:, data:, blob:,
   // custom schemes — could run in-page or exfiltrate, so it never leaves here.
-  if(!/^https?:\/\//i.test(url)){toast('That link can’t be opened');return;}
-  if(typeof IS_NATIVE!=='undefined'&&IS_NATIVE){try{window.webkit.messageHandlers.wl.postMessage({type:'openurl',url});return;}catch(e){}}
+  // Returns whether the hand-off actually happened. It used to return nothing,
+  // so a caller could only assume it worked -- and the screen then celebrated a
+  // trip that never started: the launch card naming the site it was going to,
+  // over a toast saying the link could not be opened.
+  if(!/^https?:\/\//i.test(url)){toast('That link can’t be opened');return false;}
+  if(typeof IS_NATIVE!=='undefined'&&IS_NATIVE){try{window.webkit.messageHandlers.wl.postMessage({type:'openurl',url});return true;}catch(e){}}
   // NOTHING HERE IS ALLOWED TO TAKE THE APP AWAY.
   //
   // The old line ended `catch(e){location.href=url}` — so the one case it was
@@ -26163,12 +26180,13 @@ function openExternal(url){
     // Detectable failure, so say so and hand over something tappable instead of
     // failing silently. The link is the only thing that can still work here.
     toast('Your browser blocked that tab',9000,{href:url,label:'Open it'});
-    return;
+    return false;
   }
   // Where the browser allows it, stay on WatchList. Chrome and Safari will take
   // the focus anyway; this costs nothing and keeps you here in the ones that do
   // not insist.
   try{window.focus();}catch(e){}
+  return true;
 }
 // This used to be a second, weaker copy of fillSourceTokens that understood
 // three tokens out of eighteen. A template using {slug_}, {anilistid}, {ep2} or

@@ -69,6 +69,36 @@ const cmd=(m,p={})=>new Promise(r=>{const i=++id;
     return {out:window.__sent.some(m=>m.type==='openurl'||m.type==='window.open'),
             framed:!!(f&&f.src&&f.src!=='about:blank'),
             playerOpen:document.getElementById('playerView').classList.contains('on')};})()`);
+  // HIS SCREENSHOT, 2026-12-07. Start Watching on a show with no site of his
+  // own put up the launch card -- "Blue Box Season 2 / Episode 1 -> Miruro" --
+  // over a toast reading "That link can't be opened". He had picked Miruro from
+  // the chips, so the app knew where it was going and said so; but findUrl()
+  // asked only for a site of YOUR OWN and answered 'about:blank' when there was
+  // none. The bridge can only open http(s), and nothing checked the answer.
+  //
+  // The race is the harness, not the app: this stubs fetch to never resolve, and
+  // the web build's route asks the network before it opens anything.
+  const bare=await ev(`(async()=>{window.__sent=[];
+    try{localStorage.removeItem('stream_src');}catch(e){}
+    const old=document.getElementById('launchFX'); if(old)old.remove();
+    addCustomService('Miruro','https://www.miruro.tv/watch/{slug}?ep={ep}');
+    anime.push({id:'b1',title:'Blue Box Season 2',status:'watching',kind:'watch',
+                ep:0,epTotal:12,aniId:171018,epTried:1,upd:Date.now()});
+    await Promise.race([watchAnime('b1'),new Promise(r=>setTimeout(r,4000))]);
+    const u=(window.__sent.find(m=>m.type==='openurl')||{}).url||'';
+    return {url:u,http:/^https?:\\/\\//.test(u),blank:/about:blank/.test(u),
+            said:(document.querySelector('.toast')||{}).textContent||''};})()`);
+  // With genuinely nothing set, the official app asks. That is the two-version
+  // split working, and it is a different outcome from handing out a dead link.
+  const nothing=await ev(`(async()=>{window.__sent=[];
+    try{localStorage.setItem('custom_services','[]');}catch(e){}
+    await Promise.race([watchAnime('b1'),new Promise(r=>setTimeout(r,4000))]);
+    return {sent:window.__sent.length,said:(document.querySelector('.toast')||{}).textContent||''};})()`);
+  // And the other half: a hand-off that IS refused must not be celebrated.
+  const refused=await ev(`(()=>{window.__sent=[];
+    const old=document.getElementById('launchFX'); if(old)old.remove();
+    const said=openExternal('about:blank');
+    return {said,sent:window.__sent.length,card:!!document.getElementById('launchFX')};})()`);
   // reading must follow the same rule watching does
   const read=await ev(`(()=>{window.__sent=[];
     const f=document.getElementById('pvFrame'); if(f)f.src='about:blank';
@@ -88,7 +118,7 @@ const cmd=(m,p={})=>new Promise(r=>{const i=++id;
     return {out:window.__sent.some(m=>m.type==='openurl'||m.type==='window.open'),
             iframe:/iframe/i.test(f.innerHTML)};})()`);
   ws.close();ch.kill();srv.kill();
-  return {isNative,watch,yt,read};
+  return {isNative,watch,yt,read,bare,nothing,refused};
 }
 
 const app=await run(NATIVE_UA,8965,9505,'wl-nat');
@@ -97,6 +127,13 @@ t('the build identifies as the app', app.isNative, true);
 t('Watch hands the link out', app.watch.out, true);
 t('and never loads it in the player frame', app.watch.framed, false);
 t('and does not open the in-app player', app.watch.playerOpen, false);
+t('with no site of your own, Watch still reaches the one you picked', app.bare.http, true);
+t('and never hands the bridge about:blank', app.bare.blank, false);
+t('so nothing tells you the link cannot be opened', /can\u2019t be opened|can't be opened/.test(app.bare.said), false);
+t('with nothing picked at all it asks, and hands out nothing', app.nothing.sent, 0);
+t('and says so plainly', /source/i.test(app.nothing.said), true);
+t('a hand-off that is refused says so', app.refused.said, false);
+t('and is not celebrated with a launch card', app.refused.card, false);
 t('an embed is handed out too', app.yt.out, true);
 t('reading hands off as well', app.read.out, true);
 t('and does not frame the reader', app.read.framed, false);

@@ -217,6 +217,41 @@ t('finishing one is recorded as finished, and dated',
      const a=anime.find(x=>x.title==='Erased');
      return !!a && a.status==='finished' && a.ep===12 && a.finAt>0;})()`), true);
 
+// ── THE SCHEDULE SHOULD NOT MAKE YOU WAIT FOR SOMETHING IT KNOWS ────────────
+// 2026-12-07, his phone: "Loading schedule..." sitting on screen. The week was
+// fetched before anything was drawn -- four sequential requests with a 700ms
+// sleep between each -- so the sheet stayed empty for the round trips AND for
+// two seconds of deliberate waiting, every time it was opened. The app already
+// stores an airing time per show, so here the network is made to hang forever
+// and the week still has to appear.
+console.log('\n  the schedule draws before the network answers:');
+await ev(`(()=>{
+  window.__realFetch=window.fetch;
+  window.fetch=function(u){ if(String(u).indexOf('anilist')>=0)return new Promise(()=>{});
+    return Promise.reject(new Error('offline')); };
+  const soon=Math.floor(Date.now()/1000)+2*86400;
+  anime=[{id:'sch1',kind:'watch',status:'watching',title:'Airs This Week',aniId:777001,
+          ep:3,epTotal:12,upd:5,airAt:soon,airEp:4}];
+  try{schedCache={};}catch(e){}
+  openSchedule(); return 1;})()`);
+const drew=await until('the week to appear without the feed',
+  `(document.getElementById('schedDays')||{}).innerHTML?.indexOf('Airs This Week')>=0`, 6000);
+t('it paints from what the list already knows', drew, true);
+t('and does not sit on a spinner',
+  await ev(`((document.getElementById('schedDays')||{}).innerHTML||'').indexOf('Loading schedule')<0`), true);
+
+// And the week it just worked out is kept, so opening it again is not a fetch.
+t('a looked-up week is remembered across opens',
+  await ev(`(()=>{const start=Math.floor(Date.now()/1000);
+     schedCacheWrite(start,[{id:'sch1',title:'Airs This Week',episode:4,airingAt:start+100,aniId:777001}]);
+     const back=schedCacheRead(start);
+     return !!back && back.length===1 && back[0].episode===4;})()`), true);
+t('and a title removed since is not served out of it',
+  await ev(`(()=>{const start=Math.floor(Date.now()/1000)+99;
+     schedCacheWrite(start,[{id:'gone',title:'Deleted',episode:1,airingAt:start,aniId:1}]);
+     return schedCacheRead(start)===null;})()`), true);
+await ev(`closeAll(); if(window.__realFetch)window.fetch=window.__realFetch;`);
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

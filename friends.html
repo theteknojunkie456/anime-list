@@ -28106,14 +28106,19 @@ function coverNeedy(){return anime.filter(a=>!a.adultChk||(!a.img&&!a.imgTried)|
 //
 // Ten at a time lands around 360. It runs after covers, so nothing visible waits
 // on it, and a failure costs a marker rather than the artwork.
-const SEQ_BATCH=10;
+// Ten at a time meant twenty-eight passes over his library, and each pass slept
+// 700ms, wrote the whole list to disk and redrew every card on screen. The
+// sleeping alone was twenty seconds; the redraws were the part you could feel.
+// AniList answers twenty-five aliases in one query as happily as ten, and the
+// halving below still isolates a bad id when one turns up.
+const SEQ_BATCH=25;
 function seqNeedy(){return anime.filter(a=>kindOf(a)!=='read'&&a.aniId&&
   (!a.seqTried||(a.nextUp&&+a.nextUp.from!==(+a.aniId||0))));}
 let seqRunning=false;
 async function fetchSequels(){
   if(seqRunning)return; seqRunning=true;
   try{
-    let fails=0,size=SEQ_BATCH;
+    let fails=0,size=SEQ_BATCH,passes=0;
     while(true){
       const batch=seqNeedy().slice(0,size);
       if(!batch.length)break;
@@ -28153,9 +28158,16 @@ async function fetchSequels(){
           }else if(a.nextUp)delete a.nextUp;  // AniList no longer lists one
         }catch(e){}
       });
-      save();render();
-      await pause(700);
+      // SAVING AND REDRAWING ON EVERY PASS WAS THE COST, NOT THE QUERY. Each
+      // save() writes the entire list and schedules a cloud push, and each
+      // render() rebuilds every card -- twenty-eight times, for a background
+      // sweep whose only visible effect is a small "next season" marker. The
+      // results are still written as they arrive, just not on every single pass,
+      // and the screen catches up at the end.
+      if(++passes%4===0){save();render();}
+      await pause(250);
     }
+    save();render();
   }finally{seqRunning=false;}
 }
 // The sibling rule governs matches made from here on, which does nothing for a
@@ -28794,6 +28806,26 @@ function schedReadEntries(startSec,endSec){
   return out;
 }
 function schedWatchItems(){const own=anime.filter(a=>kindOf(a)==='watch'&&(a.status==='watching'||a.status==='plan'));const rel=upcomingRelated().map(r=>({id:'rel:'+r.aniId,title:r.title,img:r.img||'',aniId:r.aniId,airAt:r.airAt||0,airEp:r.airEp||0}));return own.concat(rel);}
+// A FEW AT A TIME, NOT ONE AT A TIME WITH A NAP BETWEEN.
+//
+// Every bulk scan in here was written as a queue: one request, sleep, the next.
+// On his library that is fifteen round trips with fourteen sleeps wedged between
+// them -- about seventeen seconds of the app deliberately doing nothing, which is
+// most of why "finding seasons and other stuff" takes so long. AniList allows 90
+// requests a minute and a whole sweep is fifteen of them, so the sleeps were
+// never buying headroom; they were just spending the user's time.
+//
+// A cap of four keeps it a polite burst rather than a stampede, and keeps one
+// slow request from holding up the other fourteen.
+async function runPool(items,worker,limit){
+  const n=Math.max(1,limit||4), out=new Array(items.length);
+  let next=0;
+  await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{
+    for(;;){ const i=next++; if(i>=items.length)return;
+      try{ out[i]=await worker(items[i],i); }catch(e){ out[i]=undefined; } }
+  }));
+  return out;
+}
 // Scan every tracked show's AniList relations for NEW seasons/OVAs/movies/specials not
 // yet in your list; stash the upcoming ones so they flow into the schedule + notifications.
 async function scanUpcomingRelated(){
@@ -28805,11 +28837,17 @@ async function scanUpcomingRelated(){
     const own=new Set(anime.filter(a=>a.aniId).map(a=>a.aniId));
     const WANT_REL={SEQUEL:1,SIDE_STORY:1}, WANT_FMT={TV:1,TV_SHORT:1,MOVIE:1,SPECIAL:1,OVA:1,ONA:1};
     const found=new Map();
-    for(let i=0;i<shows.length;i+=20){
-      const batch=shows.slice(i,i+20);
+    const batches=[];
+    for(let i=0;i<shows.length;i+=20)batches.push(shows.slice(i,i+20));
+    await runPool(batches,async batch=>{
       const q='{'+batch.map((a,j)=>`r${j}:Media(id:${a.aniId},type:ANIME){id title{romaji english} relations{edges{relationType node{id type isAdult format status title{romaji english native} coverImage{large color} bannerImage episodes duration genres nextAiringEpisode{airingAt episode}}}}}`).join(' ')+'}';
       let data=null;
-      try{const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q})});if(r.status===429){await pause(6000);i-=20;continue;}if(r.ok)data=(await r.json()).data;}catch(e){}
+      for(let tries=0;tries<2;tries++){
+        try{const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q})});
+          if(r.status===429){await pause(6000);continue;}
+          if(r.ok)data=(await r.json()).data;}catch(e){}
+        break;
+      }
       if(data){batch.forEach((a,j)=>{
         const node=data['r'+j];if(!node||!node.relations)return;
         const parent=(node.title&&(node.title.english||node.title.romaji))||a.title;
@@ -28823,8 +28861,7 @@ async function scanUpcomingRelated(){
           found.set(n.id,{aniId:n.id,title:(n.title&&(n.title.english||n.title.romaji))||('Anime #'+n.id),titleEn:(n.title&&n.title.english)||'',titleRo:(n.title&&n.title.romaji)||'',format:n.format,status:n.status,airAt:(na&&na.airingAt)||0,airEp:(na&&na.episode)||0,img:(n.coverImage&&n.coverImage.large)||'',banner:n.bannerImage||'',aniColor:(n.coverImage&&n.coverImage.color)||'',epTotal:n.episodes||0,dur:n.duration||0,genre:(n.genres&&n.genres.slice(0,3).join(', '))||'',from:parent,rel:e.relationType});
         });
       });}
-      if(i+20<shows.length)await pause(1200);
-    }
+    },4);
     try{localStorage.setItem('upcoming_related',JSON.stringify([...found.values()]));}catch(e){}
     try{localStorage.setItem('rel_scan_at',String(Date.now()));}catch(e){}
     try{nativeScheduleNotifs();}catch(e){}
@@ -28864,14 +28901,74 @@ function renderSchedule(){
     '<div class="sched-days" id="schedDays"><div class="sched-loading"><div class="sched-spin">'+icon('loader')+'</div><p>Loading schedule…</p></div></div>';
   loadSchedWeek(ws);
 }
+// NOBODY SHOULD WATCH A SPINNER FOR SOMETHING THE APP ALREADY KNOWS.
+//
+// His phone, 2026-12-07: "Loading schedule..." sitting there. The week was
+// fetched before anything was drawn, and the fetch is four sequential requests
+// with a 700ms pause wedged between them -- so the screen stayed empty for the
+// round trips AND for two seconds of deliberate waiting, every single time it
+// was opened, including for a week it had already looked up a minute earlier.
+//
+// Three things were wrong and all three are the same mistake: treating the feed
+// as the only source of truth. The app already stores an airing time per show,
+// last week's answer is still good, and the chunks have no reason to queue.
+// So: draw what is known immediately, then refine it when the feed replies.
+let _schedSeq=0;
 async function loadSchedWeek(ws){
   const startSec=Math.floor(ws.getTime()/1000),endSec=startSec+7*86400;
+  const seq=++_schedSeq;
+  const paint=list=>{
+    if(seq!==_schedSeq)return;            // they have moved on to another week
+    renderSchedDays(ws,list.concat(schedReadEntries(startSec,endSec)).sort((x,y)=>x.airingAt-y.airingAt));
+  };
   let eps=schedCache[startSec];
-  if(!eps){try{eps=await fetchSchedEpisodes(startSec,endSec);}catch(e){eps=schedFallback(startSec,endSec);}schedCache[startSec]=eps;}
+  if(!eps){
+    // Last time's answer, then what the list itself knows. Either beats a spinner,
+    // and in the common case -- the same week, opened again -- it IS the answer.
+    const warm=schedCacheRead(startSec)||schedFallback(startSec,endSec);
+    if(warm.length)paint(warm);
+    try{eps=await fetchSchedEpisodes(startSec,endSec);}catch(e){eps=schedFallback(startSec,endSec);}
+    schedCache[startSec]=eps; try{schedCacheWrite(startSec,eps);}catch(e){}
+  }
   // Added after the cache, so a week already fetched still picks up chapters —
   // and it's local work off the feed, so there's no request to wait on.
   try{await readerCodes();}catch(e){}
-  renderSchedDays(ws,eps.concat(schedReadEntries(startSec,endSec)).sort((x,y)=>x.airingAt-y.airingAt));
+  paint(eps);
+}
+// The cache survives the sheet being closed, and the app being closed. It keeps
+// only the few fields the feed actually told us: the title, the cover and the
+// lag are rebuilt from the list, so a renamed show or a new cover is never
+// served stale out of here -- and a week costs a few hundred bytes rather than
+// every cover URL twice, which matters in a store that has already been full.
+const SCHED_CACHE_KEY='sched_weeks', SCHED_TTL=6*3600*1000;
+function schedCacheAll(){try{const v=JSON.parse(localStorage.getItem(SCHED_CACHE_KEY)||'{}');return(v&&typeof v==='object')?v:{};}catch(e){return{};}}
+function schedCacheRead(startSec){
+  try{
+    const rec=schedCacheAll()[String(startSec)];
+    if(!rec||!Array.isArray(rec.e)||Date.now()-(+rec.at||0)>SCHED_TTL)return null;
+    const byId=new Map(anime.map(a=>[a.id,a]));
+    const out=[];
+    rec.e.forEach(x=>{
+      const a=byId.get(x.i);
+      const rel=String(x.i||'').indexOf('rel:')===0;
+      if(!a&&!rel)return;                    // the show was removed — so is its row
+      out.push({id:x.i,title:a?a.title:(x.n||''),img:a?a.img:'',episode:x.e,airingAt:x.t,
+        aniId:x.a,lag:a?subLagMins(itemHost(a)):0,delayed:x.d||0});
+    });
+    return out.length?out:null;
+  }catch(e){return null;}
+}
+function schedCacheWrite(startSec,eps){
+  const all=schedCacheAll();
+  all[String(startSec)]={at:Date.now(),e:(eps||[]).map(x=>{
+    const o={i:x.id,e:x.episode,t:x.airingAt,a:x.aniId};
+    if(x.delayed)o.d=x.delayed;
+    if(String(x.id||'').indexOf('rel:')===0)o.n=x.title;   // not on the list, so nothing to rebuild it from
+    return o;})};
+  // Four weeks is more than anybody pages through in a sitting.
+  const keys=Object.keys(all).sort((a,b)=>(all[b].at||0)-(all[a].at||0));
+  keys.slice(4).forEach(k=>{delete all[k];});
+  try{localStorage.setItem(SCHED_CACHE_KEY,JSON.stringify(all));}catch(e){}
 }
 function schedFallback(startSec,endSec){
   const out=[];schedWatchItems().forEach(a=>{if(a.airAt&&a.airAt>=startSec&&a.airAt<endSec)out.push({id:a.id,title:a.title,img:a.img,episode:a.airEp||0,airingAt:a.airAt,aniId:a.aniId,lag:subLagMins(itemHost(a))});});
@@ -28882,13 +28979,26 @@ async function fetchSchedEpisodes(startSec,endSec){
   const ids=Object.keys(byAni).map(Number);
   if(!ids.length)return schedFallback(startSec,endSec);
   const out=[],seen=new Set();
-  for(let i=0;i<ids.length;i+=50){
-    const chunk=ids.slice(i,i+50);
+  // ALL THE CHUNKS AT ONCE. They were queued with 700ms of sleep between them,
+  // which on a 154-title list is two seconds of doing nothing added to four round
+  // trips -- for a request AniList is happy to answer four of in parallel, well
+  // inside its 90-a-minute budget. The only thing the queue was buying was the
+  // 429 retry, and a retry can simply be a retry.
+  const chunks=[];
+  for(let i=0;i<ids.length;i+=50)chunks.push(ids.slice(i,i+50));
+  const ask=async chunk=>{
     const q='{Page(perPage:50){airingSchedules(mediaId_in:['+chunk.join(',')+'],airingAt_greater:'+(startSec-1)+',airingAt_lesser:'+endSec+',sort:TIME){mediaId episode airingAt}}}';
-    try{
+    for(let tries=0;tries<2;tries++){
       const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q})});
-      if(r.status===429){await pause(1500);i-=50;continue;}
-      const j=await r.json();const arr=(j&&j.data&&j.data.Page&&j.data.Page.airingSchedules)||[];
+      if(r.status===429){await pause(1500);continue;}
+      const j=await r.json();
+      return (j&&j.data&&j.data.Page&&j.data.Page.airingSchedules)||[];
+    }
+    return [];
+  };
+  const settled=await Promise.all(chunks.map(c=>ask(c).catch(()=>[])));
+  for(const arr of settled){
+    {
       arr.forEach(s=>{const a=byAni[s.mediaId];if(!a)return;const k=s.mediaId+':'+s.episode;if(seen.has(k))return;seen.add(k);
         // The one thing this screen can be wrong about without anyone noticing:
         // it keeps showing a time that has quietly moved, and you find out by
@@ -28899,8 +29009,7 @@ async function fetchSchedEpisodes(startSec,endSec){
         const known=(+a.airEp===+s.episode)?(+a.airAt||0):0;
         const delayed=(known&&s.airingAt>known+600)?known:0;
         out.push({id:a.id,title:a.title,img:a.img,episode:s.episode,airingAt:s.airingAt,aniId:s.mediaId,lag:subLagMins(itemHost(a)),delayed});});
-    }catch(e){/* network hiccup — remaining chunks + airAt fallback still populate */}
-    if(i+50<ids.length)await pause(700);
+    }
   }
   watch.forEach(a=>{if(!a.airAt||a.airAt<startSec||a.airAt>=endSec)return;const k=(a.aniId||a.id)+':'+(a.airEp||0);if(seen.has(k))return;seen.add(k);out.push({id:a.id,title:a.title,img:a.img,episode:a.airEp||0,airingAt:a.airAt,aniId:a.aniId,lag:subLagMins(itemHost(a))});});
   return out.sort((x,y)=>x.airingAt-y.airingAt);

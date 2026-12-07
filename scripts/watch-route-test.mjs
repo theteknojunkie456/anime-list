@@ -104,11 +104,27 @@ t('and it is the site it said it would open',
 // every built-in starts hidden. The screen used to answer it with "Open a site" already
 // selected, its sub-line reading "Pick one below first", and nothing below to pick. One
 // route out now: the paste box. The modes below are about a source that exists.
-t('with nothing set up at all, Sources leads with the paste box, not an empty choice',
+// "Nothing set up at all" now has two meanings, and they are different screens.
+// A web device always has the network default, so Watch does work and the modes
+// are real choices. Hide that too -- which is the native build's permanent
+// state, netSources() being empty there -- and there genuinely is nowhere to
+// go, so the paste box leads instead.
+t('with the default available, Sources shows the choices and the paste box',
   await ev(`(()=>{setSource('');
     openSheet('sourceSheet');renderSource();
     return {paste:!!document.getElementById('srcQuickIn'),
             choices:[...document.querySelectorAll('#sourceBody .src-choice .src-name')].length};})()`),
+  {paste:true,choices:3});
+t('and with nowhere to go at all, it leads with the paste box, not an empty choice',
+  await ev(`(()=>{setSource('');
+    const def=(netSources()[0]||{}).name;
+    if(def&&!isHiddenSrc(def))toggleHiddenSrc(def);
+    renderSource();
+    const out={paste:!!document.getElementById('srcQuickIn'),
+            choices:[...document.querySelectorAll('#sourceBody .src-choice .src-name')].length};
+    if(def&&isHiddenSrc(def))toggleHiddenSrc(def);
+    renderSource();
+    return out;})()`),
   {paste:true,choices:0});
 // and the moment one exists, the modes are choices rather than a buried fold
 t('Sources offers playing inside the app as a choice, not a buried fold',

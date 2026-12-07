@@ -9430,7 +9430,12 @@ function techLine(){
   try{bits.push('v '+((typeof RELEASE!=='undefined'&&RELEASE&&RELEASE.v)||'?'));}catch(e){}
   return '<p class="ai-desc" style="margin:6px 0 0;font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--t3)">'+bits.join('  \u00b7  ')+'</p>';
 }
-function syncPayloadSize(){try{return new Blob([JSON.stringify({v:3,list:anime,extra:collectExtra()})]).size;}catch(e){try{return JSON.stringify(anime).length;}catch(_){return 0;}}}
+const SENT_BYTES='sync_sent_bytes';
+// The size the LAST PUSH actually sent, when there has been one. Without it, an
+// encrypted list reports about half its true weight, because the plaintext is
+// what is to hand and the ciphertext is what travels.
+function lastSentBytes(){try{const v=+localStorage.getItem(SENT_BYTES);return v>0?v:0;}catch(e){return 0;}}
+function syncPayloadSize(){const sent=lastSentBytes();if(sent)return sent;try{return new Blob([JSON.stringify({v:3,list:anime,extra:collectExtra()})]).size;}catch(e){try{return JSON.stringify(anime).length;}catch(_){return 0;}}}
 function genCode(){let s='';const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';for(let i=0;i<20;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
 let pushT;
 // ─── EVERY SETTING REACHES THE CLOUD ────────────────────────────────────────
@@ -10096,6 +10101,13 @@ async function _syncPushInner(code){
     // the worker refuses a publish from a device that is behind the current
     // decision, which is what stopped the overruled copy creeping back.
     // `dev`/`devName`/`n` are what the "which device is right?" picker reads.
+    // WHAT COUNTS AGAINST THE CAP IS WHAT GOES UP. With a password set, the list
+    // travels as a base64 envelope -- AES-GCM then base64 -- which is about twice
+    // the plaintext the panel was measuring. His phone read "9.40 MB of 19.07 MB
+    // saved, 49%" while the record actually sitting in the cloud was 19.26 MB
+    // against a 20 MB hard cap: 96%, one cover away from every push failing with
+    // 413. Measured here, where the real bytes exist, and remembered for the panel.
+    try{localStorage.setItem(SENT_BYTES,String(new Blob([JSON.stringify(payload)]).size));}catch(e){}
     const body={op:'push',code,data:payload,
       adopt:_adoptStamp||0,adoptBy:_adoptStamp?String(wlDevice()||''):'',
       adoptSeen:lastAdopt(),dev:String(wlDevice()||''),devName:deviceLabel(),n:realList().length};
@@ -10108,6 +10120,13 @@ async function _syncPushInner(code){
       // this one was offline. Take that copy now; the push happens after.
       setLastPushFP('');notePushOK();
       try{await syncOnOpen();}catch(e){}
+    }
+    else if(r.status===413||(d&&d.error==='too big')){
+      // The one failure a person can act on, so it says what to do instead of a
+      // status code. Uploaded covers travel inside the list; everything else in a
+      // library this size is text and weighs almost nothing.
+      setLastPushFP('');notePushFail('too big for the backup');
+      toast('Your backup is too big to send \u2014 remove an uploaded cover or two',4);
     }
     else {setLastPushFP('');notePushFail((d&&(d.error||d.ignored))||('HTTP '+r.status));}
   }catch(e){setLastPushFP('');notePushFail((e&&e.message)||'no connection');}

@@ -90,6 +90,15 @@ let pass=0,fail=0;
 const t=(n,g,e)=>{const ok=JSON.stringify(g)===JSON.stringify(e);ok?pass++:fail++;
   console.log((ok?'ok  ':'FAIL')+'  '+n+'  -> '+JSON.stringify(g)+(ok?'':' (want '+JSON.stringify(e)+')'));};
 
+// FIRST: a cover does not wait for a disaster to leave localStorage. He was still
+// getting "Storage full" after the dead restore point was fixed, because offloading
+// only ever ran as emergency repair -- so a library with uploaded covers sat at the
+// edge of the quota permanently. An ordinary save must move them on its own.
+await ev(`(async()=>{ const a=anime[1]; a.img='data:image/png;base64,'+'B'.repeat(150000); save(); })()`);
+await until('the ordinary save to put the cover in IndexedDB', `!!anime[1].imgKey`);
+t('an ordinary save moves a cover out of localStorage by itself',
+  await ev(`!!anime[1].imgKey && (localStorage.getItem('animelist_v4')||'').indexOf('data:')<0`), true);
+
 // A cover he chose himself, offloaded the way the app offloads it.
 await ev(`(async()=>{const a=anime[0];a.img='data:image/png;base64,'+'A'.repeat(200000);await offloadImages();writeLocal();})()`);
 await until('the cover to reach IndexedDB',`!!anime[0].imgKey&&(localStorage.getItem('animelist_v4')||'').indexOf('data:')<0`);

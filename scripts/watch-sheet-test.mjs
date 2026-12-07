@@ -46,8 +46,7 @@ let pass=0,fail=0;
 const t=(n,g,e)=>{const ok=JSON.stringify(g)===JSON.stringify(e);ok?pass++:fail++;
   console.log((ok?'ok  ':'FAIL')+'  '+n+'  -> '+JSON.stringify(g)+(ok?'':' (want '+JSON.stringify(e)+')'));};
 
-// A device that has never seen the app, and no network: the floor has to hold
-// without a single successful request.
+// A device that has never seen the app, and no network.
 await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
 localStorage.setItem('animelist_v4','[{"id":"m1","kind":"watch","status":"watching","title":"Blue Box","aniId":171018,"ep":9,"epTotal":12,"upd":2000}]');
 localStorage.setItem('tut_seen_animelist_v4','1');
@@ -56,26 +55,57 @@ window.fetch=function(){return Promise.reject(new Error('offline'));};`});
 await cmd('Page.navigate',{url:`http://localhost:${PORT}/index.html?cb=`+Math.random()});
 if(!await until('the app to boot',`typeof anime!=='undefined' && typeof watchServices==='function'`)) done(1);
 
-t('a fresh device is offered somewhere to watch', await ev(`watchServices().length > 0`), true);
-console.log('    (offers: '+JSON.stringify(await ev(`watchServices().slice(0,4).map(x=>x.name)`))+')');
-t('the built-in services are not hidden from it',
-  await ev(`(()=>{const h=hiddenSrc();return WATCH_PRESETS.every(p=>!h.includes(srcKey(p.name)));})()`), true);
-t('the paid and regional ones still are',
-  await ev(`(()=>{const h=hiddenSrc();return h.includes(srcKey('Netflix')) && h.includes(srcKey('Crunchyroll'));})()`), true);
-t('and the per-title sheet has something in it',
-  await ev(`(()=>{try{const html=titleWatchPickerHTML(anime[0])||'';return html.indexOf('src-chip')>=0;}catch(e){return 'threw: '+e.message;}})()`), true);
+// THE CONTRACT, in his words: a smart link thing ONLY. No built-in menu of
+// services nobody asked for -- and never a dead end either, which is what the
+// empty sheet was.
+t('nothing is offered that he did not add', await ev(`watchServices().length`), 0);
+t('and no built-in list is shipped', await ev(`WATCH_PRESETS.length`), 0);
 
-// The repair: a device carrying the v1 seed, which hid everything and then latched
-// so the seed never ran again.
-console.log('\n  a device that already has the old seed:');
-await ev(`(()=>{const all=[...PAID_SERVICES,...WATCH_PRESETS,...REGIONAL_SERVICES].map(x=>srcKey(x.name));
-  localStorage.setItem('hidden_sources',JSON.stringify(all));
-  localStorage.setItem('hidden_seed_v1','1');
-  localStorage.removeItem('hidden_seed_v2');return 1;})()`);
-await cmd('Page.navigate',{url:`http://localhost:${PORT}/index.html?cb=`+Math.random()});
-if(!await until('the app to boot again',`typeof anime!=='undefined' && typeof watchServices==='function'`)) done(1);
-t('it comes back on its own', await ev(`watchServices().length > 0`), true);
-t('without un-hiding the long tail', await ev(`hiddenSrc().includes(srcKey('Netflix'))`), true);
+await ev(`(()=>{ const box=document.createElement('div'); box.id='watchBody'; document.body.appendChild(box); return 1; })()`);
+t('the sheet with nothing in it invites him to add a site',
+  await ev(`(()=>{try{ watchTarget=anime[0]; renderWatch();
+     const h=(document.getElementById('watchBody')||{}).innerHTML||'';
+     return h.indexOf('Add a site')>=0 && h.indexOf('openSources')>=0;
+   }catch(e){return 'threw: '+e.message;}})()`), true);
+
+// And the whole point: whatever he puts in has to work for every title.
+t('a site he adds becomes a working link',
+  await ev(`(()=>{try{
+     addCustomService('His site','https://example.com/search?q={title}');
+     const u=customServiceURL(customServices()[0], anime[0]);
+     return u.indexOf('example.com')>=0 && /blue|Blue/.test(decodeURIComponent(u));
+   }catch(e){return 'threw: '+e.message;}})()`), true);
+t('a bare domain works too, through the search builder',
+  await ev(`(()=>{try{
+     addCustomService('Bare','https://hianime.to');
+     const s=customServices().filter(x=>x.name==='Bare')[0];
+     const u=customServiceURL(s, anime[0]);
+     return typeof u==='string' && u.indexOf('hianime.to')>=0;
+   }catch(e){return 'threw: '+e.message;}})()`), true);
+t('and once he has one, the sheet offers it', await ev(`watchServices().length >= 2`), true);
+
+// THE SMART PART, and it asks nothing of the network or of a key: what is known
+// about how these sites address a show, written down.
+console.log('\n  a bare domain, no tokens, no key:');
+for (const [host, want] of [['crunchyroll.com','crunchyroll.com/search?q='], ['https://www.netflix.com','netflix.com/search?q='],
+                            ['youtube.com','youtube.com/results?search_query='], ['hianime.to','hianime.to/search?keyword='],
+                            ['tubitv.com','tubitv.com/search/'], ['myanimelist.net','myanimelist.net/anime.php?q=']]) {
+  const u = await ev(`(()=>{try{ return customServiceURL({name:'x',url:${JSON.stringify(host)}}, anime[0]); }catch(e){ return 'threw: '+e.message; }})()`);
+  const ok = typeof u === 'string' && u.indexOf(want) >= 0 && /blue/i.test(decodeURIComponent(u));
+  ok ? pass++ : fail++;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${host.padEnd(26)} -> ${String(u).slice(0, 72)}`);
+}
+
+console.log('\n  and a site nobody has taught it, learned from one pasted page:');
+t('the title in a pasted URL becomes the token',
+  await ev(`learnTemplate('https://some-site.tv/watch/blue-box-episode-9','Blue Box')`), 'https://some-site.tv/watch/{slug}-episode-9');
+t('it reads an encoded one too',
+  await ev(`learnTemplate('https://s.tv/search?q=Blue%20Box&x=1','Blue Box')`), 'https://s.tv/search?q={title}&x=1');
+t('and says so plainly when the title is not in there',
+  await ev(`learnTemplate('https://s.tv/browse','Blue Box')`), '');
+t('a learned template then works for any title',
+  await ev(`(()=>{const t=learnTemplate('https://s.tv/search?q=Blue%20Box','Blue Box');
+     return customServiceURL({name:'s',url:t}, {title:'Frieren', id:'z'}).indexOf('Frieren')>=0;})()`), true);
 
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);

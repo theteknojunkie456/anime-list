@@ -8680,7 +8680,26 @@ function save(){
     if(!unsafe)dedupeAnime();
   }catch(e){}
   writeLocal();try{ensureBackup();}catch(e){}schedulePush();
+  // AND KEEP THE PICTURES OUT OF THE FIVE MEGABYTES, always -- not only after a
+  // save has already failed. Offloading used to be emergency repair: a cover sat
+  // inlined in localStorage until the day the store filled, and only then moved to
+  // IndexedDB. A library with a few uploaded covers therefore lived permanently at
+  // the edge of the quota, and he kept getting "Storage full" even after the dead
+  // restore point was cleared out from under it.
+  //
+  // So any cover that is still a data: URI goes to IndexedDB on the next idle beat
+  // and the list is written lean behind it. It is idempotent -- offloadImages only
+  // touches fields that are still data: -- and it never blocks the save it follows.
+  try{ if(!_offloadQueued && anime.some(a=>a&&_IMG_FIELDS.some(f=>typeof a[f[0]]==='string'&&a[f[0]].slice(0,5)==='data:'))){
+    _offloadQueued=true;
+    const go=()=>{ offloadImages().then(()=>{ _offloadQueued=false; try{writeLocal();}catch(e){} }).catch(()=>{_offloadQueued=false;}); };
+    // (called through window: `(window.requestIdleCallback||setTimeout)(go,1)` hands
+    //  the function over with no receiver, which throws Illegal invocation, and the
+    //  catch below then swallowed it -- the offload simply never ran.)
+    if(window.requestIdleCallback)window.requestIdleCallback(go,{timeout:1500}); else setTimeout(go,1);
+  } }catch(e){ _offloadQueued=false; }
 }
+let _offloadQueued=false;
 // The other half of the mirror. localStorage is read synchronously at boot and
 // IndexedDB can't be, so this runs just after and only steps in when the local
 // read produced nothing real — an empty list or one that wouldn't parse. It can
@@ -22029,16 +22048,19 @@ function restorePlayer(){
 // Services that stream free, for good — no paid tiers (Crunchyroll ended its
 // free tier in 2026; HIDIVE is paid — both excluded). WatchList opens the site's
 // search for your exact title in the browser (these services DRM / block framing).
-const WATCH_PRESETS=[
-  {name:'Roku Channel',  url:'https://therokuchannel.roku.com/search/{title}'},
-  {name:'Pluto TV',      url:'https://pluto.tv/en/search/details?query={title}'},
-  {name:'VIZ (YouTube)', url:'https://www.youtube.com/@VIZMedia/search?query={title}'},
-  {name:'Peacock',       url:'https://www.peacocktv.com/watch/search?q={title}'},
-  {name:'RetroCrush',    url:'https://www.retrocrush.tv/search?q={title}'},
-  {name:'Plex',          url:'https://watch.plex.tv/search?query={title}'},
-  {name:'Ani-One Asia',  url:'https://www.youtube.com/@AniOneAsia/search?query={title}'},
-  {name:'Muse Asia',     url:'https://www.youtube.com/@MuseAsia/search?query={title}'},
-];
+// NO BUILT-IN SERVICES. His call, in his words: "aint no one wants no roku or
+// anything, just keep it as a smart link thing ONLY, then they can put wtv they
+// want and itll work 100%". The eight presets that used to sit here (Roku
+// Channel, Pluto TV, VIZ's channel, Peacock and the rest) were a menu nobody
+// asked for, and they were hidden by the first-run seed anyway, which is how the
+// Watch sheet came to be empty for everybody.
+//
+// What stays is the machinery, which is the part that matters: a site the person
+// adds themselves becomes a working link for every title through
+// customServiceURL -- a template with {title}/{ep} tokens gets them filled, and a
+// bare domain goes through the app's own search-URL builder. Nothing to curate,
+// nothing to hide, and it works for whatever they paste.
+const WATCH_PRESETS=[];
 // The free fallback Watch uses when you haven't set a source. It has to respect
 // the hidden list: hiding a site and then watching the app send you there anyway
 // is the app overruling you. Falls through to the next unhidden preset, and only
@@ -22362,13 +22384,7 @@ function seedHiddenDefaults(){
     REGIONAL_SERVICES.forEach(s=>names.push(s.name));
     // common names AniList reports as official streaming links (so those hide too)
     ['Crunchyroll','Netflix','Hulu','Disney+','Max','HBO Max','Amazon Prime Video','Prime Video','Apple TV','HIDIVE','Bilibili TV','Bilibili','iQ','iQIYI','WeTV','Youku','YouTube','Hoopla','Tubi','Tubi TV','Adult Swim','VRV','Funimation','Ani-One','Ani-One Asia','Muse Asia','Aniplus','Pluto TV','The Roku Channel','Roku','RetroCrush','Plex','Peacock','VIZ','Freevee','Amazon Freevee','Pokémon TV'].forEach(n=>names.push(n));
-    // A name can be in two lists at once -- Pluto TV and Tubi are presets AND names
-    // AniList reports -- so dropping the presets from the loop above was not enough:
-    // the same key came back through the other list and six of the eight stayed
-    // hidden. The presets are the floor, so they are subtracted at the end, once,
-    // from whatever the rest of the seed decided.
-    const presetKeys=WATCH_PRESETS.map(p=>srcKey(p.name));
-    const keys=[...new Set([...hiddenSrc(),...names.map(srcKey)])].filter(Boolean).filter(k=>!presetKeys.includes(k));
+    const keys=[...new Set([...hiddenSrc(),...names.map(srcKey)])].filter(Boolean);
     localStorage.setItem(HIDE_KEY,JSON.stringify(keys));
     localStorage.setItem(HIDE_SEED_FLAG,'1');
   }catch{}
@@ -23229,6 +23245,38 @@ async function aiBuildSource(){
       site.value=mech;try{csHintName();testSource();}catch(e){}toast('Pattern learned. Check it, then save it');return;
     }
   }
+  // 1b) Still free, still no key: the site may simply be one we know. A bare
+  //     domain for any of the sites in SITE_RULES has a real search address, and
+  //     that is knowledge, not a request to anybody.
+  if(raw&&!SRC_TOKEN_RE.test(raw)){
+    const known=siteRuleFor(normSrc(raw));
+    if(known){
+      addSrcExample(raw,note);refreshSrcExNote();
+      if(document.getElementById('srcQuickIn')===site){quickShowTemplate(known,raw);return;}
+      site.value=known;try{csHintName();testSource();}catch(e){}toast('I know that site. Check it, then save it');return;
+    }
+  }
+  // 1c) And the last free pass, which is the one that works for sites nobody has
+  //     ever heard of: if the link he pasted is a page for a show that is in HIS
+  //     list, the title is in the URL somewhere -- swap it for the token and the
+  //     pattern is learned, from one example, with nothing asked of anyone.
+  if(raw&&!SRC_TOKEN_RE.test(raw)){
+    let learned='';
+    try{
+      const here=(typeof detailId!=='undefined'&&detailId)?(anime.find(x=>x&&x.id===detailId)||null):null;
+      if(here)learned=learnTemplate(normSrc(raw),here.title);
+      if(!learned){
+        // longest titles first: "Blue Box Season 2" should win over "Blue Box"
+        const by=[...anime].filter(a=>a&&a.title).sort((a,b)=>String(b.title).length-String(a.title).length);
+        for(const a of by){ learned=learnTemplate(normSrc(raw),a.title); if(learned)break; }
+      }
+    }catch(e){}
+    if(learned&&SRC_TOKEN_RE.test(learned)){
+      addSrcExample(raw,note);refreshSrcExNote();
+      if(document.getElementById('srcQuickIn')===site){quickShowTemplate(learned,raw);return;}
+      site.value=learned;try{csHintName();testSource();}catch(e){}toast('Pattern learned from that link. Check it, then save it');return;
+    }
+  }
   // 2) Trickier links, or a plain-English wish — hand it to the user's own AI.
   if(!getKey()){toast('Add your AI key first');try{openKeySheet();}catch(e){}return;}
   if(!raw&&!note){toast('Paste a real link from your site, or say what you want');return;}
@@ -23292,10 +23340,92 @@ https://example.com/watch/{slug}/episode-{ep}`;
     if(btn){btn.disabled=false;btn.innerHTML=old;}
   }
 }
+// ── THE SMART LINK ──────────────────────────────────────────────────────────
+// "It should be based off pure knowledge, and I don't think it should need an API
+// key" -- and it doesn't. None of this calls anything: it is what is already known
+// about how these sites address a show, written down.
+//
+// A bare domain used to open the site's front page, which is not watching
+// anything; the person then had to find the show by hand on a phone. Three steps
+// now, in order, and the first that fits wins:
+//
+//   1. the template says it     -- {title}/{slug}/{ep} tokens get filled
+//   2. the site is known        -- SITE_RULES below, its real search address
+//   3. the pattern was learned  -- see learnTemplate: paste any page for any show
+//                                  and the title in it is swapped for a token
+//
+// If none fit, it opens the site, which is where it started. Nothing here can get
+// worse than that.
+const SITE_RULES=[
+  [/(^|\.)crunchyroll\.com$/,      'https://www.crunchyroll.com/search?q={title}'],
+  [/(^|\.)netflix\.com$/,          'https://www.netflix.com/search?q={title}'],
+  [/(^|\.)youtube\.com$/,          'https://www.youtube.com/results?search_query={title}'],
+  [/(^|\.)hulu\.com$/,             'https://www.hulu.com/search?q={title}'],
+  [/(^|\.)disneyplus\.com$/,       'https://www.disneyplus.com/search?q={title}'],
+  [/(^|\.)primevideo\.com$/,       'https://www.primevideo.com/search/ref=atv_nb_sr?phrase={title}'],
+  [/(^|\.)max\.com$/,              'https://www.max.com/search?q={title}'],
+  [/(^|\.)hidive\.com$/,           'https://www.hidive.com/search?q={title}'],
+  [/(^|\.)anilist\.co$/,           'https://anilist.co/search/anime?search={title}'],
+  [/(^|\.)myanimelist\.net$/,      'https://myanimelist.net/anime.php?q={title}'],
+  [/(^|\.)livechart\.me$/,         'https://www.livechart.me/search?q={title}'],
+  [/(^|\.)tubitv\.com$/,           'https://tubitv.com/search/{title}'],
+  [/(^|\.)pluto\.tv$/,             'https://pluto.tv/en/search/details?query={title}'],
+  [/(^|\.)plex\.tv$/,              'https://watch.plex.tv/search?query={title}'],
+  [/(^|\.)bilibili\.tv$/,          'https://www.bilibili.tv/en/search?keyword={title}'],
+  [/(^|\.)iq\.com$/,               'https://www.iq.com/search?query={title}'],
+  [/(^|\.)viki\.com$/,             'https://www.viki.com/search?q={title}'],
+  [/(^|\.)archive\.org$/,          'https://archive.org/search?query={title}'],
+  [/(^|\.)roku\.com$/,             'https://therokuchannel.roku.com/search/{title}'],
+  // the sites people actually type in for anime, by how each one addresses a search
+  [/(^|\.)(hianime|aniwatch|zoro|kaido)\./, 'https://{host}/search?keyword={title}'],
+  [/(^|\.)gogoanime/,               'https://{host}/search.html?keyword={title}'],
+  [/(^|\.)9anime/,                  'https://{host}/filter?keyword={title}'],
+  [/(^|\.)animepahe\./,            'https://{host}/anime?q={title}'],
+  [/(^|\.)anix\./,                 'https://{host}/filter?keyword={title}'],
+  [/(^|\.)animekai\./,             'https://{host}/browser?keyword={title}'],
+  [/(^|\.)miruro\./,               'https://{host}/search?q={title}'],
+  [/(^|\.)anizone\./,              'https://{host}/anime?search={title}'],
+];
+function hostOf(u){try{return new URL(/^https?:\/\//i.test(u)?u:'https://'+u).hostname.toLowerCase();}catch(e){return '';}}
+function siteRuleFor(u){
+  const h=hostOf(u); if(!h)return '';
+  for(const [re,tpl] of SITE_RULES) if(re.test(h)) return tpl.replace('{host}',h);
+  return '';
+}
+// KEYLESS PATTERN LEARNING. Paste the page you are on for ANY show -- a search
+// result, a series page, anything with the name in it -- and the name is swapped
+// for the token. Handles the three ways a title survives a URL: as written, with
+// + or %20 for the spaces, and as a hyphenated slug.
+function learnTemplate(url,title){
+  let u=String(url||''); const t=String(title||'').trim();
+  if(!u||!t)return '';
+  // Which token to leave behind matters as much as finding the title: a slug-shaped
+  // address wants {slug} (blue-box), a query wants {title} (Blue%20Box). Swapping a
+  // slug for {title} gives you /watch/Blue%20Box-episode-9, which is a 404 on every
+  // site in the world.
+  const forms=[
+    [encodeURIComponent(t),'{title}'],
+    [t.replace(/\s+/g,'+'),'{title}'],
+    [t.replace(/\s+/g,'%20'),'{title}'],
+    [t,'{title}'],
+    [streamSlug(t),'{slug}'],
+    [t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),'{slug}'],
+  ];
+  // longest first, so "blue-box" is preferred over a bare word that happens to appear
+  forms.sort((a,b)=>b[0].length-a[0].length);
+  for(const [f,tok] of forms){ if(f && u.toLowerCase().indexOf(f.toLowerCase())>=0){
+    const i=u.toLowerCase().indexOf(f.toLowerCase());
+    return u.slice(0,i)+tok+u.slice(i+f.length);
+  } }
+  return '';
+}
 // Build this title's URL for a custom service. A template with tokens gets them
-// filled; a bare domain falls back to the app's own search-URL builder.
+// filled; a known site gets its real search address; anything else opens as it is.
 function customServiceURL(s,a){
-  return SRC_TOKEN_RE.test(s.url)?fillSourceTokens(s.url,a,watchEpisode(a)||1):fillURL(s.url,a);
+  if(SRC_TOKEN_RE.test(s.url))return fillSourceTokens(s.url,a,watchEpisode(a)||1);
+  const rule=siteRuleFor(s.url);
+  if(rule)return fillSourceTokens(rule,a,watchEpisode(a)||1);
+  return fillURL(s.url,a);
 }
 let watchTarget=null, watchOpts=[];
 const WT_TAG={mine:['Your account','wt-t-mine'],yours:['Your service','wt-t-mine'],reco:['Recommended','wt-t-mine'],free:['Free','wt-t-free'],sub:['Subscription','wt-t-sub'],search:['Search','wt-t-search']};
@@ -23304,9 +23434,17 @@ function renderWatch(){
   const streams=a.streams||[];
   const prio=s=>{const k=s.site.toLowerCase();return subHas(k)?0:(s.free?1:2);};
   const avail=streams.slice().sort((x,y)=>prio(x)-prio(y)).map(s=>{const k=s.site.toLowerCase();return {label:s.site,url:s.url,site:k,kind:subHas(k)?'mine':(s.free?'free':'sub'),exact:true};});
-  // Custom sites are a source the public v1 does not carry; the official links
-  // below (and the free-to-watch presets) are the whole of its "where to watch".
-  const mine=(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC)?[]:customServices().map(s=>({label:s.name,url:customServiceURL(s,a),site:s.name.toLowerCase(),kind:'yours',exact:false}));
+  // HIS OWN SITE TRAVELS WITH HIM, on every build. The public v1 used to drop
+  // custom sites -- "the official links and the free-to-watch presets are the whole
+  // of its where-to-watch" -- and with the presets gone that left the public app,
+  // which is the one everybody uses, with nothing at all. His instruction
+  // (2026-12-06) is the other way round: "just keep it as a smart link thing ONLY,
+  // then they can put wtv they want and itll work 100%". A site the person typed in
+  // themselves is not third-party curation; it is the feature.
+  //
+  // What stays public-excluded is `reco` below: the network-wide list somebody else
+  // publishes. That is the curation the split exists for.
+  const mine=customServices().map(s=>({label:s.name,url:customServiceURL(s,a),site:s.name.toLowerCase(),kind:'yours',exact:false}));
   // Admin-recommended services (network-wide picks) — templated like a custom
   // service so tokens/search paths fill in the same way. Skipped if the admin's
   // pick is a service the member already added by hand (no duplicate row).
@@ -23326,6 +23464,16 @@ function renderWatch(){
   const sec=(label,items,off)=>items.length?`<div class="dt-label" style="margin-top:14px">${label}</div>`+items.map((o,i)=>row(o,off+i)).join(''):'';
   // Native nudge: with no services ticked, the "Open in ___" routing has nothing to
   // prefer — point them to My Services so it can open the apps they already pay for.
+  // AN EMPTY SHEET IS THE BUG HE REPORTED, so when there is nothing to show at all
+  // the sheet IS the invitation: one button, straight to the place you add a site.
+  // With the built-in list gone this is what a new person meets, and it has to read
+  // as the first step rather than as a dead end.
+  if(!myShown.length&&!recoShown.length&&!availShown.length&&!catShown.length){
+    watchOpts=[];
+    box.innerHTML=`<p class="ai-desc">Add the site you watch on, once. After that, <b>${escH(a.title)}</b> and everything else opens there in a tap.</p>`
+      +`<button class="wt-nudge" onclick="closeAll();setTimeout(()=>openSources(0),260)">${icon('plus')} Add a site</button>`;
+    return;
+  }
   const nudge=(IS_NATIVE&&!myServices().length)?`<button class="wt-nudge" onclick="closeAll();setTimeout(()=>openSources(1),260)">${icon('film')}<span>Set up <b>My Services</b> — so WatchList opens shows in the apps you already pay for.</span></button>`:'';
   box.innerHTML=`<p class="ai-desc">Where do you want to watch <b>${escH(a.title)}</b>? Tap one and it remembers — next time it opens there automatically.</p>`
     +nudge

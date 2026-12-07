@@ -295,6 +295,76 @@ t('and it sheds the dead restore point to do it, like the plaintext path',
   ef.dropped, true);
 await ev(`cryptoKey=null; envWraps=null;`);
 
+// ── THE STORE WITH ROOM, WHEN THERE IS NONE ─────────────────────────────────
+// After every step above, his phone still said "Storage full — your list isn't
+// saving". It was telling the truth: once the ladder was exhausted the list was
+// in memory and nowhere else. The IndexedDB mirror -- hundreds of megabytes,
+// built for exactly this -- was only ever written by backupLocal(), which runs
+// only AFTER the localStorage write has succeeded. The one store with room was
+// unused precisely when there was no room.
+console.log('\n  when nothing will fit at all:');
+const ditch=await ev(`(async()=>{
+  cryptoKey=null; envWraps=null;
+  localStorage.clear();
+  try{await idbDel('__list__');}catch(e){} try{await idbDel('__list_newer__');}catch(e){}
+  _mirrorDirty=null;
+  anime=[]; for(let i=0;i<40;i++)anime.push({id:'t'+i,title:'Title number '+i,kind:'watch',status:'watching',ep:i,epTotal:24,upd:i,notes:'n'.repeat(400)});
+  // pack it out so even the lean list has nowhere to go, with nothing the
+  // ladder is allowed to drop
+  for(const sz of [100000,10000,1000,100]){const blob='z'.repeat(sz);
+    try{for(let k=0;k<3000;k++)localStorage.setItem('pad_'+sz+'_'+k,blob);}catch(e){}}
+  let headroom=0; try{localStorage.setItem('probe','z'.repeat(4000));headroom=1;localStorage.removeItem('probe');}catch(e){}
+  window.__toasts=[]; window.toast=(m)=>{window.__toasts.push(String(m));};
+  _saveFails=0; _saveWarnAt=0; _mirrorWarnAt=0;
+  await writeLocal();
+  // poll for the mirror rather than sleeping at it: thirty browsers in one suite
+  // make every fixed wait optimistic
+  const until=async(f,ms)=>{const t0=Date.now();for(;;){try{if(await f())return true;}catch(e){}
+    if(Date.now()-t0>ms)return false; await new Promise(r=>setTimeout(r,60));}};
+  await until(async()=>{const v=await idbGet('__list__'); try{return JSON.parse(v||'[]').length===40;}catch(e){return false;}},8000);
+  const mir=await idbGet('__list__'), dirty=await idbGet('__list_newer__');
+  let n=0; try{n=JSON.parse(mir||'[]').length;}catch(e){}
+  return JSON.stringify({headroom,saved:(localStorage.getItem('animelist_v4')||'').length,
+    mirrored:n, dirty:!!dirty, toasts:window.__toasts});})()`);
+const dt=JSON.parse(String(ditch));
+console.log('    (store had no headroom: '+(dt.headroom===0)+', localStorage holds '+dt.saved+' bytes)');
+t('the list goes to the store that does have room', dt.mirrored, 40);
+t('and it is marked as the newer of the two copies', dt.dirty, true);
+t('the person is told it is saved, not that it is not saving',
+  dt.toasts.some(m=>/still saved on this device/.test(m)) && !dt.toasts.some(m=>/isn.t saving/.test(m)), true);
+
+// And the half that makes it worth anything: the next launch takes it. Before,
+// recoverFromMirror() stood down the moment any list had loaded -- so the OLDER
+// copy that localStorage still held won, silently, and the work was gone.
+console.log('\n  and the next launch picks it up:');
+t('a newer mirror beats the stale copy that loaded',
+  await ev(`(async()=>{
+     anime=[{id:'t0',title:'Title number 0',kind:'watch',status:'watching',ep:0,epTotal:24,upd:0}];
+     listUntrusted=false; _mirrorDirty=null;
+     window.__toasts=[];
+     const got=await recoverFromMirror();
+     return got===true && anime.length===40;})()`), true);
+const cleared=await ev(`(async()=>{
+     for(const k of Object.keys(localStorage))if(/^pad_/.test(k))localStorage.removeItem(k);
+     anime=[{id:'z1',title:'Only this one now',kind:'watch',status:'watching',ep:1,epTotal:12,upd:9}];
+     writeLocal();
+     const until=async(f,ms)=>{const t0=Date.now();for(;;){try{if(await f())return true;}catch(e){}
+       if(Date.now()-t0>ms)return false; await new Promise(r=>setTimeout(r,60));}};
+     // the mark goes AND the mirror catches up, in that window immediately
+     // rather than on its debounce
+     await until(async()=>{ if(await idbGet('__list_newer__'))return false;
+       try{return JSON.parse(await idbGet('__list__')||'[]').length===1;}catch(e){return false;} },8000);
+     const dirty=await idbGet('__list_newer__');
+     let mir=-1; try{mir=JSON.parse(await idbGet('__list__')||'[]').length;}catch(e){}
+     const saved=(localStorage.getItem('animelist_v4')||'').length;
+     _mirrorDirty=null;
+     const stood=await recoverFromMirror();
+     return JSON.stringify({dirty:!!dirty,mir,saved,stood,n:anime.length});})()`);
+const cl=JSON.parse(String(cleared));
+console.log('    (mark '+(cl.dirty?'still set':'cleared')+', mirror holds '+cl.mir+', localStorage holds '+cl.saved+' bytes)');
+t('and a write that fits clears the mark, so it does not win twice',
+  !cl.dirty && cl.stood===false && cl.n===1, true);
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

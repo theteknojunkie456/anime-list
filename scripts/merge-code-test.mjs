@@ -99,8 +99,17 @@ t('a favourite is not lost', await ev(`!!anime.find(a=>a.aniId===101348).fav`), 
 t('this device keeps its own code', await ev(`syncCode()`), 'MYOWNCODE1234567890');
 t('and it only ever pulled theirs, never pushed to it',
   await ev(`window.__pulled.includes('THEIRCODE9876543210')`), true);
+// The restore point is no longer the hydrated list verbatim: it is
+// {at, n, list} around the LEAN list, because the old shape carried every
+// offloaded cover inlined and was the single biggest thing in storage on a
+// real phone -- 291 KB against a 91 KB list -- while nothing in the app ever
+// read it back. What has to be true is unchanged: before a merge touches the
+// list, the list as it stood is written down.
 t('a restore point was written first',
-  await ev(`(JSON.parse(localStorage.getItem('wl_prepush_backup')||'[]')).length`), 2);
+  await ev(`(JSON.parse(localStorage.getItem('wl_prepush_backup')||'{}')).n`), 2);
+t('and it holds the list itself, not a count of it',
+  await ev(`(()=>{const b=JSON.parse(localStorage.getItem('wl_prepush_backup')||'{}');
+     return Array.isArray(JSON.parse(b.list||'null'))&&JSON.parse(b.list).length===2;})()`), true);
 
 // ── merging the same code twice is not a way to double your list ────────────
 await type('THEIRCODE9876543210');

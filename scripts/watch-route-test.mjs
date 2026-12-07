@@ -65,6 +65,8 @@ window.fetch=()=>new Promise(()=>{});`});
 await cmd('Page.navigate',{url:`http://localhost:${PORT}/index.html?cb=`+Math.random()});
 await wait(4200);
 let pass=0,fail=0;
+const BARE='https://example-stream.test/';
+await ev(`window.BARE=${JSON.stringify('https://example-stream.test/')}`);
 
 const t=(n,g,e)=>{const ok=JSON.stringify(g)===JSON.stringify(e);ok?pass++:fail++;
   console.log((ok?'ok  ':'FAIL')+'  '+n.padEnd(58)+JSON.stringify(g)+(ok?'':'  (want '+JSON.stringify(e)+')'));};
@@ -72,24 +74,30 @@ const t=(n,g,e)=>{const ok=JSON.stringify(g)===JSON.stringify(e);ok?pass++:fail+
 // ── a built-in service is a built-in service, selected or not ───────────────
 t('nothing selected: a preset is not mistaken for your own site',
   await ev(`(()=>{setSource('');return !!streamSource();})()`), false);
-t('selecting a built-in does not make it "your own site"',
-  await ev(`(()=>{setSource(WATCH_PRESETS[3].url);
-    const picked=streamSource()===WATCH_PRESETS[3].url;
-    const own=!!String(streamSource()).trim()&&!WATCH_PRESETS.some(x=>x.url===streamSource());
-    return {picked,own};})()`), {picked:true,own:false});
+// THE BUILT-IN LIST IS GONE (2026-12-06, his instruction: "just keep it as a
+// smart link thing ONLY"). What the checks below were really about survives it:
+// a bare address nobody tokenised cannot be played inside the app, and one with
+// {ep} in it can. That was never a fact about Peacock; it is a fact about the
+// address, and these now say so.
+t('no built-in list ships at all', await ev(`WATCH_PRESETS.length`), 0);
+t('a bare address is not a site you can play in the app',
+  await ev(`(()=>{setSource(BARE);
+    return {picked:streamSource()===BARE, framable:/\{ep\}/.test(streamSource())};})()`),
+  {picked:true,framable:false});
 t('a site you supplied yourself is',
   await ev(`(()=>{setSource('https://my-own-site.example/watch/{slug}/ep-{ep}');
-    return !!String(streamSource()).trim()&&!WATCH_PRESETS.some(x=>x.url===streamSource());})()`), true);
+    return !!String(streamSource()).trim()&&/\{ep\}/.test(streamSource());})()`), true);
 
 // ── the player is never opened on a site that refuses to be framed ──────────
-t('a selected preset goes straight out, with no blank frame first',
-  await ev(`(async()=>{setSource(WATCH_PRESETS[3].url);window.__opened=[];
-    const a=anime[0];await watchAnime(a.id,4);await new Promise(r=>setTimeout(r,500));
+t('a bare address goes straight out, with no blank frame first',
+  await ev(`(async()=>{setSource(BARE);window.__opened=[];
+    const a=anime[0];await watchAnime(a.id,4);
+    for(let i=0;i<60&&!window.__opened.length;i++)await new Promise(r=>setTimeout(r,50));
     return {opened:window.__opened.length>=1,
             player:document.getElementById('playerView').classList.contains('on')};})()`),
   {opened:true,player:false});
-t('and it is the service it said it would open',
-  await ev(`(window.__opened[0]||'').includes('peacocktv.com')`), true);
+t('and it is the site it said it would open',
+  await ev(`(window.__opened[0]||'').includes('example-stream.test')`), true);
 
 // ── the screen now says which choice plays in-app ──────────────────────────
 // Nothing set and nothing to fall back on is the state a fresh device is in, because
@@ -97,32 +105,30 @@ t('and it is the service it said it would open',
 // selected, its sub-line reading "Pick one below first", and nothing below to pick. One
 // route out now: the paste box. The modes below are about a source that exists.
 t('with nothing set up at all, Sources leads with the paste box, not an empty choice',
-  await ev(`(()=>{setSource('');WATCH_PRESETS.forEach(p=>{if(!isHiddenSrc(p.name))toggleHiddenSrc(p.name);});
+  await ev(`(()=>{setSource('');
     openSheet('sourceSheet');renderSource();
     return {paste:!!document.getElementById('srcQuickIn'),
             choices:[...document.querySelectorAll('#sourceBody .src-choice .src-name')].length};})()`),
   {paste:true,choices:0});
 // and the moment one exists, the modes are choices rather than a buried fold
 t('Sources offers playing inside the app as a choice, not a buried fold',
-  await ev(`(()=>{if(isHiddenSrc('Peacock'))toggleHiddenSrc('Peacock');setSource('');openSheet('sourceSheet');renderSource();
+  await ev(`(()=>{setSource(BARE);openSheet('sourceSheet');renderSource();
     return [...document.querySelectorAll('#sourceBody .src-choice .src-name')].map(x=>x.textContent);})()`),
   ['Open a site','Play inside WatchList','Ask me each time']);
-t('and says plainly that a built-in opens a tab, naming it',
-  await ev(`(()=>{if(isHiddenSrc('Peacock'))toggleHiddenSrc('Peacock');setSource('');renderSource();
-    const txt=document.querySelector('#sourceBody .src-choice .src-sub').textContent;
-    return txt;})()`), 'Goes to Peacock, in a new tab');
-t('every built-in starts hidden, so nothing is chosen on your behalf',
-  await ev(`WATCH_PRESETS.filter(p=>!isHiddenSrc(p.name)).map(p=>p.name)`), ['Peacock']);
+t('and says plainly that a bare address opens a tab, naming the site',
+  await ev(`(()=>{setSource('');setSource(BARE);renderSource();
+    return document.querySelector('#sourceBody .src-choice .src-sub').textContent;})()`),
+  'Goes to example-stream.test, in a new tab');
 t('the mark sits on "Open a site" while that is what happens',
-  await ev(`(()=>{setSource('');renderSource();
+  await ev(`(()=>{setSource('');setSource(BARE);renderSource();
     const on=[...document.querySelectorAll('#sourceBody .src-choice.on .src-name')].map(x=>x.textContent);
     return on;})()`), ['Open a site']);
 t('and moves to in-app playback once you have supplied a site',
   await ev(`(()=>{setSource('https://my-own-site.example/watch/{slug}/ep-{ep}');renderSource();
     return [...document.querySelectorAll('#sourceBody .src-choice.on .src-name')].map(x=>x.textContent);})()`),
   ['Play inside WatchList']);
-t('selecting a built-in does NOT claim in-app playback',
-  await ev(`(()=>{setSource(WATCH_PRESETS[0].url);renderSource();
+t('a bare address does NOT claim in-app playback',
+  await ev(`(()=>{setSource('');setSource(BARE);renderSource();
     return [...document.querySelectorAll('#sourceBody .src-choice.on .src-name')].map(x=>x.textContent);})()`),
   ['Open a site']);
 // The paste box used to live in a separate fold headed "Use a site of your own",
@@ -137,7 +143,7 @@ t('the setup sits inside the choice it belongs to, not in a second place',
             folds:document.querySelectorAll('#sourceBody .src-fold[data-fold=\"own\"]').length};})()`),
   {inside:true,folds:0});
 t('it stays out of the way until that choice is the one being made',
-  await ev(`(()=>{setSource('');renderSource();
+  await ev(`(()=>{setSource('');setSource(BARE);renderSource();
     const own=[...document.querySelectorAll('#sourceBody .src-choice')]
       .find(c=>/Play inside WatchList/.test(c.textContent));
     return getComputedStyle(own.querySelector('.src-own')).display;})()`), 'none');

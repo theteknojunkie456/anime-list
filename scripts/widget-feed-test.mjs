@@ -28,6 +28,18 @@ function contract(){
   const widget=readFileSync('ios-broadcast/Widget/WatchListWidget.swift','utf8');
   const cv=readFileSync('ios-broadcast/ContentView.swift','utf8');
   const html=readFileSync('index.html','utf8');
+  // A FUNCTION'S BODY, NOT A WINDOW OF CHARACTERS. These two checks used to ask
+  // whether nativeWidget() appeared within 900 characters of the function's
+  // name, which is a measure of how much COMMENT the function carries, not of
+  // what it does: hydrateImages grew an explanation and the check went red
+  // while the call it is about never moved. Top-level functions here end at a
+  // brace in the first column, so the body can simply be taken.
+  const bodyOf=(name)=>{
+    const i=html.indexOf('function '+name+'(');
+    if(i<0)return '';
+    const end=html.indexOf('\n}',i);
+    return end<0?html.slice(i):html.slice(i,end+2);
+  };
 
   for(const k of ['up','air','watching','theme'])
     t('the shell reads the "'+k+'" the page sends', sw.includes('body["'+k+'"]'), true);
@@ -123,13 +135,13 @@ function contract(){
   // That art lives in IndexedDB and is not in `anime` until hydration finishes,
   // which is after the boot feed — so without a second feed it never arrived.
   t('the widget is fed again once offloaded art is back',
-    /hydrateImages[\s\S]{0,900}?nativeWidget\(\)/.test(html), true);
+    /nativeWidget\(\)/.test(bodyOf('hydrateImages')), true);
   // save() is only the path where YOU changed something. A cloud sync, a
   // restore and the IndexedDB mirror all replace the list and call writeLocal()
   // without going through save(), so the feed hangs off writeLocal — the one
   // place that means "the list on this device changed".
   t('the feed hangs off writeLocal, not save',
-    /function writeLocal\(\)[\s\S]{0,900}?nativeWidget\(\)/.test(html), true);
+    /nativeWidget\(\)/.test(bodyOf('writeLocal')), true);
   t('and art for titles the widget no longer shows is swept',
     /func prune\(keeping/.test(sw) && /prune\(keeping: s\.up\)/.test(sw), true);
 }

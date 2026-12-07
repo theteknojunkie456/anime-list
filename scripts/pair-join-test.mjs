@@ -151,7 +151,7 @@ t('MY note survives a JOIN, which is the whole point',
 t('and so does my favourite', await ev(`!!anime.find(a=>a.aniId===101348).fav`), true);
 t('theirs is kept too', /ep 11 is the one/.test(await ev(`anime.find(a=>a.aniId===101348).notes||''`)), true);
 t('a restore point was written first',
-  await ev(`(JSON.parse(localStorage.getItem('wl_prepush_backup')||'[]')).length`), 2);
+  await ev(`(JSON.parse(localStorage.getItem('wl_prepush_backup')||'{}')).n`), 2);
 t('the key is no longer one this device invented', await ev(`localStorage.getItem('key_self_animelist_v4')`), null);
 t('it read the other key before adopting it', await ev(`window.__pulled.includes('THEIRCODE9876543210')`), true);
 

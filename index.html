@@ -670,6 +670,7 @@ button{transition:transform .12s ease,background .16s ease,border-color .16s eas
 /* Buttons. */
 [data-retro] .nudge-go,[data-retro] .sheet-cancel,
 [data-retro] .sched-arrow,[data-retro] .src-tab,
+[data-retro] .sv-share,
 [data-retro] .hub-strip{border-radius:2px;clip-path:var(--cut);--notch:7px;}
 
 /* Housings and segmented controls: square, no notch. A notch on a 28px icon
@@ -8339,8 +8340,8 @@ function adminSrcAddRow(){
   const name=(n.value.trim())||serviceNameFromURL(url);
   if(!/^https?:\/\//i.test(url)){toast('That doesn’t look like a website address');return;}
   if(!name){toast('Give the service a name');return;}
-  // HOW ANINEKO HAPPENED (2026-12-07). `https://anineko.to/` went onto the list
-  // for everyone: a home page, with nothing in it saying which show. Watch filled
+  // HOW IT HAPPENED (2026-12-07). A bare home page went onto the list for
+  // everyone, with nothing in it saying which show. Watch filled
   // in nothing, opened the front door, and every member searched by hand. The
   // panel is where that has to be caught -- a source nobody can reach a title
   // through is not a source, and the list reaches 50 people at once.
@@ -8539,22 +8540,105 @@ function mirrorList(val){
 async function recoverFromMirror(){
   try{
     if(typeof appLocked!=='undefined'&&appLocked)return false;
-    if(!listUntrusted&&anime.length)return false;
+    // THE CASE THIS USED TO MISS. A list loaded, so it stood down -- but when the
+    // last write could not fit, the copy that loaded is the OLDER one and the
+    // mirror is what the person actually did. It only ever steps in where it
+    // cannot cost titles: the mirror has at least as many as what loaded.
+    const newer=await _readMirrorDirty();
+    if(!listUntrusted&&anime.length&&!newer)return false;
     const raw=await idbGet(IDB_LIST_KEY);
     if(!raw)return false;
     const p=JSON.parse(raw);
     if(isEnvelope(p)){appLocked=true;return false;}
     const got=migrate(p);
     if(!Array.isArray(got)||!got.length)return false;
-    if(!listUntrusted&&got.length<=anime.length)return false;
+    if(!listUntrusted&&got.length<anime.length)return false;
+    if(!listUntrusted&&!newer&&got.length<=anime.length)return false;
+    // Identical is the ordinary case after a failed write -- the mirror holds
+    // what is already on screen. Taking it would be work and a toast for
+    // nothing, so only a real difference is acted on.
+    const same=(()=>{try{return JSON.stringify(got)===JSON.stringify(migrate(JSON.parse(JSON.stringify(realList()))));}catch(e){return false;}})();
+    if(same)return false;
+    const gained=got.length-anime.length, wasUntrusted=listUntrusted;
     anime=got; listUntrusted=false;
     try{save();}catch(e){}
     try{render();}catch(e){}
-    toast(`Recovered ${got.length} titles from this device\u2019s spare copy`);
+    try{hydrateImages();}catch(e){}
+    if(gained>0||wasUntrusted)toast(`Recovered ${got.length} titles from this device\u2019s spare copy`);
+    else toast('Picked up the last changes this device could not fit in storage',5);
     return true;
   }catch(e){return false;}
 }
 function flushMirror(){if(_mirrorPend!=null){const v=_mirrorPend;_mirrorPend=null;clearTimeout(_mirrorT);_mirrorT=0;idbSet(IDB_LIST_KEY,v).catch(()=>{});}}
+// THE STORE WITH ROOM, UNUSED EXACTLY WHEN THERE IS NONE.
+//
+// mirrorList() is reached only through backupLocal(), and backupLocal() runs
+// only after s.setItem(LSKEY, …) has already SUCCEEDED. So on the phone that is
+// actually full -- his, 283 titles, "Storage full — your list isn't saving" --
+// the IndexedDB mirror, which holds hundreds of megabytes and exists for
+// exactly this, was never written at all. The list was in memory and nowhere
+// else, and a reload would have taken whatever older copy localStorage still
+// held, silently.
+//
+// So a write that cannot fit now goes to IndexedDB immediately, marks itself as
+// the newer of the two, and the readers prefer it while that is true. The flag
+// is cleared by the next write that does fit.
+const IDB_DIRTY_KEY='__list_newer__';
+let _mirrorDirty=null;                       // null = not read from IDB yet
+function _setMirrorDirty(v){
+  if(_mirrorDirty===v)return Promise.resolve();
+  _mirrorDirty=v;
+  return idbSet(IDB_DIRTY_KEY,v?'1':'').catch(()=>{});
+}
+async function _readMirrorDirty(){
+  if(_mirrorDirty===null){ try{_mirrorDirty=!!(await idbGet(IDB_DIRTY_KEY));}catch(e){_mirrorDirty=false;} }
+  return _mirrorDirty;
+}
+// WHICH WRITE IS THE LATEST. The ladder is asynchronous -- offload, re-try,
+// drop, re-try -- so a write that failed can still be walking down it when a
+// later write succeeds. Without a sequence number the loser finishes last and
+// marks an OLDER list as the newer copy, which is worse than not mirroring at
+// all. Each writeLocal() takes a number; a success records it; anything the
+// ladder does afterwards checks that it is still the latest.
+let _writeSeq=0,_okSeq=0;
+async function mirrorNow(val,seq){
+  if(seq!=null&&_okSeq>seq)return true;            // a later write already landed
+  try{ await idbSet(IDB_LIST_KEY,val);
+       if(seq!=null&&_okSeq>seq){ await _setMirrorDirty(false); return true; }
+       await _setMirrorDirty(true); return true; }
+  catch(e){ return false; }
+}
+// The envelope a locked app should decrypt: the mirrored one while it is newer
+// than what localStorage holds, otherwise localStorage's. Every unlock path
+// reads through this, so a password does not cost you the newer copy.
+async function lockedEnvelope(){
+  try{
+    if(await _readMirrorDirty()){
+      const raw=await idbGet(IDB_LIST_KEY);
+      if(raw){ const p=JSON.parse(raw); if(isEnvelope(p))return p; }
+    }
+  }catch(e){}
+  try{ return JSON.parse(store().getItem(LSKEY)); }catch(e){ return null; }
+}
+// The list is saved -- in the larger store rather than the small one. Saying
+// "your list isn't saving" here would be false, and it is the sentence he has
+// been reading all week.
+let _mirrorWarnAt=0;
+function _savedToMirrorOnly(){
+  try{logProblem('storage','localStorage full — the list went to the on-device mirror','quota');}catch(e){}
+  saveWarned=false;
+  const now=Date.now();
+  if(now-_mirrorWarnAt<600000)return;
+  _mirrorWarnAt=now;
+  try{toast('Storage is full — your list is still saved on this device. Export a copy to be safe.',6);}catch(e){}
+}
+// Last thing tried before anybody is told their list is not being saved.
+async function _lastDitch(raw,seq){
+  if(seq!=null&&_okSeq>seq)return true;            // a later write landed; nothing to warn about
+  if(raw&&await mirrorNow(raw,seq)){ _savedToMirrorOnly(); return true; }
+  _saveFailed(new DOMException('quota','QuotaExceededError'));
+  return false;
+}
 try{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flushMirror();});
   window.addEventListener('pagehide',flushMirror);
@@ -8582,6 +8666,13 @@ function backupLocal(s,val){
     else s.setItem(LSKEY+'_bak',val);
   }catch{}
   mirrorList(val);
+  // This only ever runs after the primary write landed, so localStorage is
+  // current again and the mirror is no longer the newer copy. Coming out of
+  // that state the mirror is written at once rather than on the 8s debounce:
+  // while it is stale AND no longer marked as newer it is a copy with more
+  // titles than the real list, which is exactly the shape recoverFromMirror
+  // treats as a list worth restoring.
+  try{ if(_mirrorDirty){ flushMirror(); _setMirrorDirty(false); } }catch(e){}
 }
 // ── Big-image offload to IndexedDB ──────────────────────────────────────────
 // localStorage is a hard ~5MB browser cap; base64 covers/backgrounds blow past
@@ -8864,6 +8955,7 @@ function _saveFailed(e){
 function writeLocal(){
   try{mirrorCreds();}catch(e){}
   const s=store();if(!s)return;
+  const seq=++_writeSeq;
   if(appLocked)return;      // locked: `anime` is an empty placeholder — never persist it over the ciphertext
   // The Home Screen widget hangs off THIS, not off save(), because save() is
   // only the path where you changed something. A cloud sync merging in another
@@ -8905,12 +8997,14 @@ function writeLocal(){
   // protecting anything.
   if(cryptoKey&&envWraps){                       // password set → persist ciphertext only
     _writeChain=_writeChain.then(async()=>{
+      let lastEnv='';
       const once=async()=>{
         try{
           const snap=JSON.stringify(_persistList());
           const {iv,ct}=await encList(snap,cryptoKey);
           const env=JSON.stringify({v:2,enc:1,iv,ct,pw:envWraps.pw,rec:envWraps.rec,pfk:envWraps.pfk});
-          s.setItem(LSKEY,env);backupLocal(s,env);saveWarned=false;return 'ok';
+          lastEnv=env;                               // what the mirror would take if this will not fit
+          s.setItem(LSKEY,env);_okSeq=seq;backupLocal(s,env);saveWarned=false;return 'ok';
         }catch(e){ if(!isQuotaErr(e)){_saveFailed(e);return 'fatal';} return 'full'; }
       };
       let r=await once(); if(r!=='full')return;
@@ -8919,11 +9013,11 @@ function writeLocal(){
       if(_dropRestorePoint(s)){ r=await once(); if(r!=='full')return; }
       if(_dropDisposable()){ r=await once(); if(r==='ok'){toast('Storage was full \u2014 cleared some cached data');return;} if(r==='fatal')return; }
       if(_dropSpareCopy(s)){ r=await once(); if(r==='ok'){toast('Storage was full \u2014 your list is saved, its spare copy was dropped');return;} if(r==='fatal')return; }
-      _saveFailed(new DOMException('quota','QuotaExceededError'));
+      await _lastDitch(lastEnv,seq);
     });
     return _writeChain;
   }
-  try{const raw=JSON.stringify(_persistList());s.setItem(LSKEY,raw);backupLocal(s,raw);saveWarned=false;}
+  try{const raw=JSON.stringify(_persistList());s.setItem(LSKEY,raw);_okSeq=seq;backupLocal(s,raw);saveWarned=false;}
   catch(e){
     // Only worth offloading images when space is actually the problem.
     if(!isQuotaErr(e)){_saveFailed(e);return;}
@@ -8938,17 +9032,18 @@ function writeLocal(){
     // of the list goes before the list itself fails to save. A backup you cannot
     // write is not protecting anything.
     offloadImages().then(()=>offloadBulk()).then(()=>{
-      if(_trySave(s))return;
-      if(_dropRestorePoint(s)&&_trySave(s))return;   // silent: nothing could have read it anyway
-      if(_dropDisposable()&&_trySave(s)){toast('Storage was full \u2014 cleared some cached data');return;}
-      if(_dropSpareCopy(s)&&_trySave(s)){toast('Storage was full \u2014 your list is saved, its spare copy was dropped');return;}
-      _saveFailed(new DOMException('quota','QuotaExceededError'));
-    }).catch(()=>{_saveFailed(new DOMException('quota','QuotaExceededError'));});
+      if(_trySave(s,seq))return;
+      if(_dropRestorePoint(s)&&_trySave(s,seq))return;   // silent: nothing could have read it anyway
+      if(_dropDisposable()&&_trySave(s,seq)){toast('Storage was full \u2014 cleared some cached data');return;}
+      if(_dropSpareCopy(s)&&_trySave(s,seq)){toast('Storage was full \u2014 your list is saved, its spare copy was dropped');return;}
+      _lastDitch(_leanRaw(),seq);
+    }).catch(()=>{_lastDitch(_leanRaw(),seq);});
   }
 }
+function _leanRaw(){ try{return JSON.stringify(_persistList());}catch(e){return '';} }
 // One attempt at writing the list. Returns whether it landed.
-function _trySave(s){
-  try{const raw=JSON.stringify(_persistList());s.setItem(LSKEY,raw);backupLocal(s,raw);saveWarned=false;return true;}
+function _trySave(s,seq){
+  try{const raw=JSON.stringify(_persistList());s.setItem(LSKEY,raw);if(seq!=null)_okSeq=seq;backupLocal(s,raw);saveWarned=false;return true;}
   catch(e){return false;}
 }
 // Everything here is re-fetched by the thing that fills it, so losing it costs a
@@ -9358,7 +9453,7 @@ async function resumeSession(){
     const {k,w}=JSON.parse(raw);
     cryptoKey=await crypto.subtle.importKey('jwk',k,{name:'AES-GCM'},true,['encrypt','decrypt']);
     envWraps=w||envWraps;
-    const env=JSON.parse(store().getItem(LSKEY));
+    const env=await lockedEnvelope();
     if(!isEnvelope(env))throw 0;
     anime=migrate(JSON.parse(await decList(env,cryptoKey)));
     appLocked=false;
@@ -9386,7 +9481,7 @@ async function tryUnlock(){                            // unlock with the passwo
   const i=document.getElementById('lockPw'),err=document.getElementById('lockErr');
   const pw=i?i.value:'';if(!pw)return;if(err)err.textContent='';
   try{
-    const env=JSON.parse(store().getItem(LSKEY));if(!isEnvelope(env))throw 0;
+    const env=await lockedEnvelope();if(!isEnvelope(env))throw 0;
     if(env.v===2&&env.pw){                            // master-key envelope
       cryptoKey=await unwrapMaster(env.pw,pw);        // throws if wrong password
       envWraps={pw:env.pw,rec:env.rec,pfk:env.pfk};
@@ -9405,7 +9500,7 @@ async function tryUnlockRecovery(){                    // unlock with the recove
   const i=document.getElementById('lockPw'),err=document.getElementById('lockErr');
   const code=normRecovery(i?i.value:'');if(!code)return;if(err)err.textContent='';
   try{
-    const env=JSON.parse(store().getItem(LSKEY));
+    const env=await lockedEnvelope();
     if(!(env&&env.v===2&&env.rec))throw 0;
     cryptoKey=await unwrapMaster(env.rec,code);       // throws if wrong recovery key
     envWraps={pw:env.pw,rec:env.rec,pfk:env.pfk};
@@ -9527,7 +9622,7 @@ async function disableFaceID(){
 async function tryUnlockFaceID(auto){
   const err=document.getElementById('lockErr');if(err&&!auto)err.textContent='';
   try{
-    const env=JSON.parse(store().getItem(LSKEY));
+    const env=await lockedEnvelope();
     if(!(env&&env.v===2&&env.pfk))throw new Error('none');
     const secret=await passkeySecret(env.pfk.id);
     cryptoKey=await unwrapMaster(env.pfk,secret);   // throws unless Face ID produced the right secret
@@ -21463,7 +21558,7 @@ async function watchAnime(id,epArg){
   // preset is a preset whether or not it happens to be the active one.
   const _preset=u=>{const t=String(u||'').trim();
     return !!t&&(WATCH_PRESETS.some(x=>x.url===t)||(typeof PAID_SERVICES!=='undefined'&&PAID_SERVICES.some(x=>x.url===t)));};
-  const _own=!!String(src||'').trim()&&!_preset(src);
+  const _own=!!String(src||'').trim()&&!_preset(src)&&srcPlayable(src);
   // Your own source still gets the player — that's where the sandbox is. But if
   // THIS host has already proved twice that it refuses to be framed, opening it
   // there only buys you a blank rectangle and an eight-second wait, so it goes
@@ -24183,8 +24278,8 @@ const DEFAULT_SRC={name:'Miruro',url:'https://www.miruro.tv/watch/{slug}?ep={ep}
 function netSources(){
   if(IS_NATIVE)return [];
   // A published source only counts if pressing Watch can land on the SHOW. The
-  // list published on 2026-12-07 was `https://anineko.to/` -- a bare home page
-  // with no tokens and no rule here for how that site spells a search -- so every
+  // list published on 2026-12-07 was one bare home page -- no tokens, and no
+  // rule here for how that site spells a search -- so every
   // tap opened a front door and left the person to search by hand. That is the
   // complaint he reported, arriving through the default itself. When what is
   // published cannot reach a title, the shipped default stands in until he
@@ -24194,6 +24289,14 @@ function netSources(){
 }
 // Can this source be turned into an address for one particular show? Either it
 // carries tokens of its own, or this app knows how that site spells a search.
+// AND WHETHER IT CAN BE PLAYED HERE, which is a stricter question. The in-app
+// player needs an address that names the EPISODE; a front door has nothing to
+// play. This used to be answered by "is it one of WATCH_PRESETS", and with the
+// built-in list gone (his instruction, 2026-12-06) that is always false -- so
+// every source set, a bare home page included, was treated as a site of the
+// person's own and framed: a blank rectangle, an eight-second wait, and the
+// browser anyway. The question was never which list an address came from.
+function srcPlayable(u){ try{ return !!String(u||'').trim()&&SRC_TOKEN_RE.test(String(u)); }catch(e){ return false; } }
 function srcReachesTitle(s){
   try{ return !!s && !!s.url && (SRC_TOKEN_RE.test(s.url) || !!siteRuleFor(s.url)); }catch(e){ return false; }
 }
@@ -26376,7 +26479,7 @@ function renderSource(){
   // built-in wrote its URL into the same setting as a custom one, so the panel
   // could not tell you which of the two situations you were in — and they behave
   // completely differently when you press Watch.
-  const _mine=!!custom&&!WATCH_PRESETS.some(x=>x.url===custom);
+  const _mine=!!custom&&!WATCH_PRESETS.some(x=>x.url===custom)&&srcPlayable(custom);
   // Nothing chosen AND nothing to fall back on: the state the seed creates on a
   // fresh device. Lead with setting one up rather than with a selected choice
   // that cannot do anything. Everything below — the modes, the manage list — is

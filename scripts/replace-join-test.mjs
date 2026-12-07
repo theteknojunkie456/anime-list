@@ -127,7 +127,7 @@ t('including the note, which a merge would have kept',
 t('the Mac’s own note came across whole',
   /the Mac knows ep 11/.test(await ev(`anime.map(a=>a.notes||'').join(' ')`)), true);
 t('a restore point was written BEFORE anything was dropped',
-  await ev(`(JSON.parse(localStorage.getItem('wl_prepush_backup')||'[]')).length`), 2);
+  await ev(`(JSON.parse(localStorage.getItem('wl_prepush_backup')||'{}')).n`), 2);
 t('it read the Mac’s copy before taking it', await ev(`window.__pulled.includes('MACCODE98765432100')`), true);
 t('the key is no longer one this device invented', await ev(`localStorage.getItem('key_self_animelist_v4')`), null);
 

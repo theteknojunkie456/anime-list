@@ -171,6 +171,52 @@ t('it counts what was dropped, not only what went well',
   await ev(`(()=>{const a=anime[0];a.status='dropped';
      let n=0;anime.forEach(x=>{if(x.status==='dropped')n++;});return n>=1;})()`), true);
 
+// ── WATCHED IT SOMEWHERE WITH NO LINK TO GIVE ───────────────────────────────
+// "They can do something that's like WHAT I WATCHED... then how many episodes so
+// far, with the timestamp and everything -- they don't have to go manually do it."
+// So: nothing typed but the name, and the question that is asked arrives with the
+// right answer already in it.
+console.log('\n  what I watched, with no link:');
+await ev(`hideMarkWatched(); openWatchedLog('');`);
+// The sheet renders on its own schedule; waiting for the field to exist says so
+// exactly, where a flat pause only says "probably by now".
+await until('the sheet to open',`!!document.getElementById('logQ')`);
+t('what they already track answers instantly, with no network',
+  await ev(`(()=>{const i=document.getElementById('logQ');i.value='blue';logTypeAhead();
+     const h=document.getElementById('logResults').innerHTML;
+     return h.indexOf('On your list')>=0 && /Blue Box/.test(h);})()`), true);
+t('the episode box opens one past where they were',
+  await ev(`(()=>{logPick(0);return (document.getElementById('logEp')||{}).value;})()`), '10');
+t('and saving it moves them on, dated',
+  await ev(`(()=>{const before=anime.find(a=>a.id==='m2').upd;
+     document.getElementById('logEp').value='11'; logSave();
+     const a=anime.find(x=>x.id==='m2');
+     return a.ep===11 && a.upd>before;})()`), true);
+t('it never walks progress backwards',
+  await ev(`(()=>{openWatchedLog('blue');const i=document.getElementById('logQ');i.value='blue';logTypeAhead();
+     logPick(0); document.getElementById('logEp').value='2'; logSave();
+     return anime.find(x=>x.id==='m2').ep;})()`), 11);
+
+// A show the list has never heard of, typed by hand because the database is not
+// reachable -- which is exactly the case this has to survive.
+await ev(`openWatchedLog('');`);
+await until('the sheet to come back',`!!document.getElementById('logQ')`);
+t('something new goes on the list from the name alone',
+  await ev(`(()=>{document.getElementById('logQ').value='Serial Experiments Lain';
+     logAsTyped(); document.getElementById('logEp').value='7'; logSave();
+     const a=anime.find(x=>x.title==='Serial Experiments Lain');
+     return !!a && a.status==='watching' && a.ep===7 && a.kind==='watch' && a.upd>0;})()`), true);
+t('and it can be undone in one tap, because it was one tap',
+  await ev(`(()=>{const b=document.getElementById('markWatched');
+     return b.classList.contains('on') && /Serial Experiments Lain/.test(b.querySelector('.mw-txt').innerHTML)
+        && b.querySelector('.mw-go').textContent==='Undo';})()`), true);
+t('finishing one is recorded as finished, and dated',
+  await ev(`(()=>{openWatchedLog('');
+     logPicks=[{title:'Erased',img:'',eps:12,item:null,data:{},sub:''}];
+     logPick(0); logFinishedIt();
+     const a=anime.find(x=>x.title==='Erased');
+     return !!a && a.status==='finished' && a.ep===12 && a.finAt>0;})()`), true);
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

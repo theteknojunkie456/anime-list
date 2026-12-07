@@ -3879,6 +3879,36 @@ textarea.ai-prompt-in{resize:none;line-height:1.45;display:block;}
    stacking it has always had. */
 #shareSheet{z-index:96;}
 body.share-open .overlay{z-index:95;}
+/* "What I watched". The stepper is the only control on the screen that is being
+   decided, so it is the only one with any weight: same 14px radius, same --bg3
+   surface, and the number itself gets the display face because it is the answer.
+   Everything else borrows the picker rows this sheet shares with Which one?. */
+.log-back{display:inline-flex;align-items:center;gap:5px;margin:2px 0 10px;padding:7px 11px 7px 7px;border:1px solid var(--b2);border-radius:12px;background:var(--bg3);color:var(--t2);font-family:var(--fd);font-size:12px;font-weight:700;cursor:pointer;}
+.log-back svg{width:15px;height:15px;}
+.log-head{display:flex;align-items:center;gap:12px;}
+.log-step{display:flex;align-items:center;gap:10px;margin-top:4px;}
+.log-pm{flex-shrink:0;width:48px;height:52px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--b2);border-radius:14px;background:var(--bg3);color:var(--t1);cursor:pointer;transition:transform .12s,background .15s;}
+.log-pm:active{transform:scale(.94);background:var(--ag);}
+.log-pm svg{width:18px;height:18px;}
+.log-ep{flex:1;min-width:0;height:52px;text-align:center;border:1px solid var(--b1);border-radius:14px;background:var(--bg3);color:var(--t1);font-family:var(--fd);font-size:22px;font-weight:800;-moz-appearance:textfield;}
+.log-ep::-webkit-outer-spin-button,.log-ep::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.log-ep:focus{outline:none;border-color:var(--a);}
+.log-all{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:12px;border:1px solid var(--b2);border-radius:14px;background:var(--bg3);color:var(--t2);font-family:var(--fd);font-size:13px;font-weight:700;cursor:pointer;}
+.log-all svg{width:15px;height:15px;}
+/* .wt-paste-go is defined further down and would otherwise win on source order,
+   which left the one button you are meant to press looking like the ones you are
+   not. Same weight as the class it extends, so it has to say so. */
+button.log-save{width:100%;margin-top:14px;padding:14px;font-size:14px;background:var(--a);border:1px solid var(--a);color:#0b0d14;}
+/* Offered above the form, so it reads as the quicker road rather than a banner:
+   dashed like the other "there is another way" affordance in the app, and it
+   borrows the row shape of the pickers it leads to. */
+.add-fast{display:flex;align-items:center;gap:11px;width:100%;margin:2px 0 16px;padding:13px 14px;border:1px dashed var(--b2);border-radius:14px;background:var(--bg3);color:var(--t2);font-size:12.5px;line-height:1.45;text-align:left;cursor:pointer;transition:border-color .15s,color .15s;}
+.add-fast span{flex:1;min-width:0;}
+.add-fast b{color:var(--t1);font-weight:700;}
+.add-fast svg{flex-shrink:0;width:16px;height:16px;opacity:.7;}
+.add-fast:active{border-color:var(--a);color:var(--t1);}
+.wt-noLink{display:block;width:100%;margin-top:10px;padding:11px;border:1px dashed var(--b2);border-radius:14px;background:none;color:var(--t3);font-size:12.5px;cursor:pointer;transition:color .15s,border-color .15s;}
+.wt-noLink:active{color:var(--t1);border-color:var(--a);}
 .share-wait{display:flex;align-items:center;gap:9px;padding:26px 0;color:var(--t3);font-size:13px;}
 .share-wait svg{width:16px;height:16px;animation:spin 1s linear infinite;}
 .share-img{display:block;width:100%;border-radius:16px;border:1px solid var(--b1);margin-top:4px;}
@@ -6018,6 +6048,13 @@ body.recsel .pcard{position:relative;}
     <div class="sheet-title" id="addSheetTitle">Add to List</div>
     <button class="sheet-cancel" onclick="closeAll()">Cancel</button>
   </div>
+  <!-- The form below is the long way round, and for something already watched it
+       is all typing: title, total, where you got to, a cover you have to find.
+       This is the same job in two taps, so it is offered before the form rather
+       than hidden behind it. Hidden while editing, where there is nothing to look up. -->
+  <button class="add-fast" id="addFastRow" onclick="closeAll();setTimeout(()=>openWatchedLog(''),240)">
+    <i data-ic="check"></i><span>Already watched some of it? <b>Say what you watched</b> and the rest fills itself in.</span>
+    <i data-ic="chevron-right"></i></button>
   <div class="fgroup">
     <label class="flabel">What is it?</label>
     <div class="kind-toggle">
@@ -6360,6 +6397,15 @@ body.recsel .pcard{position:relative;}
 </div>
 
 <!-- FRIENDS — view a received recommendation -->
+<div class="sheet" id="logSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="check"></i> What I watched</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <div id="logBody"></div>
+</div>
+
 <div class="sheet" id="shareSheet">
   <div class="sheet-handle"></div>
   <div class="sheet-header">
@@ -17105,6 +17151,7 @@ function addFromSearch(q,ep){
 }
 function openSheet_add(){
   editingId=null;pendingAni=null;
+  try{const f=document.getElementById('addFastRow');if(f)f.style.display='';}catch(e){}
   document.getElementById('addSheetTitle').textContent='Add to List';
   document.getElementById('submitBtn').textContent='Add to List';
   ['fTitle','fEps','fEp','fTime','fGenre','fOrder','fNotes'].forEach(i=>document.getElementById(i).value='');
@@ -17118,6 +17165,7 @@ function openSheet_add(){
 function editItem(id){
   const a=anime.find(x=>x.id===id);if(!a)return;
   editingId=id;
+  try{const f=document.getElementById('addFastRow');if(f)f.style.display='none';}catch(e){}
   closeAll();
   document.getElementById('addSheetTitle').textContent='Edit Entry';
   document.getElementById('submitBtn').textContent='Save Changes';
@@ -23565,6 +23613,150 @@ function learnTemplate(url,title){
   } }
   return '';
 }
+// ─── "WHAT I WATCHED" ───────────────────────────────────────────────────────
+// The sibling of the link engine below, for when there is no link to give it:
+// they watched something somewhere the app has never heard of. His ask,
+// 2026-12-06: "they can do something that's like WHAT I WATCHED, and then they
+// can put in the show name and then the covers fill for them, or if they don't
+// have the show yet, it'll add it for them, and then how many episodes so far,
+// with the timestamp and everything -- they don't have to go manually do it."
+//
+// So nothing here is typed except the name. The covers, the episode count, the
+// genres and the dates come from the database; the only question asked is how
+// far they got, and even that arrives with the right answer already in it.
+let logPicks=[], logChoice=null;
+function openWatchedLog(prefill){
+  logPicks=[]; logChoice=null;
+  renderLogFind(String(prefill||''));
+  openSheet('logSheet');
+  setTimeout(()=>{const i=document.getElementById('logQ');if(i)try{i.focus({preventScroll:true});}catch(e){}},360);
+}
+function renderLogFind(q){
+  const box=document.getElementById('logBody'); if(!box)return;
+  box.innerHTML=`<p class="ai-desc">Watched something somewhere else? Name it and it goes on your list, at the episode you got to.</p>
+    <div class="wt-paste-row" style="margin-top:2px">
+      <input id="logQ" class="wt-paste-in" type="text" autocomplete="off" spellcheck="false" placeholder="Show name"
+        value="${escH(q||'')}" oninput="logTypeAhead()" onkeydown="if(event.key==='Enter'){event.preventDefault();logFind();}">
+      <button class="wt-paste-go" onclick="logFind()">Find</button>
+    </div>
+    <div id="logResults"></div>`;
+  logTypeAhead();
+}
+// What they are already tracking answers this instantly and offline, and is the
+// likeliest answer anyway -- most of what anybody watches is something they are
+// already partway through.
+function logTypeAhead(){
+  const el=document.getElementById('logResults'); if(!el)return;
+  const q=((document.getElementById('logQ')||{}).value||'').trim();
+  if(!q){el.innerHTML='';return;}
+  const key=titleKey(q);
+  const mine=anime.filter(a=>kindOf(a)==='watch'&&titleKey(a.title).indexOf(key)>=0).slice(0,4);
+  logPicks=mine.map(a=>({title:a.title,img:a.img,eps:a.epTotal||0,item:a,
+    sub:[a.epTotal?a.epTotal+' eps':'',a.ep?'you’re on Ep '+a.ep:'not started'].filter(Boolean).join(' · ')}));
+  el.innerHTML=(mine.length?`<div class="dt-label" style="margin-top:14px">On your list</div>`+logPicks.map(logRow).join(''):'')
+    +`<div id="logFound"></div>`;
+}
+async function logFind(){
+  const q=((document.getElementById('logQ')||{}).value||'').trim();
+  if(!q){toast('Type the name of what you watched');return;}
+  const found=document.getElementById('logFound');
+  if(found)found.innerHTML=`<div class="share-wait">${icon('loader')} Looking it up…</div>`;
+  let media=[];
+  try{ media=searchHits(await aniSearch(q,'ANIME'),6,true); }catch(e){ media=[]; }
+  const base=logPicks.length;
+  // Anything already on the list is above under "On your list" -- listing it twice
+  // is how you end up with two copies of the same show.
+  const fresh=media.filter(m=>!onListAlready(m.id,m.title.english||m.title.romaji,'watch'))
+    .map(m=>({title:m.title.english||m.title.romaji,img:(m.coverImage&&m.coverImage.large)||'',
+      eps:m.episodes||0,item:null,data:aniToData(m,'watch'),
+      sub:[aniLabel(m),m.startDate&&m.startDate.year,m.episodes?m.episodes+' eps':''].filter(Boolean).join(' · ')}));
+  logPicks=logPicks.concat(fresh);
+  if(!found)return;
+  // Not finding it is not a dead end: the name they typed is enough to track by,
+  // and a cover can be filled in later.
+  found.innerHTML=(fresh.length?`<div class="dt-label" style="margin-top:14px">Found</div>`
+      +fresh.map((c,i)=>logRow(c,base+i)).join('')
+    :`<p class="ai-desc" style="margin-top:14px">No match in the database — that’s fine.</p>`)
+    +`<button class="wt-nudge" onclick="logAsTyped()">${icon('plus')} Add “${escH(q)}” as I typed it</button>`;
+}
+function logRow(c,i){
+  const ch=((c.title||'?').charAt(0)||'?').replace(/[^A-Za-z0-9]/g,'')||'?';
+  const cover=c.img?`<img class="pick-img" src="${escH(c.img)}" alt="" loading="lazy">`:`<div class="pick-ph">${ch}</div>`;
+  return `<button class="pick-row" onclick="logPick(${i})">${cover}
+    <div class="pick-txt"><div class="pick-t">${schEsc(c.title)}</div><div class="pick-s">${schEsc(c.sub||'')}</div></div>
+    <span class="set-chev">${icon('chevron-right')}</span></button>`;
+}
+function logAsTyped(){
+  const q=((document.getElementById('logQ')||{}).value||'').trim(); if(!q)return;
+  logPicks.push({title:q,img:'',eps:0,item:null,data:null,sub:''});
+  logPick(logPicks.length-1);
+}
+// The only question, and it opens on the answer: one past where they were, or
+// episode one for something new.
+function logPick(i){
+  const c=logPicks[i]; if(!c)return;
+  logChoice=c;
+  const now=c.item?(c.item.ep||0):0, guess=Math.min(now+1,c.eps||(now+1));
+  const box=document.getElementById('logBody'); if(!box)return;
+  const ch=((c.title||'?').charAt(0)||'?').replace(/[^A-Za-z0-9]/g,'')||'?';
+  box.innerHTML=`<button class="log-back" onclick="renderLogFind(logChoice?logChoice.title:'')">${icon('chevron-left')} Back</button>
+    <div class="log-head">${c.img?`<img class="pick-img" src="${escH(c.img)}" alt="">`:`<div class="pick-ph">${ch}</div>`}
+      <div class="pick-txt"><div class="pick-t">${schEsc(c.title)}</div>
+        <div class="pick-s">${c.item?`on your list · you’re on Ep ${c.item.ep||0}`:(c.eps?c.eps+' episodes':'new to your list')}</div></div></div>
+    <div class="dt-label" style="margin-top:16px">How far did you get?</div>
+    <div class="log-step">
+      <button class="log-pm" onclick="logBump(-1)" aria-label="One fewer">${icon('minus')}</button>
+      <input id="logEp" class="log-ep" type="number" inputmode="numeric" min="1" ${c.eps?`max="${c.eps}"`:''} value="${guess}">
+      <button class="log-pm" onclick="logBump(1)" aria-label="One more">${icon('plus')}</button>
+    </div>
+    ${c.eps?`<button class="log-all" onclick="logFinishedIt()">${icon('check')} I finished it — all ${c.eps}</button>`:''}
+    <button class="wt-paste-go log-save" onclick="logSave()">Save it</button>`;
+}
+function logBump(d){
+  const el=document.getElementById('logEp'); if(!el)return;
+  const max=logChoice&&logChoice.eps?logChoice.eps:9999;
+  el.value=String(Math.max(1,Math.min(max,(+el.value||1)+d)));
+}
+function logFinishedIt(){
+  const el=document.getElementById('logEp');
+  if(el&&logChoice&&logChoice.eps)el.value=String(logChoice.eps);
+  logSave();
+}
+function logSave(){
+  const c=logChoice; if(!c)return;
+  const ep=Math.max(1,+((document.getElementById('logEp')||{}).value||1));
+  closeAll();
+  if(c.item){
+    // Already theirs: the app's own progress path, so a stale resume point is
+    // cleared and finishing is noticed exactly as it is everywhere else.
+    if(ep<=(c.item.ep||0)){toast(`Already saved up to Ep ${c.item.ep}`);return;}
+    const prev=applyWatched(c.item.id,ep);
+    const span=ep-((prev&&prev.ep)||0)>1?`Eps ${((prev&&prev.ep)||0)+1}–${ep}`:`Ep ${ep}`;
+    showMWBar(`Marked <b>${span}</b> of ${schEsc(c.item.title)} watched`,'Undo',()=>{
+      const x=anime.find(y=>y.id===c.item.id);
+      if(x&&prev){x.ep=prev.ep;x.status=prev.status;touch(x);save();render();if(detailId===x.id)renderDetail();}
+      toast('Undone');
+    });
+    return;
+  }
+  // New to the list: everything but the name comes from the database, and the
+  // timestamp is now, because now is when they told us.
+  const d=c.data||{};
+  const done=!!(c.eps&&ep>=c.eps);
+  const item={id:uid(),title:c.title,kind:'watch',status:done?'finished':'watching',
+    ep,epTotal:c.eps||0,rating:0,fav:false,
+    eps:d.eps||'',time:d.time||'',genre:d.genre||'',order:[],notes:d.notes||'',
+    img:d.img||c.img||'',aniId:d.aniId||0,malId:d.malId||0,
+    aniColor:d.aniColor||'',banner:d.banner||'',
+    finAt:done?Date.now():undefined,upd:Date.now()};
+  anime.unshift(item);
+  dedupeAnime();save();render();
+  try{setTimeout(fetchCovers,300);}catch(e){}
+  showMWBar(`Added <b>${schEsc(c.title)}</b> — ${done?'finished':'up to Ep '+ep}`,'Undo',()=>{
+    anime=anime.filter(a=>a.id!==item.id);save();render();toast('Undone');
+  });
+}
+
 // ─── ANY LINK, UNDERSTOOD ───────────────────────────────────────────────────
 // His instruction, 2026-12-06: "I could put absolutely any link and it'll adapt.
 // It'll adapt to your list, et cetera, everything." So one function carries
@@ -23725,8 +23917,7 @@ async function useWatchLink(){
 // reason is the one he described: they watched something else over there.
 function offerStrayWatch(src){
   showMWBar(`Watched something else on <b>${schEsc(srcLabel(src||'')||'that site')}</b>?`,'Add it',()=>{
-    if(watchTarget){renderWatch();openSheet('watchSheet');}
-    setTimeout(()=>{const el=document.getElementById('wtLink');if(el)try{el.focus();}catch(e){}},420);
+    openWatchedLog('');
   },10000);
 }
 // Build this title's URL for a custom service. A template with tokens gets them
@@ -23830,7 +24021,9 @@ function renderWatch(){
     <div class="wt-paste-row">
       <input id="wtLink" class="wt-paste-in" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link" onkeydown="if(event.key==='Enter')useWatchLink()">
       <button class="wt-paste-go" onclick="useWatchLink()">Use link</button>
-    </div></div>`;
+    </div>
+    <button class="wt-noLink" onclick="closeAll();setTimeout(()=>openWatchedLog(''),240)">No link? Say what you watched instead</button>
+    </div>`;
   // Native nudge: with no services ticked, the "Open in ___" routing has nothing to
   // prefer — point them to My Services so it can open the apps they already pay for.
   // AN EMPTY SHEET IS THE BUG HE REPORTED, so when there is nothing to show at all

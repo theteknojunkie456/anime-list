@@ -3869,6 +3869,30 @@ textarea.ai-prompt-in{resize:none;line-height:1.45;display:block;}
 /* Paste-any-link. Secondary to the rows above it by construction: no accent fill,
    no border of its own until you are in it. Same 14px radius and 12px body size
    as the rest of the sheet. */
+/* The card, and the two things you can do with it. The image carries the whole
+   look, so the buttons stay quiet underneath it: same radius, same surfaces, and
+   only the one you are most likely to want wears the accent. */
+/* The card is reached from the Stats page, which is itself a full-screen layer
+   (z-index 90). A sheet sits at 80, so without this the card opened politely
+   underneath the page you opened it from -- and nothing appeared to happen. It
+   and its backdrop are the only pieces lifted, so every other sheet keeps the
+   stacking it has always had. */
+#shareSheet{z-index:96;}
+body.share-open .overlay{z-index:95;}
+.share-wait{display:flex;align-items:center;gap:9px;padding:26px 0;color:var(--t3);font-size:13px;}
+.share-wait svg{width:16px;height:16px;animation:spin 1s linear infinite;}
+.share-img{display:block;width:100%;border-radius:16px;border:1px solid var(--b1);margin-top:4px;}
+.share-row{display:flex;gap:9px;margin-top:14px;}
+.share-go,.share-alt{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 16px;border-radius:14px;font-family:var(--fd);font-size:14px;font-weight:700;cursor:pointer;transition:transform .12s;}
+.share-go{background:var(--a);border:1px solid var(--a);color:#0b0d14;}
+.share-alt{background:var(--bg3);border:1px solid var(--b2);color:var(--t1);}
+.share-go:active,.share-alt:active{transform:scale(.97);}
+.share-go svg,.share-alt svg{width:16px;height:16px;}
+/* The stats page's own top bar gains one action; it sits opposite the back
+   arrow and is the only thing on that row that is not a title. */
+.sv-share{margin-left:auto;display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border:1px solid var(--b2);border-radius:13px;background:var(--bg3);color:var(--t1);font-family:var(--fd);font-size:13px;font-weight:700;cursor:pointer;transition:transform .12s;}
+.sv-share:active{transform:scale(.96);}
+.sv-share svg{width:15px;height:15px;}
 .wt-paste{margin-top:22px;padding:16px 0 4px;border-top:1px solid var(--b1);}
 .wt-paste-h{font-family:var(--fd);font-size:14px;font-weight:700;letter-spacing:-.2px;color:var(--t2);}
 .wt-paste-p{margin:4px 0 10px;font-size:12px;line-height:1.5;color:var(--t3);}
@@ -5162,6 +5186,14 @@ body.recsel .pcard{position:relative;}
 .pop-card.added .pop-name{color:var(--fin,#2fbf6b);}
 .pop-name{font-size:12px;color:var(--t2);line-height:1.3;max-width:112px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .pop-loading{color:var(--t3);font-size:13px;display:flex;align-items:center;gap:8px;padding:20px 2px;}
+/* One control, one job: it says what a tap on the shelf means. Built from the
+   same 14px radius and --bg3/--b2 surface as every other control here, and the
+   chosen side is the only thing wearing the accent. */
+.pop-mode{display:flex;gap:6px;padding:4px;margin-bottom:12px;background:var(--bg3);border:1px solid var(--b1);border-radius:14px;}
+.pop-seg{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border:none;border-radius:11px;background:none;color:var(--t3);font-family:var(--fd);font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,color .15s;}
+.pop-seg svg{width:14px;height:14px;}
+.pop-seg.on{background:var(--ag);color:var(--a2);}
+.empty-welcome p{max-width:30ch;margin-inline:auto;}
 .beg-shelf{margin-top:20px;}
 .beg-shelf .ai-desc svg{width:14px;height:14px;vertical-align:-2px;opacity:.8;}
 .beg-dismiss{margin-top:13px;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border:1px solid var(--b2);border-radius:14px;background:var(--bg3);color:var(--t2);font-family:var(--fd);font-weight:700;font-size:13px;cursor:pointer;transition:transform .1s;}
@@ -5839,11 +5871,11 @@ body.recsel .pcard{position:relative;}
 <div class="lockscreen" id="joinScreen">
   <div class="lock-card">
     <div class="lock-ico" id="joinIco"><i data-ic="users"></i></div>
-    <div class="lock-title" id="joinTitle">Request to join</div>
-    <div class="lock-sub" id="joinSub">WatchList is invite-only. Send a request and Admin will let you in.</div>
+    <div class="lock-title" id="joinTitle">Join WatchList</div>
+    <div class="lock-sub" id="joinSub">Everything you’ve watched, are watching, and still mean to — in one place that stays yours. It’s invite-only, so leave your name and you’ll be let in.</div>
     <div id="joinFields">
       <input id="joinName" class="lock-in" type="text" placeholder="Your name" autocomplete="name" required maxlength="40" enterkeyhint="send" onkeydown="if(event.key==='Enter'){event.preventDefault();requestJoin();}">
-      <div class="join-hint">So Admin knows it’s you. You can change it later.</div>
+      <div class="join-hint">So we know it’s you. You can change it later.</div>
       <div class="join-hint" style="margin-top:14px;text-align:center">How did you hear about WatchList?</div>
       <div class="src-picks" id="joinSourceChips" style="justify-content:center">
         <button class="src-chip" onclick="pickSource(this,'A friend')">A friend</button>
@@ -6328,6 +6360,15 @@ body.recsel .pcard{position:relative;}
 </div>
 
 <!-- FRIENDS — view a received recommendation -->
+<div class="sheet" id="shareSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="share-2"></i> My list</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <div id="shareBody"></div>
+</div>
+
 <div class="sheet" id="watchSheet">
   <div class="sheet-handle"></div>
   <div class="sheet-header">
@@ -6536,6 +6577,7 @@ body.recsel .pcard{position:relative;}
   <div class="sv-top">
     <button class="sv-back" onclick="closeStats()" aria-label="Back"><i data-ic="chevron-left"></i></button>
     <div class="sv-title">Your Stats</div>
+    <button class="sv-share" onclick="openShareCard()"><i data-ic="share-2"></i><span>Share</span></button>
   </div>
   <div id="statsViewBody"></div>
 </div>
@@ -6812,6 +6854,7 @@ layers:'<path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 1
   external:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/>',
   'chevron-down':'<path d="m6 9 6 6 6-6"/>','chevron-up':'<path d="m18 15-6-6-6 6"/>',
 'mic-off':'<line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><path d="M12 19v4M8 23h8"/>',
+  'share-2':'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
   sort:'<path d="M11 5h10M11 9h6M11 13h3M3 17l3 3 3-3M6 4v16"/>'
 };
 function icon(name,cls){const p=ICONS[name];if(!p)return'';return `<svg class="ico${cls?' '+cls:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;}
@@ -7353,9 +7396,15 @@ function showJoinGate(st){
   const el=document.getElementById('joinScreen');if(!el)return;
   const t=document.getElementById('joinTitle'),s=document.getElementById('joinSub'),b=document.getElementById('joinBtn'),r=document.getElementById('joinRetry'),ic=document.getElementById('joinIco');
   const f=document.getElementById('joinFields'),setIco=n=>{if(ic)ic.innerHTML=icon(n);};
-  if(st==='denied'){setIco('x');if(t)t.textContent='Not approved';if(s)s.textContent='Admin hasn’t approved this request. Ask whoever shared the link with you.';if(f)f.style.display='none';if(b)b.style.display='none';if(r)r.style.display='';}
-  else if(st==='pending'){setIco('clock');if(t)t.textContent='Waiting for Admin';if(s)s.textContent='Your request was sent. You’ll be let in as soon as Admin approves it.';if(f)f.style.display='none';if(b)b.style.display='none';if(r)r.style.display='';pollJoin();}
-  else{setIco('users');if(t)t.textContent='Request to join';if(s)s.textContent='WatchList is invite-only. Put your name in so Admin knows who you are, and they\u2019ll let you in.';if(f)f.style.display='';if(b)b.style.display='';if(r)r.style.display='none';
+  // THE FIRST THING ANYBODY SEES. It stays invite-only -- that is the app's, not
+  // this screen's, to decide -- but a gate can still say what is on the other
+  // side of it. It used to open with the restriction and name the person who
+  // enforces it ("so Admin knows who you are"), which reads like a doorman and
+  // tells a newcomer nothing about what they are joining. Same fields, same
+  // button, same policy: it just leads with the app instead of the rule.
+  if(st==='denied'){setIco('x');if(t)t.textContent='Not approved yet';if(s)s.textContent='This request hasn’t been approved. Ask whoever shared the link with you.';if(f)f.style.display='none';if(b)b.style.display='none';if(r)r.style.display='';}
+  else if(st==='pending'){setIco('clock');if(t)t.textContent='You’re in the queue';if(s)s.textContent='Your request is in. You’ll be let in as soon as it’s approved — this page notices on its own, so you can leave it open.';if(f)f.style.display='none';if(b)b.style.display='none';if(r)r.style.display='';pollJoin();}
+  else{setIco('users');if(t)t.textContent='Join WatchList';if(s)s.textContent='Everything you\u2019ve watched, are watching, and still mean to \u2014 in one place that stays yours. It\u2019s invite-only, so leave your name and you\u2019ll be let in.';if(f)f.style.display='';if(b)b.style.display='';if(r)r.style.display='none';
     // Prefill whatever the app already knows them as, and put the cursor there —
     // the name is the whole point of this screen now.
     const n=document.getElementById('joinName');
@@ -15179,7 +15228,15 @@ function renderHome(){
     const beg=beginnerShelfActive(isRead);
     const emptyBox=isRead
       ?`<div class="empty"><div class="empty-icon">${icon('book')}</div><p>Your reading list is empty.<br>Add a manhwa, webtoon, manga or light novel — tap ＋ and choose Read.</p><button class="hero-cta" onclick="openSheet_add()">＋ Add something to read</button>${emptyRestoreHTML()}</div>`
-      :`<div class="empty"><div class="empty-icon">${icon('inbox')}</div><p>Your list is empty.<br>Add a title or import your whole list from Notes in one paste.</p><button class="hero-cta" onclick="openSheet('importSheet')">${icon('clipboard')} Import a list</button>${emptyRestoreHTML()}</div>`;
+      // A brand-new person and a returning one with an empty list want opposite
+      // things from this box. The newcomer is about to be handed the shelf below,
+      // so the box should welcome them and get out of the way; telling them to
+      // import a list they have not written yet is a chore as a first impression.
+      :(beg
+        ?`<div class="empty empty-welcome"><div class="empty-icon">${icon('play')}</div>
+            <p><b>Welcome.</b><br>Everything you’ve watched, are watching, and still mean to — in one place that stays yours.</p>
+            <button class="empty-alt" onclick="openSheet('importSheet')">${icon('clipboard')} I already keep a list — import it</button>${emptyRestoreHTML()}</div>`
+        :`<div class="empty"><div class="empty-icon">${icon('inbox')}</div><p>Your list is empty.<br>Add a title or import your whole list from Notes in one paste.</p><button class="hero-cta" onclick="openSheet('importSheet')">${icon('clipboard')} Import a list</button>${emptyRestoreHTML()}</div>`);
     // Someone with an empty list is exactly who should see this: they have no
     // shelves for it to sit above, and a friend already watching something is a
     // better reason to stay than an empty box telling them to import.
@@ -16877,6 +16934,7 @@ function closeAll(){
   try{sheetFocusGuard(null,false);}catch(e){}
   try{if(schedTickT){clearInterval(schedTickT);schedTickT=null;}}catch(e){}
   document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'));
+  try{document.body.classList.remove('share-open');}catch(e){}
   document.getElementById('overlay').classList.remove('on');
   try{updatePartyPill();}catch{}
 }
@@ -17484,10 +17542,29 @@ let _hadItemsAtLoad=false;   // snapshot at boot: true = returning user (never s
 function popDismissed(){try{return localStorage.getItem('pop_dismiss_'+LSKEY)==='1';}catch(e){return false;}}
 function beginnerShelfActive(isRead){return !isRead && !_hadItemsAtLoad && !popDismissed();}
 function dismissPopShelf(){try{localStorage.setItem('pop_dismiss_'+LSKEY,'1');}catch(e){}render();document.getElementById('pageEl').scrollTo({top:0,behavior:_scrollBehavior()});}
+// WHAT A TAP MEANS. Every tap used to add to Plan, so the first list anybody
+// built was a list of things they had never seen -- and the half of this that is
+// actually theirs, the years of watching behind them, had to be typed in one by
+// one. Nobody does that, so nobody's history ever got in.
+//
+// His ask, 2026-12-06: it should be "the foundation of their entire anime
+// journey... the stuff they've already completed and the stuff they'll do in the
+// future". That is two different taps, so this is the one control that says which
+// -- and it starts on Seen it, because a list with your history in it is a list
+// you recognise as yours, and a list of homework is not.
+const POP_MODE_KEY='pop_mode';
+function popMode(){try{return localStorage.getItem(POP_MODE_KEY)==='plan'?'plan':'finished';}catch(e){return 'finished';}}
+function setPopMode(m){try{localStorage.setItem(POP_MODE_KEY,m==='plan'?'plan':'finished');}catch(e){}
+  const w=document.getElementById('popMode'); if(w)w.querySelectorAll('.pop-seg').forEach(b=>b.classList.toggle('on',b.dataset.mode===popMode()));}
 function beginnerShelfHTML(){
+  const m=popMode();
   return `<div class="beg-shelf">
-    <div class="dt-label" style="margin:2px 0 2px">${icon('trophy')} Popular right now — tap to add</div>
-    <p class="ai-desc" style="margin-bottom:10px">Tap a few you like — they stack up in your list. Dismiss when you’re set; the ${icon('compass')} compass up top always has more.</p>
+    <div class="dt-label" style="margin:2px 0 2px">${icon('trophy')} Start your list</div>
+    <p class="ai-desc" style="margin-bottom:10px">Tap the ones you know. Your list is as much what you’ve already watched as what’s next — so start with the ones you’ve seen.</p>
+    <div class="pop-mode" id="popMode">
+      <button class="pop-seg${m==='finished'?' on':''}" data-mode="finished" onclick="setPopMode('finished')">${icon('check')} Seen it</button>
+      <button class="pop-seg${m==='plan'?' on':''}" data-mode="plan" onclick="setPopMode('plan')">${icon('clock')} Want to watch</button>
+    </div>
     <div class="pop-shelf" id="popularShelf"><div class="pop-loading">${icon('loader')} Loading…</div></div>
     <button class="beg-dismiss" onclick="dismissPopShelf()">${icon('check')} Done — hide this</button>
   </div>`;
@@ -17495,13 +17572,17 @@ function beginnerShelfHTML(){
 function addPopular(aniId,title,img,eps,btn){
   const t=String(title||'').trim(); if(!t)return;
   if(anime.some(a=>a.aniId===aniId||normTitle(a.title)===normTitle(t))){toast(`“${t}” is already on your list`);return;}
-  anime.unshift({id:uid(),title:t,status:'plan',kind:'watch',ep:0,epTotal:eps||0,rating:0,fav:false,eps:'',time:'',genre:'',order:[],notes:'',img:img||'',aniId,upd:Date.now()});
+  // Seen it means seen it: the whole run counted, and dated, so the year in
+  // review and every total below it has something true to add up.
+  const seen=popMode()==='finished'&&(eps||0)>0;
+  anime.unshift({id:uid(),title:t,status:seen?'finished':'plan',kind:'watch',ep:seen?(eps||0):0,epTotal:eps||0,
+    finAt:seen?Date.now():undefined,rating:0,fav:false,eps:'',time:'',genre:'',order:[],notes:'',img:img||'',aniId,upd:Date.now()});
   dedupeAnime();save();setTimeout(fetchCovers,300);
   // Mark the tapped card in place and keep the shelf up — no full render, so the grid
   // doesn't jump. If a background render does fire, loadPopularShelf re-marks added
   // titles from list membership, so the checks survive either way.
-  if(btn&&btn.classList){btn.classList.add('added');btn.disabled=true;toast(`Added “${t}”`);return;}
-  render();toast(`Added “${t}” to Plan`);
+  if(btn&&btn.classList){btn.classList.add('added');btn.disabled=true;toast(seen?`“${t}” — all ${eps} watched`:`Added “${t}”`);return;}
+  render();toast(seen?`“${t}” marked finished`:`Added “${t}” to Plan`);
 }
 function parseMessyList(raw){
   const out=[],seen=new Set();let ctx='plan';
@@ -26440,6 +26521,154 @@ function svRing(parts,total){
     '<circle cx="66" cy="66" r="'+R+'" stroke="var(--bg4)" stroke-dasharray="'+C.toFixed(2)+' 0"></circle>'+
     arcs+teeth+'</svg><div class="sv-ring-mid"><div class="sv-ring-n" data-to="'+total+'">0</div>'+
     '<div class="sv-ring-l">Titles</div></div></div>';
+}
+// ─── "THAT'S MY WATCHLIST" ───────────────────────────────────────────────────
+// His ask, 2026-12-06: it should "genuinely feel fun and like something that
+// people look forward to using in their anime journey and feel proud of... go in
+// public, confident about what they're watching, what they already saw, what
+// they dropped".
+//
+// The stats page already holds the proof -- hours, finished, what is left. What
+// it could not do was leave the app. So this draws the same facts as a picture
+// somebody can actually post: their covers, their numbers, their years.
+//
+// It is drawn on a canvas rather than screenshotted so it is the right shape for
+// a feed wherever it lands, and it is drawn from the live theme so it is THEIR
+// app that shows up, not a template. Dropped is on it on purpose: a list that
+// only shows wins is a brag, and a list that shows what you walked away from is
+// a reading history. He asked for the second one.
+const CARD_W=1080, CARD_H=1350;
+function cardFonts(){
+  const cs=getComputedStyle(document.body);
+  return {disp:cs.getPropertyValue('--fd').trim()||cs.fontFamily, body:cs.fontFamily};
+}
+function cardInk(){
+  const cs=getComputedStyle(document.documentElement);
+  const g=(n,f)=>{const v=cs.getPropertyValue(n).trim();return v||f;};
+  return {bg:g('--bg1','#0b0d14'),panel:g('--bg2','#141826'),line:g('--b1','#242a3d'),
+          t1:g('--t1','#f2f4fb'),t2:g('--t2','#b9c0d6'),t3:g('--t3','#7d87a3'),
+          a:g('--a','#7c83ff'),a2:g('--a2','#a6abff')};
+}
+// One cover, or an honest stand-in. A remote image that refuses cross-origin use
+// would silently poison the whole canvas, so anything that does not load cleanly
+// becomes a tile instead and the card still saves.
+function cardImage(src){
+  return new Promise(res=>{
+    if(!src)return res(null);
+    const im=new Image();
+    if(!/^data:/i.test(src))im.crossOrigin='anonymous';
+    im.onload=()=>res(im); im.onerror=()=>res(null);
+    im.src=src;
+    setTimeout(()=>res(null),4000);
+  });
+}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+async function drawShareCard(){
+  const cv=document.createElement('canvas'); cv.width=CARD_W; cv.height=CARD_H;
+  const c=cv.getContext('2d'); const K=cardInk(), F=cardFonts();
+  c.fillStyle=K.bg; c.fillRect(0,0,CARD_W,CARD_H);
+  // the app's own corner wash, at the app's own strength -- not a new gradient
+  // invented for the card
+  const wash=c.createRadialGradient(CARD_W*0.12,0,0,CARD_W*0.12,0,CARD_W*0.9);
+  wash.addColorStop(0,K.a); wash.addColorStop(1,'transparent');
+  c.globalAlpha=0.05; c.fillStyle=wash; c.fillRect(0,0,CARD_W,CARD_H); c.globalAlpha=1;
+
+  const PAD=72;
+  // Whose it is, when the app knows. "That's my watchlist" is the whole point of
+  // the thing, and a card with nobody's name on it is a poster for the app.
+  const who=(typeof myFriendName==='function'&&myFriendName()||'').trim();
+  c.fillStyle=K.t3; c.font=`600 26px ${F.body}`; c.letterSpacing='3px';
+  c.fillText((who?who.toUpperCase()+'\u2019S ':'')+'WATCHLIST', PAD, PAD+26);
+  c.letterSpacing='0px';
+
+  const T=libraryTotals(anime);
+  const counts={watching:0,plan:0,finished:0,dropped:0};
+  anime.forEach(a=>{if(counts[a.status]!==undefined)counts[a.status]++;});
+  const lead=T.hrs||0;
+  c.fillStyle=K.t1; c.font=`800 150px ${F.disp}`;
+  c.fillText(String(lead.toLocaleString()), PAD, PAD+210);
+  const lw=c.measureText(String(lead.toLocaleString())).width;
+  c.fillStyle=K.a2; c.font=`700 46px ${F.disp}`;
+  c.fillText('hours', PAD+lw+22, PAD+210);
+  c.fillStyle=K.t2; c.font=`400 32px ${F.body}`;
+  c.fillText(T.days>=1?`${T.days} days of my life, give or take`:'watched so far', PAD, PAD+268);
+
+  // Their covers: what they finished and what they are on, newest first. Two rows
+  // of four, because the card has a fixed height and three rows of this size ran
+  // the grid off the bottom of it -- the footer printed straight over the artwork.
+  // Eight large covers also read better than twelve small ones at the size a feed
+  // actually shows this.
+  const COLS=4, GAP=18, GW=(CARD_W-PAD*2-GAP*(COLS-1))/COLS, GH=GW*1.42, GY=PAD+330;
+  const pics=anime.filter(a=>a.img&&(a.status==='finished'||a.status==='watching'))
+    .sort((x,y)=>(y.upd||0)-(x.upd||0)).slice(0,COLS*2);
+  const imgs=await Promise.all(pics.map(a=>cardImage(safeImgRaw(a.img))));
+  // Only ever as many tiles as there are covers: a grid padded out with empty
+  // panels looks like something failed to load.
+  const rows=pics.length?Math.ceil(pics.length/COLS):0;
+  for(let i=0;i<pics.length;i++){
+    const x=PAD+(i%COLS)*(GW+GAP), y=GY+Math.floor(i/COLS)*(GH+GAP);
+    c.save(); roundRect(c,x,y,GW,GH,16); c.clip();
+    const im=imgs[i];
+    if(im){ const s=Math.max(GW/im.width,GH/im.height), dw=im.width*s, dh=im.height*s;
+      c.drawImage(im,x+(GW-dw)/2,y+(GH-dh)/2,dw,dh); }
+    else{ c.fillStyle=K.panel; c.fillRect(x,y,GW,GH); }
+    c.restore();
+    c.strokeStyle=K.line; c.lineWidth=1.5; roundRect(c,x,y,GW,GH,16); c.stroke();
+  }
+
+  // the four numbers, including the one most people would leave off
+  const SY=rows?GY+rows*(GH+GAP)+34:GY+40;
+  c.strokeStyle=K.line; c.lineWidth=1.5;
+  c.beginPath(); c.moveTo(PAD,SY-28); c.lineTo(CARD_W-PAD,SY-28); c.stroke();
+  const cols=[['Watching',counts.watching],['Finished',counts.finished],
+              ['Dropped',counts.dropped],['Episodes',T.eps||0]];
+  const CW=(CARD_W-PAD*2)/cols.length;
+  cols.forEach(([label,n],i)=>{
+    const x=PAD+i*CW;
+    c.fillStyle=K.t1; c.font=`800 62px ${F.disp}`;
+    c.fillText(Number(n).toLocaleString(), x, SY+56);
+    c.fillStyle=K.t3; c.font=`600 25px ${F.body}`; c.letterSpacing='1.5px';
+    c.fillText(String(label).toUpperCase(), x, SY+96); c.letterSpacing='0px';
+  });
+  c.fillStyle=K.t3; c.font=`400 26px ${F.body}`;
+  c.fillText('theteknojunkie456.github.io/anime-list', PAD, CARD_H-PAD+8);
+  return cv;
+}
+// safeImg wraps its result for CSS url(); the canvas needs the address itself.
+function safeImgRaw(u){const s=safeImg(u);return String(s||'').replace(/^['"]|['"]$/g,'');}
+let _cardBlob=null;
+async function openShareCard(){
+  if(!anime.length){toast('Add something first — the card is your list');return;}
+  const sheet=document.getElementById('shareSheet'), box=document.getElementById('shareBody');
+  if(!box)return;
+  box.innerHTML=`<p class="ai-desc">A picture of where you’re up to — yours to post anywhere.</p><div class="share-wait">${icon('loader')} Drawing it…</div>`;
+  try{document.body.classList.add('share-open');}catch(e){}
+  openSheet('shareSheet');
+  let cv=null;
+  try{ cv=await drawShareCard(); }catch(e){ cv=null; }
+  if(!cv){ box.innerHTML='<p class="ai-desc">Couldn’t draw the card on this device.</p>'; return; }
+  _cardBlob=await new Promise(r=>{try{cv.toBlob(b=>r(b),'image/png');}catch(e){r(null);}});
+  const url=_cardBlob?URL.createObjectURL(_cardBlob):null;
+  if(!url){ box.innerHTML='<p class="ai-desc">Couldn’t draw the card on this device.</p>'; return; }
+  const canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([_cardBlob],'watchlist.png',{type:'image/png'})]}));
+  box.innerHTML=`<img class="share-img" src="${url}" alt="A card showing my list: hours watched, covers, and how many I’m watching, finished and dropped">
+    <div class="share-row">
+      ${canShare?`<button class="share-go" onclick="shareCardOut()">${icon('share-2')} Share</button>`:''}
+      <button class="share-alt" onclick="saveCardImage()">${icon('upload')} Save image</button>
+    </div>`;
+  try{hydrateIcons(box);}catch(e){}
+}
+async function shareCardOut(){
+  if(!_cardBlob)return;
+  try{ await navigator.share({files:[new File([_cardBlob],'watchlist.png',{type:'image/png'})],
+    title:'My WatchList'}); }catch(e){}
+}
+function saveCardImage(){
+  if(!_cardBlob)return;
+  const u=URL.createObjectURL(_cardBlob), a=document.createElement('a');
+  a.href=u; a.download='watchlist.png'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),4000);
+  toast('Saved');
 }
 function renderStats(){
   const body=document.getElementById('statsViewBody');if(!body)return;

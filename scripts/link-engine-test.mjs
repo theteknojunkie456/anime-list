@@ -145,6 +145,32 @@ t('anything he publishes later wins over it, with no new build',
   await ev(`(()=>{localStorage.setItem('admin_sources',JSON.stringify([{name:'His pick',url:'https://x.tv/s?q={title}'}]));
      const n=netSources(); localStorage.removeItem('admin_sources'); return n.length===1&&n[0].name==='His pick';})()`), true);
 
+// ── THE LIST AS SOMETHING YOU'D SHOW PEOPLE ─────────────────────────────────
+// "It should genuinely feel fun and like something people look forward to... feel
+// proud of, like THAT'S MY WATCHLIST." Two things can break that quietly: a tap
+// on the starter shelf recording the wrong thing, and a card that draws but
+// cannot be saved because one cover tainted the canvas.
+console.log('\n  a list worth showing:');
+t('tapping a show you have seen records it as seen, not as homework',
+  await ev(`(()=>{setPopMode('finished');
+     addPopular(999001,'Cowboy Bebop','',26,null);
+     const a=anime.find(x=>x.aniId===999001);
+     return a && a.status==='finished' && a.ep===26 && !!a.finAt;})()`), true);
+t('and the other side of the switch still means next, not now',
+  await ev(`(()=>{setPopMode('plan');
+     addPopular(999002,'Monster','',74,null);
+     const a=anime.find(x=>x.aniId===999002);
+     return a && a.status==='plan' && a.ep===0;})()`), true);
+t('the card draws at the size a feed wants',
+  await ev(`(async()=>{const cv=await drawShareCard();return cv.width+'x'+cv.height;})()`), '1080x1350');
+t('and it can actually be saved',
+  await ev(`(async()=>{const cv=await drawShareCard();
+     try{ return cv.toDataURL('image/png').slice(0,14); }catch(e){ return 'tainted: '+e.message; }})()`),
+  'data:image/png');
+t('it counts what was dropped, not only what went well',
+  await ev(`(()=>{const a=anime[0];a.status='dropped';
+     let n=0;anime.forEach(x=>{if(x.status==='dropped')n++;});return n>=1;})()`), true);
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

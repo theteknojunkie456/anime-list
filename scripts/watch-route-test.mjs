@@ -224,5 +224,29 @@ t('landing on a site\u2019s search says why, and what fixes it',
     return {search:wentToSearch(a,u), episode:wentToSearch(a,'https://www.miruro.tv/watch/abc?ep=1')};})()`),
   {search:true,episode:false});
 
+// "i need the episode, not the search bruh" + "the history should save".
+// miruro's address for a show is a random 32-character id, so the app cannot
+// work it out -- but the person standing on the page can hand it over, and then
+// Watch opens the episode and the site keeps the place.
+t('coming back from a search asks for the address instead of nothing',
+  await ev(`(()=>{ const a=anime[0]; delete a.srcUrl; hideMarkWatched();
+    armExternalWatch(a,1,true); settleExternalWatch();
+    const bar=document.getElementById('markWatched');
+    return {open:bar.classList.contains('on'),
+            btn:bar.querySelector('.mw-go').textContent,
+            asks:/paste its address/i.test(bar.querySelector('.mw-txt').textContent)};})()`),
+  {open:true,btn:'Paste',asks:true});
+t('and once pinned, Watch opens that show’s own address, episode and all',
+  await ev(`(()=>{ const a=anime[0]; delete a.srcUrl;
+    pinURL(a,'https://www.miruro.tv/watch/xwihANStirjP8A22XOxxXqqCddztkM7X/'+streamSlug(a.title)+'?ep=1');
+    const u=(streamURL(a,7)||{}).url||'';
+    return {kept:u.indexOf('/watch/xwihANStirjP8A22XOxxXqqCddztkM7X/')>0, ep:/[?&]ep=7$/.test(u)};})()`),
+  {kept:true,ep:true});
+t('a show that already has its address is not asked again',
+  await ev(`(()=>{ const a=anime[0]; hideMarkWatched();
+    armExternalWatch(a,1,true); settleExternalWatch();
+    return document.getElementById('markWatched').classList.contains('on');})()`), false);
+await ev(`(()=>{delete anime[0].srcUrl;hideMarkWatched();})()`);
+
 console.log('\n'+pass+' passed, '+fail+' failed');
 ws.close();ch.kill();srv.kill();process.exit(fail?1:0);

@@ -21251,8 +21251,18 @@ function slugTitle(a){const p=slugPref();if(p==='romaji'&&a&&a.titleRo)return a.
 function togglePin(){const el=document.getElementById('dtPin');if(el)el.style.display=(el.style.display==='none'||!el.style.display)?'block':'none';}
 function savePin(id){
   const a=anime.find(x=>x.id===id);if(!a)return;
-  let v=((document.getElementById('dtPinIn')||{}).value||'').trim();
-  if(v&&!/^https?:\/\//i.test(v)){toast('That doesn\u2019t look like a website address');return;}
+  const v=((document.getElementById('dtPinIn')||{}).value||'').trim();
+  if(!pinURL(a,v)){toast('That doesn\u2019t look like a website address');return;}
+  renderDetail();
+  if(!a.srcUrl){toast('Link cleared');return;}
+  toast(/\{ep\}/i.test(a.srcUrl)?'Pinned \u2014 every episode follows from it':'Pinned for this show');
+}
+// The same pin without the form around it, so the offer on the way back from a
+// site can do it in one tap. Returns false only for something that is not a web
+// address; an empty string clears the pin, as the form's Clear button does.
+function pinURL(a,v){
+  v=String(v==null?'':v).trim();
+  if(v&&!/^https?:\/\//i.test(v))return false;
   // PASTE EPISODE 1, GET EVERY EPISODE.
   //
   // What people paste is an address they are standing on, and it names one
@@ -21277,9 +21287,8 @@ function savePin(id){
     }
   }
   if(v)a.srcUrl=v; else delete a.srcUrl;
-  touch(a);save();renderDetail();
-  if(!v){toast('Link cleared');return;}
-  toast(/\{ep\}/i.test(v)?'Pinned — every episode follows from it':'Pinned for this show');
+  touch(a);save();
+  return true;
 }
 function clearPin(id){const a=anime.find(x=>x.id===id);if(!a)return;delete a.srcUrl;touch(a);save();renderDetail();toast('Link cleared');}
 function testPin(id){
@@ -21616,7 +21625,7 @@ async function watchAnime(id,epArg){
     // your return; the card names where you went. Neither is true of a press
     // that opened nothing.
     if(!openExternal(u))return;
-    try{armExternalWatch(a,_ep);}catch(e){}
+    try{armExternalWatch(a,_ep,wentToSearch(a,u));}catch(e){}
     try{tap('tap');launchFX(a,_ep,sourceName());}catch(e){}
     return;
   }
@@ -21672,8 +21681,9 @@ async function watchAnime(id,epArg){
     return;
   }
   if(!_own&&!embedTarget(streamURL(a,ep0).url||src)){
-    armExternalWatch(a,ep0||1);
-    openExternal(launchURL(a,ep0));
+    const _u=launchURL(a,ep0);
+    armExternalWatch(a,ep0||1,wentToSearch(a,_u));
+    openExternal(_u);
     try{tap('tap');launchFX(a,ep0,sourceName());}catch(e){}
     toast(`Opening ${sourceName()} for “${a.title}”`);
     return;
@@ -24334,6 +24344,19 @@ async function useWatchLink(){
 }
 // Back from a long session on a site, and nothing on this show moved. The likeliest
 // reason is the one he described: they watched something else over there.
+function offerPinPaste(id){
+  const a=anime.find(x=>x.id===id); if(!a)return;
+  showMWBar(`Found <b>${schEsc(a.title)}</b>? Paste its address and Watch opens the episode itself next time.`,'Paste',async()=>{
+    let t=''; try{ t=await navigator.clipboard.readText(); }catch(e){}
+    t=String(t||'').trim();
+    // No clipboard, or nothing in it: the box is the same job done by hand, so
+    // open it rather than report a failure the person cannot act on.
+    if(!/^https?:\/\//i.test(t)){ try{openDetail(id);togglePin();}catch(e){} toast('Copy the address from the site, then paste it in the box',5000); return; }
+    if(!pinURL(a,t)){ toast('That doesn\u2019t look like a website address'); return; }
+    if(typeof detailId!=='undefined'&&detailId===id){try{renderDetail();}catch(e){}}
+    toast(/\{ep\}/i.test(a.srcUrl||'')?`Pinned \u2014 Watch opens ${a.title} here from now on`:'Pinned for this show');
+  },14000);
+}
 function offerStrayWatch(src){
   showMWBar(`Watched something else on <b>${schEsc(srcLabel(src||'')||'that site')}</b>?`,'Add it',()=>{
     openWatchedLog('');
@@ -26812,7 +26835,7 @@ function settleRead(a,ch,elapsed,from){
 // app is the same signal as time-IN the frame — and a cleaner one: a framed tab
 // left open all afternoon still counted as watching, whereas coming back is an
 // unambiguous "I'm done". Same thresholds, same outcomes, no iframe required.
-let extId=null, extEp=0, extLeaveTime=0, extSource='';
+let extId=null, extEp=0, extLeaveTime=0, extSource='', extSearched=false;
 // Auto-opening a remembered pick used to bypass armExternalWatch, so the one
 // path people use most often tracked no progress at all. It also had no way to
 // fail: a service that's geo-blocked (iQIYI outside its region shows "video is
@@ -26835,8 +26858,8 @@ function autoOpen(a,name,url){
   // Only once it has gone, for the reason the official app does it: nothing is
   // away, and nothing is worth saying, about a press that opened nothing.
   if(!openExternal(url))return;
-  armExternalWatch(a,watchEpisode(a)||1);
   const searched=wentToSearch(a,url);
+  armExternalWatch(a,watchEpisode(a)||1,searched);
   toast(searched
     ? `${srcLabel(name)} is open at its search — it has its own name for “${a.title}” and nothing has taught this one yet. Open the episode there, then paste that address into Sources and Watch comes straight here.`
     : `Opening ${srcLabel(name)} for “${a.title}”`, searched?9000:undefined);
@@ -26879,29 +26902,40 @@ function launchFX(a,ep,where){
     setTimeout(()=>{try{el.remove();}catch(e){}},1500);
   }catch(e){}
 }
-function armExternalWatch(a,ep){
+function armExternalWatch(a,ep,searched){
   if(!a||kindOf(a)!=='watch'||!ep)return;
-  extId=a.id; extEp=ep; extLeaveTime=Date.now();
-  try{localStorage.setItem('ext_watch',JSON.stringify({id:extId,ep:extEp,t:extLeaveTime,s:extSource}));}catch{}
+  extId=a.id; extEp=ep; extLeaveTime=Date.now(); extSearched=!!searched;
+  try{localStorage.setItem('ext_watch',JSON.stringify({id:extId,ep:extEp,t:extLeaveTime,s:extSource,q:extSearched?1:0}));}catch{}
 }
 // Survive a reload/eviction while they were away — mobile kills backgrounded tabs.
 function restoreExternalWatch(){
   if(extId)return;
   try{const s=JSON.parse(localStorage.getItem('ext_watch')||'null');
-    if(s&&s.id){extId=s.id;extEp=s.ep;extLeaveTime=s.t;extSource=s.s||'';}}catch{}
+    if(s&&s.id){extId=s.id;extEp=s.ep;extLeaveTime=s.t;extSource=s.s||'';extSearched=!!s.q;}}catch{}
 }
 function clearExternalWatch(){
-  extId=null;extEp=0;extLeaveTime=0;extSource='';
+  extId=null;extEp=0;extLeaveTime=0;extSource='';extSearched=false;
   try{localStorage.removeItem('ext_watch');}catch{}
 }
 function settleExternalWatch(){
   restoreExternalWatch();
-  const id=extId, ep=extEp, src=extSource, elapsed=extLeaveTime?Date.now()-extLeaveTime:0;
+  const id=extId, ep=extEp, src=extSource, searched=extSearched, elapsed=extLeaveTime?Date.now()-extLeaveTime:0;
   if(!id||!ep){clearExternalWatch();return;}
   clearExternalWatch();
   // Straight back from a source we picked for them → probably a dead end.
-  if(src&&elapsed<PEEK_MS){offerHideSource(src);return;}
   const a=anime.find(x=>x.id===id);
+  // SENT TO A SEARCH, AND BACK AGAIN.
+  //
+  // "i need the episode, not the search bruh". He is right, and for this site it
+  // cannot be worked out: miruro gives every show an address of its own --
+  // /watch/xwihANStirjP8A22XOxxXqqCddztkM7X/overlord?ep=1 -- and no amount of
+  // reading the title produces that. What CAN produce it is the person who just
+  // stood on it. They are one tap from the address the app needed, so the app
+  // asks for it on the way back instead of sending them to the same search
+  // tomorrow. After this, Watch opens the episode, and the site keeps his place
+  // the way it does for the chapters he reads.
+  if(searched&&a&&!String(a.srcUrl||'').trim()&&elapsed<AUTO_MARK_MS){offerPinPaste(id);return;}
+  if(src&&elapsed<PEEK_MS){offerHideSource(src);return;}
   // A whole sitting away and nothing here to credit: either they had already seen
   // this one, or -- the case he described -- they went off to something else
   // through the site. Nothing can read that other page, so ask once, and make

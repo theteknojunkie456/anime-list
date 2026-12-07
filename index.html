@@ -3861,6 +3861,23 @@ textarea.ai-prompt-in{resize:none;line-height:1.45;display:block;}
 .wt-name{font-family:var(--fd);font-size:15px;font-weight:700;letter-spacing:-.2px;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .wt-sub{font-size:12px;color:var(--t3);}
 .wt-tag{flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:5px 9px;border-radius:99px;}
+/* The row says where it goes; this says it goes. One size, one colour, and it
+   leans in on the row you have chosen rather than growing a second accent. */
+.wt-go{flex-shrink:0;width:16px;height:16px;color:var(--t3);opacity:.55;transition:opacity .15s,transform .15s;}
+.wt-opt.on .wt-go{color:var(--a2);opacity:1;}
+.wt-opt:active .wt-go{transform:translateX(2px);}
+/* Paste-any-link. Secondary to the rows above it by construction: no accent fill,
+   no border of its own until you are in it. Same 14px radius and 12px body size
+   as the rest of the sheet. */
+.wt-paste{margin-top:22px;padding:16px 0 4px;border-top:1px solid var(--b1);}
+.wt-paste-h{font-family:var(--fd);font-size:14px;font-weight:700;letter-spacing:-.2px;color:var(--t2);}
+.wt-paste-p{margin:4px 0 10px;font-size:12px;line-height:1.5;color:var(--t3);}
+.wt-paste-row{display:flex;gap:8px;}
+.wt-paste-in{flex:1;min-width:0;padding:11px 13px;border-radius:14px;background:var(--bg3);border:1px solid var(--b1);color:var(--t1);font-size:13px;font-family:inherit;transition:border-color .15s;}
+.wt-paste-in::placeholder{color:var(--t3);}
+.wt-paste-in:focus{outline:none;border-color:var(--a);}
+.wt-paste-go{flex-shrink:0;padding:11px 16px;border-radius:14px;background:var(--bg4);border:1px solid var(--b2);color:var(--t1);font-family:var(--fd);font-size:13px;font-weight:700;transition:background .15s,transform .12s;}
+.wt-paste-go:active{transform:scale(.96);background:var(--ag);}
 .wt-t-mine{background:var(--ag);color:var(--a2);}
 .wt-t-free{background:var(--finbg);color:var(--fin);}
 .wt-t-sub{background:var(--watbg);color:var(--wat);}
@@ -16821,7 +16838,11 @@ function openSheet(id){
   /* party sheet works on web now — browser can join + watch a broadcast */
   // The v1 backstop: these three are the front doors of features the public
   // build does not ship, so they do not open however they were reached.
-  if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC&&(id==='sourceSheet'||id==='srcOfferSheet'||id==='keySheet'||id==='partySheet'))return;
+  // The public build CAN open the source sheets now. It could not, which made the
+  // "Add a site" button on an empty Watch sheet lead nowhere -- and adding your own
+  // site is the whole of watching since the built-in list went. Parties stay shut:
+  // that is the official app's, and that part of the split has not changed.
+  if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC&&id==='partySheet')return;
   closeAll();
   // AFTER closeAll, never before: closeAll clears the two-pane state, so setting
   // it in openDetail() meant openSheet immediately undid it. The class belongs
@@ -17012,11 +17033,15 @@ function formKindLabels(){
 // Carry the words across. openSheet_add clears the form and focuses the title
 // field on a timer, so this lands just after and hands the same query straight
 // to the database lookup — one tap from "no matches" to a filled-in card.
-function addFromSearch(q){
+function addFromSearch(q,ep){
   openSheet_add();
   setTimeout(()=>{
     const t=document.getElementById('fTitle'); if(!t)return;
     t.value=String(q||'').trim();
+    // Arriving from a link means we already know where they got to. Filling it in
+    // is the difference between "add this" and "add this, and type the number in
+    // again" -- and the autofill below only ever touches the episode COUNT.
+    if(ep>0){ const e=document.getElementById('fEp'); if(e)e.value=String(ep); try{setStatus('watching');}catch(err){} }
     if(t.value)try{aiAutofill();}catch(e){}
   },380);
 }
@@ -22273,6 +22298,13 @@ async function routeFree(a){
   if(own){ autoOpen(a,own.name,customServiceURL(own,a)); return; }
   const hit=pref&&!isHiddenSrc(pref)&&streams.find(s=>s.site.toLowerCase()===pref);
   if(hit){ autoOpen(a,hit.site,hit.url); return; }
+  // Nobody has chosen anything yet: use the default he set for everyone, rather
+  // than opening a sheet and asking a question the app can already answer. One tap
+  // on Watch goes somewhere, which is the whole point of it.
+  {
+    const def=netSources().filter(s=>!isHiddenSrc(s.name))[0];
+    if(def){ autoOpen(a,def.name,customServiceURL(def,a)); return; }
+  }
   renderWatch(); openSheet('watchSheet');
 }
 // ─── YOUR OWN SERVICES ──────────────────────────────────────────────────────
@@ -22436,6 +22468,13 @@ function addCustomService(name,url){
   if(list.some(s=>s.name.toLowerCase()===name.toLowerCase())){toast(`${name} is already on your list`);return false;}
   list.push({id:uid(),name,url});
   writeCustomServices(list);
+  // A SITE YOU ADDED YOURSELF IS NEVER HIDDEN. The old built-in list was seeded
+  // as hidden-by-default, by NAME, and that seed outlives the list itself -- so
+  // adding "Crunchyroll" by hand put a row on your list that the sheet then
+  // filtered straight back out, silently. Nothing in the app explained it and
+  // nothing in it could be undone from the sheet, which is the same shape of bug
+  // as the empty sheet: the app deciding against you without saying so.
+  try{ if(isHiddenSrc(name))toggleHiddenSrc(name); }catch(e){}
   toast(`${name} added`);
   return true;
 }
@@ -23394,6 +23433,7 @@ const SITE_RULES=[
   [/(^|\.)myanimelist\.net$/,      'https://myanimelist.net/anime.php?q={title}'],
   [/(^|\.)livechart\.me$/,         'https://www.livechart.me/search?q={title}'],
   [/(^|\.)tubitv\.com$/,           'https://tubitv.com/search/{title}'],
+  [/(^|\.)miruro\.[a-z]+$/,        'https://{host}/search?query={title}'],
   [/(^|\.)pluto\.tv$/,             'https://pluto.tv/en/search/details?query={title}'],
   [/(^|\.)plex\.tv$/,              'https://watch.plex.tv/search?query={title}'],
   [/(^|\.)bilibili\.tv$/,          'https://www.bilibili.tv/en/search?keyword={title}'],
@@ -23444,16 +23484,212 @@ function learnTemplate(url,title){
   } }
   return '';
 }
+// ─── ANY LINK, UNDERSTOOD ───────────────────────────────────────────────────
+// His instruction, 2026-12-06: "I could put absolutely any link and it'll adapt.
+// It'll adapt to your list, et cetera, everything." So one function carries
+// everything the app knows about addresses, and carries it without a key: it
+// reads a link the way a person reads it -- which site, which show, which
+// episode -- and then works out what that means for THIS list.
+//
+// What it can honestly see is the link. A tab on another site is cross-origin,
+// so the browser will never let WatchList read the address bar of a page it
+// opened; anyone who promises otherwise is promising a thing browsers do not do.
+// Every smart part below therefore hangs off a link the person hands over, and
+// off the time they were away, which is the one signal that crosses that wall.
+const LINK_STRUCT=/^(watch|watching|anime|animes|series|serie|video|videos|tv|show|shows|title|titles|play|player|stream|streaming|v|w|en|detail|details|info|media|browse|home|episode|episodes|ep)$/i;
+const LINK_EPQ=['ep','episode','e','epi','episodio','epnum','episode_number','num'];
+// Words that decorate a show's name in an address without being part of it.
+const LINK_NOISE=/\b(sub|subbed|dub|dubbed|raw|uncensored|uncut|hd|fhd|sd|1080p|720p|480p|movie|ova|ona|special|specials|english|japanese|vostfr)\b/ig;
+function titleFromSlug(s){
+  return String(s||'').replace(/\.(html?|php|aspx?)$/i,'')
+    .replace(/[-_+]+/g,' ')
+    .replace(/\b(ep|episode)\s*\d{1,4}\b/ig,'')
+    .replace(LINK_NOISE,' ')
+    .replace(/\b(19|20)\d{2}\b/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
+// Everything an address will tell you, in one object.
+function readLink(raw){
+  let u; try{u=new URL(normSrc(String(raw||'').trim()));}catch{return null;}
+  if(!/^https?:$/.test(u.protocol))return null;
+  const host=u.hostname.replace(/^www\./i,'').toLowerCase();
+  const segs=u.pathname.split('/').filter(Boolean).map(x=>{try{return decodeURIComponent(x);}catch{return x;}});
+  // The episode hides in four places across these sites, so look in all four.
+  let ep=0;
+  for(const k of LINK_EPQ){const v=u.searchParams.get(k); if(v&&/^\d{1,4}$/.test(v)){ep=+v;break;}}
+  if(!ep)for(const x of segs){const m=/^(?:ep|episode|e)[-_]?(\d{1,4})$/i.exec(x)||/[-_](?:ep|episode)[-_](\d{1,4})$/i.exec(x); if(m)ep=+m[1];}
+  if(!ep){const m=/[?&#](?:ep|episode)=(\d{1,4})\b/i.exec(u.hash||''); if(m)ep=+m[1];}
+  // A bare trailing number is an episode only when something nameable precedes it,
+  // or /anime/118541 (an id) reads as episode 118541.
+  if(!ep&&segs.length>=2&&/^\d{1,4}$/.test(segs[segs.length-1])&&/[a-z]/i.test(segs[segs.length-2]||'')&&!looksOpaqueSeg(segs[segs.length-2]))ep=+segs[segs.length-1];
+  // A search link carries the name in the query instead of the path.
+  let q=''; for(const k of SEARCH_PARAMS){const v=u.searchParams.get(k); if(v&&String(v).trim()){q=String(v).trim();break;}}
+  const show=segs.filter(x=>!LINK_STRUCT.test(x)&&!/^(?:ep|episode|e)[-_]?\d{1,4}$/i.test(x)&&!/^\d{1,4}$/.test(x)&&!/^(sub|dub|raw)$/i.test(x));
+  const named=show.filter(x=>!looksOpaqueSeg(x));
+  return {url:u.toString(),host,segs,show,named,
+    slug:show.join('/'),
+    ep,
+    dub:/audio=dub/i.test(u.search)||/\bdub(bed)?\b/i.test(u.pathname),
+    q, isSearch:!!q,
+    titleGuess:q||titleFromSlug(named[named.length-1]||'')};
+}
+// Two titles are the same show when what is left after the decoration matches.
+const LINK_STOP=/\b(the|a|an|of|and|season|part|cour|final|movie|series)\b/g;
+function titleKey(s){
+  return String(s||'').toLowerCase()
+    .replace(/[‘’'"`:;!?,.()\[\]]/g,'')
+    .replace(/\bs(\d{1,2})\b/g,' ').replace(/\b\d(?:nd|rd|st|th)\b/g,' ')
+    .replace(LINK_STOP,' ').replace(/[^a-z0-9]+/g,' ').trim();
+}
+// Which show on the list is this address about? Every name we hold for a show
+// gets a vote, including the one the site itself taught us.
+function matchListTitle(guess){
+  const g=titleKey(guess); if(g.length<3)return null;
+  const gt=g.split(' ').filter(Boolean);
+  let best=null,score=0;
+  for(const a of anime){
+    for(const cand of [a.title,a.titleEn,a.titleRo,a.titleNa,a.titleAlt,a.srcSlug&&String(a.srcSlug).replace(/[-_/]+/g,' ')]){
+      const c=titleKey(cand); if(c.length<3)continue;
+      let sc=0;
+      if(c===g)sc=1;
+      else if(c.indexOf(g)===0||g.indexOf(c)===0)sc=0.92-Math.abs(c.length-g.length)/Math.max(c.length,g.length)*0.25;
+      else{const ct=new Set(c.split(' ')); const hit=gt.filter(t=>ct.has(t)).length;
+           if(hit)sc=0.8*hit/Math.max(gt.length,ct.size);}
+      if(sc>score){score=sc;best=a;}
+    }
+  }
+  return score>=0.6?{item:best,score:+score.toFixed(2)}:null;
+}
+// A show this site has already been taught, found by the name the SITE uses.
+function slugOwner(host,slug){
+  const m=slugMap()[String(host||'').toLowerCase()]||{}, want=String(slug||'').toLowerCase();
+  if(!want)return null;
+  for(const id in m){ if(String(m[id]||'').toLowerCase()===want) return anime.find(a=>String(a.aniId)===id)||null; }
+  return null;
+}
+// Is the name this site uses for this show something we KNOW, rather than
+// something we guessed from the title? The difference is a page that loads and a
+// confident 404.
+function knownSlug(a,tpl){
+  if(!a)return false;
+  const host=srcHost(tpl); if(!host)return false;
+  if(a.srcSlug&&srcHost(effectiveSource(a))===host)return true;
+  return !!(a.aniId&&(slugMap()[host]||{})[String(a.aniId)]);
+}
+// THE ONE ENTRY POINT. Hand it any address and it does everything it can:
+// learns the site's shape for every other show, learns what this site calls this
+// show, advances the episode you were on, and -- when it is something you are not
+// tracking at all -- offers to start tracking it at the episode you reached.
+async function adoptLink(raw,opts){
+  opts=opts||{};
+  const L=readLink(raw);
+  if(!L){toast('That doesn’t look like a web address');return null;}
+  const tpl=templatizeSearchURL(L.url), siteName=serviceNameFromURL(tpl)||L.host;
+  // 1. THE SITE. A template is worth more than the link that taught it: it is
+  //    every other show on the same site, for free.
+  let learnedSite=false;
+  if(SRC_TOKEN_RE.test(tpl)){
+    const same=customServices().find(s=>srcHost(s.url)===srcHost(tpl));
+    if(!same){ if(addCustomService(siteName,tpl))learnedSite=true; }
+    else if(!/\{(ep|ep2|ep3|episode)\}/i.test(same.url)&&/\{(ep|ep2|ep3|episode)\}/i.test(tpl)){
+      // The site can reach an episode and what we had could only reach the show.
+      writeCustomServices(customServices().map(s=>s.id===same.id?{...s,url:tpl}:s));
+      learnedSite=true;
+    }
+    try{addSrcExample(L.url,'');}catch(e){}
+  }
+  // 2. THE SHOW. The site's own name for it is the strongest evidence, then the
+  //    list, then the show the person was looking at when they pasted.
+  let item=null;
+  if(L.slug&&!L.isSearch)item=slugOwner(L.host,L.slug);
+  if(!item&&L.titleGuess){const m=matchListTitle(L.titleGuess); if(m)item=m.item;}
+  if(!item&&opts.fallback&&(!L.titleGuess||!L.named.length))item=opts.fallback;
+  if(item){
+    if(L.slug&&!L.isSearch){ item.srcSlug=L.slug; setLearnedSlug(item,L.slug,tpl); }
+    try{save();}catch(e){}
+    // 3. THE EPISODE. They are further along than the list thinks, and the link
+    //    says so plainly -- whether or not they ever pressed a next button.
+    if(L.ep&&kindOf(item)==='watch'&&L.ep>(item.ep||0)){ markWatchedPrompt(item.id,L.ep,item.title); }
+    else toast(learnedSite?`Learned ${siteName} — “${item.title}” opens there now`:`Got it — “${item.title}” on ${L.host}`);
+    return {item,host:L.host,ep:L.ep,learnedSite};
+  }
+  // 4. SOMETHING ELSE ENTIRELY. His case, in his words: they went off to a
+  //    different show through the site, so offer to keep it instead of losing it.
+  if(L.isSearch||!L.titleGuess){ toast(learnedSite?`Learned ${siteName}`:'Nothing to add from that link'); return null; }
+  offerAddFromLink(L);
+  return {item:null,host:L.host,ep:L.ep,learnedSite};
+}
+function offerAddFromLink(L){
+  const nice=L.titleGuess.replace(/\s+/g,' ').trim().replace(/\b\w/g,c=>c.toUpperCase());
+  showMWBar(`Add <b>${schEsc(nice)}</b>${L.ep?` — you’re on Ep ${L.ep}`:''}?`,'Add it',()=>{
+    addFromSearch(nice,L.ep);
+  },11000);
+}
+// The paste box on the Watch sheet. The clipboard is offered first because it is
+// almost always already holding the link, but it is never required: the field is
+// there whether or not the browser allows the read.
+async function useWatchLink(){
+  const el=document.getElementById('wtLink');
+  const v=((el&&el.value)||'').trim();
+  if(!v){ try{ if(navigator.clipboard&&navigator.clipboard.readText){
+      const t=String(await navigator.clipboard.readText()||'').trim();
+      if(/^https?:\/\//i.test(t)&&el){el.value=t;return;}   // show them what it will use first
+    } }catch(e){}
+    toast('Paste a link from the site you watch on'); if(el)try{el.focus();}catch(e){} return; }
+  const target=watchTarget;
+  closeAll();
+  adoptLink(v,{fallback:target});
+}
+// Back from a long session on a site, and nothing on this show moved. The likeliest
+// reason is the one he described: they watched something else over there.
+function offerStrayWatch(src){
+  showMWBar(`Watched something else on <b>${schEsc(srcLabel(src||'')||'that site')}</b>?`,'Add it',()=>{
+    if(watchTarget){renderWatch();openSheet('watchSheet');}
+    setTimeout(()=>{const el=document.getElementById('wtLink');if(el)try{el.focus();}catch(e){}},420);
+  },10000);
+}
 // Build this title's URL for a custom service. A template with tokens gets them
 // filled; a known site gets its real search address; anything else opens as it is.
 function customServiceURL(s,a){
-  if(SRC_TOKEN_RE.test(s.url))return fillSourceTokens(s.url,a,watchEpisode(a)||1);
+  if(SRC_TOKEN_RE.test(s.url)){
+    // A {slug} template is only ever as good as the name this site uses for THIS
+    // show. Deriving one from the title is how you get a confident 404 -- and the
+    // default everyone starts on is exactly that case, because nobody has taught
+    // it anything yet. So when nothing authoritative is known, send them to the
+    // site's own search, where a person looking for it by hand would have gone.
+    // One visit, one paste, and this show is exact here forever after.
+    if(/\{slug/i.test(s.url)&&!knownSlug(a,s.url)){
+      const r=siteRuleFor(s.url); if(r)return fillSourceTokens(r,a,watchEpisode(a)||1);
+    }
+    return fillSourceTokens(s.url,a,watchEpisode(a)||1);
+  }
   const rule=siteRuleFor(s.url);
   if(rule)return fillSourceTokens(rule,a,watchEpisode(a)||1);
   return fillURL(s.url,a);
 }
 let watchTarget=null, watchOpts=[];
-const WT_TAG={mine:['Your account','wt-t-mine'],yours:['Your service','wt-t-mine'],reco:['Recommended','wt-t-mine'],free:['Free','wt-t-free'],sub:['Subscription','wt-t-sub'],search:['Search','wt-t-search']};
+// THE DEFAULT, FOR EVERYONE (2026-12-06). He asked for one link set centrally so
+// that somebody who has added nothing still presses Watch and arrives somewhere,
+// and gave the link himself. It is shipped rather than published because a cloud
+// record needs his admin token to write and a person with no network gets nothing
+// from it; anything he publishes later overrides this without a deploy.
+//
+// The shape is the one the site actually uses -- /watch/<its id>/<its name>?ep=N --
+// so once this show is known here, every episode of it is one tap and exact. Until
+// then customServiceURL sends it through the site's own search instead of building
+// an address out of a guess.
+const DEFAULT_SRC={name:'Miruro',url:'https://www.miruro.tv/watch/{slug}?ep={ep}'};
+// The network-wide default: whatever he has published, or the shipped one. Not on
+// the native build, where an App Store rule -- not a preference -- says a shipped
+// app must not present third-party sources.
+function netSources(){
+  if(IS_NATIVE)return [];
+  const pub=adminSources();
+  return pub.length?pub:[DEFAULT_SRC];
+}
+// Only the two that answer "will this cost me anything?". Everything else is
+// said by the heading the row sits under.
+const WT_TAG={free:['Free','wt-t-free'],sub:['Subscription','wt-t-sub']};
 function renderWatch(){
   const a=watchTarget, box=document.getElementById('watchBody'); if(!a||!box)return;
   const streams=a.streams||[];
@@ -23477,16 +23713,43 @@ function renderWatch(){
   // Admin-recommended (network-wide) sources are a WEB-only surface. The native app
   // must not present unofficial third-party sources (App Store policy), so on iOS this
   // stays empty and the "Recommended" section never renders — the two-version split.
-  const reco=(IS_NATIVE||(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC))?[]:adminSources().filter(s=>!mineKeys.has(srcKey(s.name))).map(s=>({label:s.name,url:customServiceURL(s,a),site:s.name.toLowerCase(),kind:'reco',exact:false}));
+  // HIS PUBLISHED SOURCE IS THE DEFAULT FOR EVERYONE, which is what he asked for:
+  // one link, set centrally, for people who have not added their own. It stays out
+  // of the native app -- an App Store build must not present third-party sources,
+  // and that is the part of the split that is about a rule rather than a preference.
+  const reco=netSources().filter(s=>!mineKeys.has(srcKey(s.name))).map(s=>({label:s.name,url:customServiceURL(s,a),site:s.name.toLowerCase(),kind:'reco',exact:false}));
   const cat=WATCH_PRESETS.map(p=>({label:p.name,url:fillURL(p.url,a),site:p.name.toLowerCase(),kind:'search',exact:false}));
   // Hidden sources are gone from every show; renames apply everywhere at once.
   const dress=list=>list.filter(o=>!isHiddenSrc(o.label)).map(o=>({...o,label:srcLabel(o.label)}));
   const myShown=dress(mine), recoShown=dress(reco), availShown=dress(avail), catShown=dress(cat);
   watchOpts=myShown.concat(recoShown,availShown,catShown);
-  const row=(o,i)=>{const[tl,tc]=WT_TAG[o.kind]||WT_TAG.search;return `<button class="wt-opt${sitePref()===o.site?' on':''}" onclick="watchOpen(${i})">
-    <div class="wt-main"><div class="wt-name">${escH(o.label)}</div><div class="wt-sub">${o.exact?'straight to the show':'opens a title search'}</div></div>
-    <span class="wt-tag ${tc}">${tl}</span></button>`;};
+  // A tag on every row is a tag on nothing: when all six say something, none of
+  // them is read. The only thing a tag decides here is whether watching costs
+  // money, so that is the only thing it says -- and the section heading already
+  // tells you whose a row is. Same for the second line: "straight to the show" on
+  // five rows out of six is furniture, so only the rows that CANNOT go straight
+  // there speak up.
+  // ...and a line that says the same thing under every row says nothing: it is
+  // there to tell two rows apart, so it appears only when there is a row to be
+  // told apart FROM.
+  const mixed=()=>watchOpts.some(o=>o.exact)&&watchOpts.some(o=>!o.exact);
+  const row=(o,i)=>{const tag=WT_TAG[o.kind]||null;
+    return `<button class="wt-opt${sitePref()===o.site?' on':''}" onclick="watchOpen(${i})">
+    <div class="wt-main"><div class="wt-name">${escH(o.label)}</div>${(!o.exact&&mixed())?'<div class="wt-sub">opens a search for the title</div>':''}</div>
+    ${tag?`<span class="wt-tag ${tag[1]}">${tag[0]}</span>`:''}
+    ${icon('chevron-right','wt-go')}</button>`;};
   const sec=(label,items,off)=>items.length?`<div class="dt-label" style="margin-top:14px">${label}</div>`+items.map((o,i)=>row(o,off+i)).join(''):'';
+  // ANY LINK, AND IT ADAPTS. The one place in the app where the link engine is
+  // offered rather than waited for: paste the page you are on and it learns the
+  // site, learns what that site calls this show, and picks up the episode you
+  // reached. It sits last because it is the repair, not the route.
+  const pasteBox=`<div class="wt-paste">
+    <div class="wt-paste-h">Watching somewhere else?</div>
+    <p class="wt-paste-p">Paste the page you\u2019re on. It learns the site, remembers where this show lives there, and picks up the episode you reached.</p>
+    <div class="wt-paste-row">
+      <input id="wtLink" class="wt-paste-in" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link" onkeydown="if(event.key==='Enter')useWatchLink()">
+      <button class="wt-paste-go" onclick="useWatchLink()">Use link</button>
+    </div></div>`;
   // Native nudge: with no services ticked, the "Open in ___" routing has nothing to
   // prefer — point them to My Services so it can open the apps they already pay for.
   // AN EMPTY SHEET IS THE BUG HE REPORTED, so when there is nothing to show at all
@@ -23496,7 +23759,8 @@ function renderWatch(){
   if(!myShown.length&&!recoShown.length&&!availShown.length&&!catShown.length){
     watchOpts=[];
     box.innerHTML=`<p class="ai-desc">Add the site you watch on, once. After that, <b>${escH(a.title)}</b> and everything else opens there in a tap.</p>`
-      +`<button class="wt-nudge" onclick="closeAll();setTimeout(()=>openSources(0),260)">${icon('plus')} Add a site</button>`;
+      +`<button class="wt-nudge" onclick="closeAll();setTimeout(()=>openSources(0),260)">${icon('plus')} Add a site</button>`
+      +pasteBox;
     return;
   }
   const nudge=(IS_NATIVE&&!myServices().length)?`<button class="wt-nudge" onclick="closeAll();setTimeout(()=>openSources(1),260)">${icon('film')}<span>Set up <b>My Services</b> — so WatchList opens shows in the apps you already pay for.</span></button>`:'';
@@ -23506,7 +23770,8 @@ function renderWatch(){
     +sec(recoShown.length?'Recommended':'',recoShown,myShown.length)
     +sec(availShown.length?'Available now — official':'',availShown,myShown.length+recoShown.length)
     +sec('Free — search',catShown,myShown.length+recoShown.length+availShown.length)
-    +(availShown.length||myShown.length||recoShown.length?'':'<p class="ai-desc" style="margin-top:10px">Nothing here yet. Your services start hidden, so tap <b>Sources</b> in the bottom bar to unhide the ones you use or add your own.</p>');
+    +(availShown.length||myShown.length||recoShown.length?'':'<p class="ai-desc" style="margin-top:10px">Nothing here yet. Your services start hidden, so tap <b>Sources</b> in the bottom bar to unhide the ones you use or add your own.</p>')
+    +pasteBox;
 }
 // ─── IN-APP PLAYER ──────────────────────────────────────────────────────────
 // Plays inline ONLY where the host publishes an embed API and licenses it —
@@ -25896,7 +26161,11 @@ function settleExternalWatch(){
   // Straight back from a source we picked for them → probably a dead end.
   if(src&&elapsed<PEEK_MS){offerHideSource(src);return;}
   const a=anime.find(x=>x.id===id);
-  if(!a||kindOf(a)!=='watch'||ep<=(a.ep||0))return;   // only if it actually advances
+  // A whole sitting away and nothing here to credit: either they had already seen
+  // this one, or -- the case he described -- they went off to something else
+  // through the site. Nothing can read that other page, so ask once, and make
+  // saying yes a single paste rather than a form.
+  if(!a||kindOf(a)!=='watch'||ep<=(a.ep||0)){ if(elapsed>=AUTO_MARK_MS)offerStrayWatch(src); return; }
   if(elapsed>=AUTO_MARK_MS)autoMarkWatched(id,pvReached(a,ep,elapsed));
   else if(elapsed>=PEEK_MS)markWatchedPrompt(id,ep,a.title);
   // under PEEK_MS: they bounced straight back — say nothing
@@ -25923,12 +26192,14 @@ function applyWatched(id,ep){
 // The snackbar, one element, two modes: a "Mark watched?" prompt, or an
 // "auto-marked · Undo" confirmation.
 let mwT;
-function showMWBar(html,btnLabel,onGo){
+function showMWBar(html,btnLabel,onGo,ms){
   const bar=document.getElementById('markWatched');if(!bar)return;
   bar.querySelector('.mw-txt').innerHTML=html;
   const go=bar.querySelector('.mw-go');go.textContent=btnLabel;go.onclick=()=>{onGo();hideMarkWatched();};
   bar.classList.add('on');
-  clearTimeout(mwT);mwT=setTimeout(hideMarkWatched,7000);
+  // Seven seconds is right for "Undo", which you either want instantly or not at
+  // all. A question that asks you to go and fetch a link needs longer than that.
+  clearTimeout(mwT);mwT=setTimeout(hideMarkWatched,ms||7000);
 }
 function hideMarkWatched(){const bar=document.getElementById('markWatched');if(bar)bar.classList.remove('on');clearTimeout(mwT);}
 function markWatchedPrompt(id,ep,title){

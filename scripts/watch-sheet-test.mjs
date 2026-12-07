@@ -62,11 +62,16 @@ t('nothing is offered that he did not add', await ev(`watchServices().length`), 
 t('and no built-in list is shipped', await ev(`WATCH_PRESETS.length`), 0);
 
 await ev(`(()=>{ const box=document.createElement('div'); box.id='watchBody'; document.body.appendChild(box); return 1; })()`);
-t('the sheet with nothing in it invites him to add a site',
+// The empty sheet was the bug he reported, and it is now unreachable on the web:
+// a device that has added nothing still gets the one default he set, plus the
+// paste box. The dead end is gone rather than merely signposted.
+t('a device that has added nothing is still offered somewhere to watch',
   await ev(`(()=>{try{ watchTarget=anime[0]; renderWatch();
      const h=(document.getElementById('watchBody')||{}).innerHTML||'';
-     return h.indexOf('Add a site')>=0 && h.indexOf('openSources')>=0;
+     return h.indexOf('Recommended')>=0 && h.indexOf('wtLink')>=0;
    }catch(e){return 'threw: '+e.message;}})()`), true);
+t('and the invitation to add their own is still one tap away',
+  await ev(`typeof openSources==='function' && typeof useWatchLink==='function'`), true);
 
 // And the whole point: whatever he puts in has to work for every title.
 t('a site he adds becomes a working link',
@@ -86,6 +91,21 @@ t('and once he has one, the sheet offers it', await ev(`watchServices().length >
 
 // THE SMART PART, and it asks nothing of the network or of a key: what is known
 // about how these sites address a show, written down.
+// The default he sets for everybody: published once, carried by every web device
+// that has not chosen its own.
+console.log('\n  the default he publishes for everyone:');
+await ev(`localStorage.setItem('admin_sources',JSON.stringify([{name:'His pick',url:'https://example-site.to/search?keyword={title}'}]))`);
+t('a published default is offered without anyone adding anything',
+  await ev(`adminSources().length`), 1);
+t('and it becomes a working link for a title',
+  await ev(`(()=>{const d=adminSources()[0];const u=customServiceURL(d,anime[0]);
+     return u.indexOf('example-site.to')>=0 && /blue/i.test(decodeURIComponent(u));})()`), true);
+t('the Watch sheet shows it under Recommended',
+  await ev(`(()=>{try{ watchTarget=anime[0]; renderWatch();
+     const h=(document.getElementById('watchBody')||{}).innerHTML||'';
+     return h.indexOf('His pick')>=0; }catch(e){return 'threw: '+e.message;}})()`), true);
+await ev(`localStorage.removeItem('admin_sources')`);
+
 console.log('\n  a bare domain, no tokens, no key:');
 for (const [host, want] of [['crunchyroll.com','crunchyroll.com/search?q='], ['https://www.netflix.com','netflix.com/search?q='],
                             ['youtube.com','youtube.com/results?search_query='], ['hianime.to','hianime.to/search?keyword='],

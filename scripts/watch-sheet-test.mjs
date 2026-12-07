@@ -200,6 +200,21 @@ t('and a reading entry is still turned away, which is what the message meant',
      HTMLAnchorElement.prototype.click=_c;
      return window.__opened.length;}catch(e){return 'threw: '+e.message;}})()`), 0);
 
+// WHAT THE SETUP SCREEN TELLS A FRESH DEVICE. It used to open with "Watch has
+// nowhere to go yet -- nothing is set up for you, on purpose" while pressing
+// Watch went straight to the default. The screen that explains the feature was
+// the one place claiming it did not exist.
+console.log('\n  the Sources screen, on a device that has added nothing:');
+t('a site of your own still comes first',
+  await ev(`(()=>{const f=freeDefault(); return f?f.name:'nothing';})()`), 'His site');
+t('and with none of your own, it knows the default every web device has',
+  await ev(`(()=>{ writeCustomServices([]);
+     const f=freeDefault(); return f?f.name:'nothing';})()`), 'Miruro');
+t('so it does not claim Watch has nowhere to go',
+  await ev(`(()=>{try{ const box=document.getElementById('sourceBody')||(()=>{const d=document.createElement('div');d.id='sourceBody';document.body.appendChild(d);return d;})();
+     renderSource();
+     return /nowhere to go yet/.test(box.innerHTML);}catch(e){return 'threw: '+e.message;}})()`), false);
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

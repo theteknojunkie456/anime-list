@@ -22618,7 +22618,18 @@ function freeDefault(){
   // return nothing rather than quietly reinstating a preset they rejected —
   // Watch then asks them to pick, which is the honest outcome.
   const mine=customServices().filter(x=>!hiddenSrc().includes(srcKey(x.name)))[0];
-  return mine?{name:mine.name,url:mine.url}:null;
+  if(mine)return {name:mine.name,url:mine.url};
+  // AND THE ONE EVERY WEB DEVICE ALREADY HAS. routeFree() opens netSources()[0]
+  // when nothing else is chosen -- that is what makes Watch work out of the box
+  // -- but this function did not know about it, so the Sources screen greeted a
+  // fresh device with "Watch has nowhere to go yet. Nothing is set up for you,
+  // on purpose", while pressing Watch went straight to Miruro. The screen that
+  // explains the feature was the one place saying it did not exist.
+  //
+  // netSources() is empty on the native build by design, so nothing changes
+  // there: that build really does have nowhere to go until you add a site.
+  const net=netSources().filter(s=>!isHiddenSrc(s.name))[0];
+  return net?{name:net.name,url:net.url}:null;
 }
 // ── Official-app only: "Open in [Service]" ──────────────────────────────────
 // The public web build uses ONLY the free sources above. The official app

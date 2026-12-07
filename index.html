@@ -21397,7 +21397,16 @@ function streamURL(a,epOverride){
     if(srcURLBroken(u))return {url:findUrl(a), ep:null};
     return {url:u, ep};
   }
-  return {url:src, ep:null}; // plain custom URL — open it as-is
+  // A BARE ADDRESS IS STILL A SITE WE MAY KNOW. customServiceURL() learned this
+  // and streamURL() -- the path the Watch button and the preview actually use
+  // for the global source -- did not: it returned a tokenless source untouched,
+  // so setting `miruro.tv` as your source opened miruro's front page and left
+  // you to search by hand. If this app knows how the site spells a search, that
+  // is where Watch goes; if it does not, the front page is the honest answer
+  // and the preview says so in red.
+  const rule=siteRuleFor(src);
+  if(rule)return {url:fillSourceTokens(rule,a,ep), ep:null};
+  return {url:src, ep:null}; // a site nobody has taught it: open it as-is
 }
 // The site's search for this exact title — the recovery when a deep-link 404s.
 // An address is only worth opening if every token actually resolved. Two ways it
@@ -26532,8 +26541,14 @@ function renderSource(){
         <span class="src-mark"></span>
         <span class="src-choice-txt">
           <span class="src-name">Open a site</span>
-          <span class="src-sub">${_free||custom
-            ? ('Goes to '+escH(_free?_free.name:host(custom))+', '+handoffWord())
+          <!-- IT NAMED THE WRONG SITE. effectiveSource() is a.srcUrl then
+               streamSource(): a source you chose WINS over the fallback. This
+               line asked the fallback first, so with https://anineko.to set and
+               Miruro sitting in the list behind it, it read "Goes to Miruro" --
+               while Watch opened anineko.to, which the preview two cards below
+               correctly said it would. Same order as the code that opens it. -->
+          <span class="src-sub">${custom||_free
+            ? ('Goes to '+escH(custom?host(custom):_free.name)+', '+handoffWord())
             : 'Pick one below first'}</span>
         </span>
       </button>

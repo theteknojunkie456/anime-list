@@ -156,6 +156,26 @@ t('and the choice puts the cursor in it',
   await ev(`(async()=>{setSource('');renderSource();openOwnSource();
     await new Promise(r=>setTimeout(r,400));
     return document.activeElement&&document.activeElement.id;})()`), 'srcQuickIn');
+// HIS SCREENSHOT, 2026-12-07. The screen read "Open a site — Goes to Miruro"
+// while the preview two cards below said Watch would open https://anineko.to,
+// and the preview was the honest one: a source you chose beats the fallback,
+// and this line asked the fallback first.
+t('the line names the site Watch will actually open, not the fallback',
+  await ev(`(()=>{ addCustomService('Fallback','https://fallback.test/watch/{slug}?ep={ep}');
+     setSource(''); setSource(BARE); renderSource();
+     return document.querySelector('#sourceBody .src-choice .src-sub').textContent;})()`),
+  'Goes to example-stream.test, in a new tab');
+// And a bare address that this app DOES know gets the site's own search rather
+// than its front page -- streamURL() returned a tokenless source untouched.
+t('a bare address this app knows becomes that site\u2019s search',
+  await ev(`(()=>{ setSource(''); setSource('https://hianime.to');
+     return (streamURL(anime[0],3)||{}).url;})()`),
+  'https://hianime.to/search?keyword='+encodeURIComponent(await ev(`anime[0].title`)));
+t('and one it does not know is still opened as given',
+  await ev(`(()=>{ setSource(''); setSource('https://nobody-taught-this.test/');
+     return (streamURL(anime[0],3)||{}).url;})()`),
+  'https://nobody-taught-this.test/');
+
 t('"Ask me each time" still wins the mark when it is on',
   await ev(`(()=>{setNoSource();renderSource();
     return [...document.querySelectorAll('#sourceBody .src-choice.on .src-name')].map(x=>x.textContent);})()`),

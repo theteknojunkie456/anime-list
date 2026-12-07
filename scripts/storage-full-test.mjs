@@ -217,6 +217,42 @@ t('an offloaded cover is not counted against its title', hydO.reported<5000, tru
 t('and the field it blames is one that is actually stored', hydO.worst, 'notes');
 
 
+// ── THE BIGGEST THING IN THE LIST IS NOT A PICTURE ──────────────────────────
+// Measured on a library his size: 283 KB of a 403 KB list was `epUrl`, the
+// service's own address for every episode, from twelve long-running shows. More
+// than every cover, title and note put together, and it rode to the cloud on
+// every push as well. It is pure cache -- AniList hands it back for the asking --
+// so it goes where the covers go, and it never travels in a backup.
+console.log('\n  the per-episode address maps:');
+const bulk=await ev(`(async()=>{
+  anime=[];
+  for(let i=0;i<12;i++){const eu={};
+    for(let e=1;e<=290;e++)eu[e]='https://www.crunchyroll.com/watch/GQWH0M9NX/episode-'+e+'-a-fairly-long-title';
+    anime.push({id:'L'+i,title:'Long Show '+i,kind:'watch',status:'watching',ep:5,epTotal:290,upd:1,epUrl:eu});}
+  for(let i=0;i<50;i++)anime.push({id:'S'+i,title:'Short '+i,kind:'watch',status:'plan',ep:0,epTotal:12,upd:1,
+    epUrl:{1:'https://x.tv/1',2:'https://x.tv/2'}});
+  const before=JSON.stringify(_persistList()).length;
+  await offloadBulk();
+  const after=JSON.stringify(_persistList()).length;
+  return JSON.stringify({before,after,
+    small:!!anime.find(a=>a.id==='S0').epUrl,          // a 12-episode show is not the problem
+    smallKey:!!anime.find(a=>a.id==='S0').epUrlKey,
+    bigKey:!!anime.find(a=>a.id==='L0').epUrlKey});})()`);
+const b=JSON.parse(String(bulk));
+console.log('    (list '+b.before+' -> '+b.after+' bytes)');
+t('offloading them shrinks the list by most of its size', b.after<b.before*0.35, true);
+t('a long show\u2019s map moves out', b.bigKey, true);
+t('a short show\u2019s stays inline, because it costs nothing', b.small&&!b.smallKey, true);
+t('and the addresses come back when asked for',
+  await ev(`(async()=>{const a=anime.find(x=>x.id==='L0');delete a.epUrl;await hydrateOne(a);
+     return !!(a.epUrl&&a.epUrl[7]&&String(a.epUrl[7]).indexOf('episode-7')>0);})()`), true);
+t('the housekeeping sweep does not mistake them for junk',
+  await ev(`(async()=>{await sweepImages(true);const a=anime.find(x=>x.id==='L0');
+     const v=await idbGet(a.epUrlKey); return !!v&&v.length>1000;})()`), true);
+t('and none of it is sent to the cloud, because it is cache',
+  await ev(`(()=>{const sent=forBackup(realList());
+     return !sent.some(a=>a.epUrl||a.epUrlKey);})()`), true);
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

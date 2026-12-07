@@ -8589,6 +8589,33 @@ function mediaDB(){
 function idbSet(k,v){return mediaDB().then(db=>new Promise((res,rej)=>{const t=db.transaction('img','readwrite');t.objectStore('img').put(v,k);t.oncomplete=()=>res(1);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('abort'));}));}
 function idbGet(k){return mediaDB().then(db=>new Promise(res=>{const t=db.transaction('img','readonly');const q=t.objectStore('img').get(k);q.onsuccess=()=>res(q.result||'');q.onerror=()=>res('');})).catch(()=>'');}
 const _IMG_FIELDS=[['bgImage','bgKey'],['img','imgKey']];
+// THE OTHER THING THAT IS BIG, AND IT IS NOT A PICTURE.
+//
+// Measured on a library his size (283 titles): 283 KB of a 403 KB list was
+// `epUrl` -- the service's own address for every single episode -- from twelve
+// long-running shows. Boruto alone carries getting on for three hundred of them.
+// It is the single biggest thing in the list, it is pure cache (AniList hands it
+// back whenever it is asked), and it rides to the cloud on every push as well,
+// which is half of why his backup sat at 9.4 MB.
+//
+// So it goes where the covers go. Same mechanism, same guarantees: written to
+// IndexedDB first, blanked in the saved copy only once it is confirmed there,
+// read back at boot into memory so every existing caller stays synchronous and
+// unchanged. Small maps stay inline -- a twelve-episode show is not the problem
+// and a round trip to fetch it back would be worse than the bytes.
+const _BULK_FIELDS=[['epUrl','epUrlKey']];
+const BULK_MIN=2000;
+async function offloadBulk(){
+  for(const a of anime){if(!a)continue;
+    for(const pair of _BULK_FIELDS){const f=pair[0],kf=pair[1],v=a[f];
+      if(v&&typeof v==='object'){
+        let raw=''; try{raw=JSON.stringify(v);}catch(e){continue;}
+        if(raw.length<BULK_MIN)continue;
+        try{const key=safeId(a.id)+':'+f;await idbSet(key,raw);a[kf]=key;}catch(e){}
+      }
+    }
+  }
+}
 async function offloadImages(){
   for(const a of anime){if(!a)continue;
     for(const pair of _IMG_FIELDS){const f=pair[0],kf=pair[1],v=a[f];
@@ -8596,7 +8623,7 @@ async function offloadImages(){
     }
   }
 }
-function _hasOffloaded(){return anime.some(a=>a&&(a.bgKey||a.imgKey));}
+function _hasOffloaded(){return anime.some(a=>a&&(a.bgKey||a.imgKey||a.epUrlKey));}
 // ── NOTHING EVER DELETED AN IMAGE ───────────────────────────────────────────
 // Uploaded artwork goes into IndexedDB under "<item id>:<field>" and stays there.
 // Deleting the title does not remove it; deleting a hundred titles does not
@@ -8625,8 +8652,10 @@ async function sweepImages(force){
     // Every key any item actually references, taken from the item rather than
     // rebuilt from a pattern — the reference is the truth.
     const live=new Set([IDB_LIST_KEY,IDB_CRED_KEY]);
-    anime.forEach(a=>{ if(!a)return; _IMG_FIELDS.forEach(pair=>{ const k=a[pair[1]]; if(k)live.add(String(k)); }); });
-    const mine=/^[A-Za-z0-9._:-]+:(img|bgImage)$/;
+    anime.forEach(a=>{ if(!a)return;
+      _IMG_FIELDS.forEach(pair=>{ const k=a[pair[1]]; if(k)live.add(String(k)); });
+      _BULK_FIELDS.forEach(pair=>{ const k=a[pair[1]]; if(k)live.add(String(k)); }); });
+    const mine=/^[A-Za-z0-9._:-]+:(img|bgImage|epUrl)$/;
     let gone=0;
     for(const k of keys){
       const key=String(k);
@@ -8672,7 +8701,10 @@ function realList(){
 }
 function _persistList(){
   if(!_hasOffloaded())return realList();   // no offload yet → identical to before (zero change for normal users)
-  return realList().map(a=>{const c={...a};for(const pair of _IMG_FIELDS){const f=pair[0],kf=pair[1];if(a[kf]&&typeof c[f]==='string'&&c[f].slice(0,5)==='data:')c[f]='';}return c;});
+  return realList().map(a=>{const c={...a};
+    for(const pair of _IMG_FIELDS){const f=pair[0],kf=pair[1];if(a[kf]&&typeof c[f]==='string'&&c[f].slice(0,5)==='data:')c[f]='';}
+    for(const pair of _BULK_FIELDS){const f=pair[0],kf=pair[1];if(a[kf]&&c[f]&&typeof c[f]==='object')delete c[f];}
+    return c;});
 }
 // Lazy: this only does anything when images were offloaded (i.e. storage hit
 // capacity). Otherwise there are no keys and it's an instant no-op. When there
@@ -8685,6 +8717,11 @@ async function hydrateImages(){
   for(const a of anime){if(!a)continue;
     for(const pair of _IMG_FIELDS){const f=pair[0],kf=pair[1];
       if(a[kf]&&!a[f])jobs.push(idbGet(a[kf]).then(d=>{if(d)a[f]=d;}));
+    }
+    // Same pass, so an offloaded episode map is back in memory by the time
+    // anything asks for it and every caller of a.epUrl stays as it was.
+    for(const pair of _BULK_FIELDS){const f=pair[0],kf=pair[1];
+      if(a[kf]&&!a[f])jobs.push(idbGet(a[kf]).then(d=>{if(d){try{a[f]=JSON.parse(d);}catch(e){}}}));
     }
   }
   if(!jobs.length)return;                       // nothing offloaded → no work at all
@@ -8701,6 +8738,8 @@ async function hydrateImages(){
 async function hydrateOne(a){
   if(!a)return;let changed=false;
   for(const pair of _IMG_FIELDS){const f=pair[0],kf=pair[1];if(a[kf]&&!a[f]){const d=await idbGet(a[kf]);if(d){a[f]=d;changed=true;}}}
+  for(const pair of _BULK_FIELDS){const f=pair[0],kf=pair[1];if(a[kf]&&!a[f]){const d=await idbGet(a[kf]);
+    if(d){try{a[f]=JSON.parse(d);changed=true;}catch(e){}}}}
   if(changed){try{if(typeof detailId!=='undefined'&&detailId===a.id)renderDetail();}catch(e){}}
 }
 // Only a genuine quota error means "full". Everything else — a crypto failure,
@@ -8859,7 +8898,7 @@ function writeLocal(){
     // rebuild from the network go before the copy of the list, and the spare copy
     // of the list goes before the list itself fails to save. A backup you cannot
     // write is not protecting anything.
-    offloadImages().then(()=>{
+    offloadImages().then(()=>offloadBulk()).then(()=>{
       if(_trySave(s))return;
       if(_dropRestorePoint(s)&&_trySave(s))return;   // silent: nothing could have read it anyway
       if(_dropDisposable()&&_trySave(s)){toast('Storage was full \u2014 cleared some cached data');return;}
@@ -8926,9 +8965,16 @@ function save(){
   // So any cover that is still a data: URI goes to IndexedDB on the next idle beat
   // and the list is written lean behind it. It is idempotent -- offloadImages only
   // touches fields that are still data: -- and it never blocks the save it follows.
-  try{ if(!_offloadQueued && anime.some(a=>a&&_IMG_FIELDS.some(f=>typeof a[f[0]]==='string'&&a[f[0]].slice(0,5)==='data:'))){
+  // The episode maps ride along on the same beat, for the same reason: measured on
+  // a library his size they were 283 KB of a 403 KB list, which is more than every
+  // cover, title and note in it put together. Waiting for a full store to move them
+  // is waiting for the failure this exists to prevent.
+  const _bigInline=a=>_BULK_FIELDS.some(f=>{const v=a[f[0]];
+    if(!v||typeof v!=='object'||a[f[1]])return false;
+    try{return JSON.stringify(v).length>=BULK_MIN;}catch(e){return false;}});
+  try{ if(!_offloadQueued && anime.some(a=>a&&(_IMG_FIELDS.some(f=>typeof a[f[0]]==='string'&&a[f[0]].slice(0,5)==='data:')||_bigInline(a)))){
     _offloadQueued=true;
-    const go=()=>{ offloadImages().then(()=>{ _offloadQueued=false; try{writeLocal();}catch(e){} }).catch(()=>{_offloadQueued=false;}); };
+    const go=()=>{ offloadImages().then(()=>offloadBulk()).then(()=>{ _offloadQueued=false; try{writeLocal();}catch(e){} }).catch(()=>{_offloadQueued=false;}); };
     // (called through window: `(window.requestIdleCallback||setTimeout)(go,1)` hands
     //  the function over with no receiver, which throws Illegal invocation, and the
     //  catch below then swallowed it -- the offload simply never ran.)
@@ -9111,6 +9157,13 @@ async function decryptData(env,key){                 // v1 legacy: list was encr
 }
 // Takes the list to seal, so the push can seal a LEAN one when the full list no
 // longer fits in the backup. No argument means the whole list, as before.
+// What never travels: rebuildable cache. Keyed by name so the next thing that
+// turns out to be cache is one line, not another pass over this logic.
+const BACKUP_DROP=['epUrl','epUrlKey'];
+function forBackup(list){
+  return (list||[]).map(a=>{ if(!a||typeof a!=='object')return a;
+    const c={...a}; BACKUP_DROP.forEach(k=>{delete c[k];}); return c; });
+}
 async function buildEnvelope(which){
   const {iv,ct}=await encList(JSON.stringify(which||realList()),cryptoKey);
   return {v:2,enc:1,iv,ct,pw:envWraps.pw,rec:envWraps.rec,pfk:envWraps.pfk};
@@ -10343,8 +10396,15 @@ async function _syncPushInner(code){
   // belongs to, or an early return between the two is a permanent outage.
   _pushInFlight=true;
   try{
-    let list=realList();
-    if(cryptoKey&&envWraps){list=await buildEnvelope();} // ciphertext (master-key envelope) to cloud
+    // CACHE DOES NOT BELONG IN A BACKUP. The per-episode address map is the
+    // biggest thing in the list -- 283 KB of 403 KB on a library his size -- and
+    // AniList hands it back for the asking, so every byte of it in the cloud
+    // record is a byte his actual artwork cannot have. His backup sat at 9.4 MB
+    // against a 20 MB cap with this riding along inside it. It comes out of what
+    // is sent, always, lean or not: the covers are the thing worth protecting
+    // here, because they are the only part a device can genuinely lose.
+    let list=forBackup(realList());
+    if(cryptoKey&&envWraps){list=await buildEnvelope(forBackup(realList()));} // ciphertext (master-key envelope) to cloud
     // THE BACKUP MATTERS MORE THAN THE ARTWORK. Uploaded covers ride inside the
     // list as base64, and his record is 19.26 MB against the worker's 20 MB cap --
     // one more cover and every push fails with 413, which is a backup that stops
@@ -10359,7 +10419,7 @@ async function _syncPushInner(code){
     {
       const fits=v=>{try{return new Blob([JSON.stringify({v:3,list:v,extra:collectExtra()})]).size<SYNC_CAP*0.92;}catch(e){return true;}};
       if(!fits(list)){
-        let lean=_persistList();
+        let lean=forBackup(_persistList());
         if(cryptoKey&&envWraps){try{lean=await buildEnvelope(lean);}catch(e){lean=null;}}
         if(lean&&fits(lean)){
           list=lean;

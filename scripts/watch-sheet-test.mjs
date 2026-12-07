@@ -106,6 +106,16 @@ t('the Watch sheet shows it under Recommended',
      return h.indexOf('His pick')>=0; }catch(e){return 'threw: '+e.message;}})()`), true);
 await ev(`localStorage.removeItem('admin_sources')`);
 
+// The default he set for everyone, as the site itself spells a search. He sent a
+// real one on 2026-12-07 after Cloudflare blocked every attempt to check it from
+// here: /search?query=classroom+of+the+elite+&sort=-popularity
+console.log('\n  the default, for a show the site has not been seen to name:');
+t('it searches the site the way the site searches itself',
+  await ev(`(()=>{const u=customServiceURL({name:'Miruro',url:'https://www.miruro.tv/watch/{slug}?ep={ep}'},
+     {id:'z',title:'Classroom of the Elite',aniId:98659});
+     return u;})()`),
+  'https://www.miruro.tv/search?query=classroom+of+the+elite&sort=-popularity');
+
 console.log('\n  a bare domain, no tokens, no key:');
 for (const [host, want] of [['crunchyroll.com','crunchyroll.com/search?q='], ['https://www.netflix.com','netflix.com/search?q='],
                             ['youtube.com','youtube.com/results?search_query='], ['hianime.to','hianime.to/search?keyword='],

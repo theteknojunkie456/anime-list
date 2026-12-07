@@ -3909,6 +3909,11 @@ button.log-save{width:100%;margin-top:14px;padding:14px;font-size:14px;backgroun
 .add-fast:active{border-color:var(--a);color:var(--t1);}
 .wt-noLink{display:block;width:100%;margin-top:10px;padding:11px;border:1px dashed var(--b2);border-radius:14px;background:none;color:var(--t3);font-size:12.5px;cursor:pointer;transition:color .15s,border-color .15s;}
 .wt-noLink:active{color:var(--t1);border-color:var(--a);}
+.st-tot{margin-top:6px;font-family:var(--fd);font-size:26px;font-weight:800;color:var(--t1);letter-spacing:-.4px;}
+.st-tot span{display:block;margin-top:2px;font-family:inherit;font-size:12px;font-weight:400;color:var(--t3);letter-spacing:0;}
+.st-row{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid var(--b1);font-size:13px;color:var(--t2);}
+.st-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.st-row b{flex-shrink:0;font-family:var(--fd);font-weight:700;color:var(--t1);}
 .share-wait{display:flex;align-items:center;gap:9px;padding:26px 0;color:var(--t3);font-size:13px;}
 .share-wait svg{width:16px;height:16px;animation:spin 1s linear infinite;}
 .share-img{display:block;width:100%;border-radius:16px;border:1px solid var(--b1);margin-top:4px;}
@@ -8513,12 +8518,62 @@ function mirrorList(val){
   const since=Date.now()-_mirrorAt;
   if(since>=8000)flush(); else _mirrorT=setTimeout(flush,8000-since);
 }
+// AND THE MIRROR IS NO LONGER WRITE-ONLY. Every write went into IndexedDB and
+// nothing in the app ever read it back: load() is synchronous and cannot wait for
+// a database, so the only recovery that existed was the localStorage spare -- the
+// copy that is now dropped for a big list. This is the other half of that trade,
+// and it was worth having anyway: the mirror survives the ~5MB cap and the paths
+// that clear localStorage alone, which is exactly when you need a spare copy.
+//
+// It only ever steps in where there is nothing to lose: the list is the
+// post-corruption placeholder, or it is empty and the mirror is not.
+async function recoverFromMirror(){
+  try{
+    if(typeof appLocked!=='undefined'&&appLocked)return false;
+    if(!listUntrusted&&anime.length)return false;
+    const raw=await idbGet(IDB_LIST_KEY);
+    if(!raw)return false;
+    const p=JSON.parse(raw);
+    if(isEnvelope(p)){appLocked=true;return false;}
+    const got=migrate(p);
+    if(!Array.isArray(got)||!got.length)return false;
+    if(!listUntrusted&&got.length<=anime.length)return false;
+    anime=got; listUntrusted=false;
+    try{save();}catch(e){}
+    try{render();}catch(e){}
+    toast(`Recovered ${got.length} titles from this device\u2019s spare copy`);
+    return true;
+  }catch(e){return false;}
+}
 function flushMirror(){if(_mirrorPend!=null){const v=_mirrorPend;_mirrorPend=null;clearTimeout(_mirrorT);_mirrorT=0;idbSet(IDB_LIST_KEY,v).catch(()=>{});}}
 try{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flushMirror();});
   window.addEventListener('pagehide',flushMirror);
 }catch(e){}
-function backupLocal(s,val){try{s.setItem(LSKEY+'_bak',val);}catch{}mirrorList(val);}   // best-effort last-known-good mirror
+// TWO COPIES OF A BIG LIST DO NOT FIT IN FIVE MEGABYTES.
+//
+// He has 283 titles and a phone that says "Storage full -- your list isn't
+// saving" with the restore point already gone, the caches already dropped and
+// the pictures already in IndexedDB. The remaining thing writing megabytes to
+// localStorage is localStorage's own spare copy: every successful write stored
+// the whole list twice, side by side, under one quota. A library only has to
+// pass about half the cap for its own backup to be the reason it cannot be
+// saved -- and the escalation could not fix that, because _trySave writes the
+// spare again on the very next line.
+//
+// The mirror below already holds the same bytes in IndexedDB, which has hundreds
+// of megabytes and is not the store that is full. So past a size where the
+// second copy is a liability, the spare copy lives there alone and the one in
+// localStorage is cleared. Under that size nothing changes: a small list keeps
+// its belt and braces, because for a small list they cost nothing.
+const LS_BAK_MAX=1200000;
+function backupLocal(s,val){
+  try{
+    if(val&&val.length>LS_BAK_MAX){ try{s.removeItem(LSKEY+'_bak');}catch(e){} }
+    else s.setItem(LSKEY+'_bak',val);
+  }catch{}
+  mirrorList(val);
+}
 // ── Big-image offload to IndexedDB ──────────────────────────────────────────
 // localStorage is a hard ~5MB browser cap; base64 covers/backgrounds blow past
 // it. When a save can't fit, we move those images into IndexedDB (hundreds of
@@ -8662,6 +8717,58 @@ function isQuotaErr(e){
 // Warning once per session was how that stayed quiet — someone could carry on
 // editing for an hour believing it was saved.
 let _saveWarnAt=0, _saveFails=0;
+// ── WHAT IS ACTUALLY USING THE SPACE ────────────────────────────────────────
+// "Storage full" names a problem and no cause, on a device with no console to go
+// looking with. Everything needed to answer it is right here, so the warning now
+// leads somewhere that answers it -- and that can act on it.
+function _fmtBytes(n){return n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+function storageReport(){
+  const s=store()||localStorage;
+  const rows=[]; let total=0;
+  try{ for(let i=0;i<s.length;i++){ const k=s.key(i); if(k==null)continue;
+    const v=s.getItem(k)||''; const n=k.length+v.length; total+=n; rows.push({k,n}); } }catch(e){}
+  rows.sort((a,b)=>b.n-a.n);
+  let heavy=[];
+  try{
+    heavy=realList().map(a=>{
+      let worst='',wn=0;
+      for(const f in a){ const n=JSON.stringify(a[f]===undefined?'':a[f]).length; if(n>wn){wn=n;worst=f;} }
+      return {title:a.title||'(untitled)',n:JSON.stringify(a).length,worst,wn};
+    }).sort((x,y)=>y.n-x.n).slice(0,5);
+  }catch(e){}
+  return {total,rows:rows.slice(0,8),heavy,titles:(realList()||[]).length};
+}
+function openStorageReport(){
+  const box=document.getElementById('shareBody'); if(!box)return;
+  const r=storageReport();
+  const row=(name,n)=>`<div class="st-row"><span>${escH(name)}</span><b>${_fmtBytes(n)}</b></div>`;
+  box.innerHTML=`<p class="ai-desc">This device gives the app about 5 MB for the list itself. Pictures live elsewhere and are not part of this.</p>
+    <div class="st-tot">${_fmtBytes(r.total)} <span>used by ${r.titles} titles and everything else</span></div>
+    <div class="dt-label" style="margin-top:14px">Biggest things stored</div>
+    ${r.rows.map(x=>row(x.k===LSKEY?'Your list':(x.k===LSKEY+'_bak'?'Spare copy of your list':x.k),x.n)).join('')}
+    ${r.heavy.length?`<div class="dt-label" style="margin-top:14px">Heaviest titles</div>`
+      +r.heavy.map(h=>row(h.title+' — mostly '+h.worst,h.n)).join(''):''}
+    <button class="wt-paste-go log-save" onclick="freeUpSpace()">${icon('refresh')} Free up what can be freed</button>
+    <p class="ai-desc" style="margin-top:12px">If it keeps filling, turn on cloud backup — that is the copy a full phone can’t lose.</p>`;
+  try{document.body.classList.add('share-open');}catch(e){}
+  openSheet('shareSheet');
+  const t=document.querySelector('#shareSheet .sheet-title');
+  if(t)t.innerHTML=`<i data-ic="cloud"></i> Storage`;
+  try{hydrateIcons(document.getElementById('shareSheet'));}catch(e){}
+}
+async function freeUpSpace(){
+  const s=store()||localStorage;
+  let freed=0; const before=storageReport().total;
+  try{ await offloadImages(); }catch(e){}
+  try{ _dropRestorePoint(s); }catch(e){}
+  try{ _dropDisposable(); }catch(e){}
+  try{ const raw=JSON.stringify(_persistList()); if(raw.length>LS_BAK_MAX)_dropSpareCopy(s); }catch(e){}
+  try{ await sweepImages(true); }catch(e){}
+  try{ writeLocal(); }catch(e){}
+  freed=Math.max(0,before-storageReport().total);
+  toast(freed?`Freed ${_fmtBytes(freed)}`:'Nothing left to free — the list itself is the size it is');
+  openStorageReport();
+}
 function _saveFailed(e){
   _saveFails++;
   try{logProblem('save',(e&&(e.name||e.message))||'save failed',isQuotaErr(e)?'quota':'');}catch(_){}
@@ -8678,8 +8785,11 @@ function _saveFailed(e){
     // "Storage full — remove an uploaded cover to free ..." -- which is advice
     // nobody can act on, about covers that live in IndexedDB and are not what
     // fills localStorage anyway.
-    toast(_saveFails>=3?'Still full — export your list now'
-                       :'Storage full — your list isn’t saving');
+    // A warning you cannot act on is just bad news. This one leads to the page
+    // that says which thing is big and offers to clear what can be cleared.
+    showMWBar(_saveFails>=3?'Still full — <b>export your list now</b>'
+                          :'Storage full — your list isn’t saving',
+              'What’s using it',()=>openStorageReport(),12000);
   }else{
     // Name the failure in the message itself. "Something went wrong" is
     // unreportable — on a phone there's no console to open, so the one person
@@ -26834,6 +26944,9 @@ async function openShareCard(){
   if(!anime.length){toast('Add something first — the card is your list');return;}
   const sheet=document.getElementById('shareSheet'), box=document.getElementById('shareBody');
   if(!box)return;
+  const _t=document.querySelector('#shareSheet .sheet-title');
+  if(_t)_t.innerHTML=`<i data-ic="share-2"></i> My list`;
+  try{hydrateIcons(document.getElementById('shareSheet'));}catch(e){}
   box.innerHTML=`<p class="ai-desc">A picture of where you’re up to — yours to post anywhere.</p><div class="share-wait">${icon('loader')} Drawing it…</div>`;
   try{document.body.classList.add('share-open');}catch(e){}
   openSheet('shareSheet');
@@ -29595,6 +29708,10 @@ try{captureGateTest();captureInvite();captureKit();}catch{}
 // app rather than over a half-painted one.
 try{if(pendingKit())setTimeout(()=>{try{kitWelcome();}catch(e){}},1200);}catch{}
 // Admin on-screen card: fetch on load and when the app regains focus.
+// If the list came up empty or standing on post-corruption defaults, the mirror
+// may still have it. Late enough not to race the normal boot, early enough that
+// nobody has started retyping anything.
+try{setTimeout(()=>{try{recoverFromMirror();}catch(e){}},1200);}catch(e){}
 try{setTimeout(fetchAdminCard,1400);window.addEventListener('focus',()=>{try{fetchAdminCard();}catch{}});}catch{}
 try{setTimeout(fetchAdminSources,1600);window.addEventListener('focus',()=>{try{fetchAdminSources();}catch{}});}catch{}
 // Admin nav button appears only where your token is stored (your device only).

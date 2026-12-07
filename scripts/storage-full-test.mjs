@@ -151,6 +151,52 @@ t('his list still saved', await ev(`JSON.parse(localStorage.getItem('animelist_v
 t('the dead restore point is what got dropped', await ev(`localStorage.getItem('wl_prepush_backup')===null`), true);
 t('the cover survived in IndexedDB', await ev(`idbGet(anime[0].imgKey).then(v=>!!v&&v.length>1000)`), true);
 
+// ── AND THE SECOND COPY, WHICH IS THE ONE HE WAS ACTUALLY HITTING ───────────
+// 2026-12-07, his phone, 283 titles: "Storage full -- your list isn't saving",
+// with the restore point already gone and the pictures already in IndexedDB. Every
+// successful write was storing the whole list TWICE in the same five megabytes --
+// once as the list, once as its spare copy -- so a library only has to pass about
+// half the cap for its own backup to be what stops it saving. The escalation could
+// never fix that, because the step that drops the spare copy writes it again on
+// the next line.
+console.log('\n  a list too big to keep two copies of:');
+await ev(`(()=>{for(let i=0;i<300;i++)localStorage.removeItem('wl_fill_100000_'+i);return 1;})()`);
+t('a small list still keeps its spare copy, because it costs nothing',
+  await ev(`(()=>{anime=[{id:'s1',title:'Small',kind:'watch',status:'watching',ep:1,epTotal:12,upd:1}];
+     writeLocal(); return localStorage.getItem('animelist_v4_bak')!==null;})()`), true);
+const big=await ev(`(()=>{anime=[];
+  for(let i=0;i<400;i++)anime.push({id:'b'+i,title:'Title '+i,kind:'watch',status:'watching',
+    ep:3,epTotal:24,upd:1,notes:'n'.repeat(3200)});
+  writeLocal();
+  return JSON.stringify({bak:localStorage.getItem('animelist_v4_bak')===null,
+    list:(localStorage.getItem('animelist_v4')||'').length});})()`);
+const bigO=JSON.parse(String(big));
+console.log('    (the list alone is '+bigO.list+' bytes)');
+t('the spare copy is not kept beside it in the same five megabytes', bigO.bak, true);
+t('and the list itself saved', bigO.list>1200000, true);
+
+// The other half of that trade: the IndexedDB mirror was written on every save
+// and read by nothing, so dropping the localStorage spare would have left a big
+// list with no spare at all.
+await ev(`flushMirror();`);
+await until('the mirror to be written',`idbGet('__list__').then(v=>!!v&&v.length>1000)`);
+t('the mirror holds the list, and now something reads it',
+  await ev(`(async()=>{
+     localStorage.removeItem('animelist_v4'); localStorage.removeItem('animelist_v4_bak');
+     anime=[];
+     const ok=await recoverFromMirror();
+     return ok && anime.length===400;})()`), true);
+t('and recovering it writes it back where it belongs',
+  await ev(`(localStorage.getItem('animelist_v4')||'').length>1200000`), true);
+
+console.log('\n  and it can say what is using the space:');
+const rep=await ev(`JSON.stringify((()=>{const r=storageReport();
+  return {titles:r.titles,top:r.rows[0]&&r.rows[0].k,heavy:r.heavy[0]&&r.heavy[0].worst};})())`);
+console.log('    '+rep);
+const repO=JSON.parse(String(rep));
+t('it names the biggest thing in the store', repO.top, 'animelist_v4');
+t('and which field of the heaviest title is doing it', repO.heavy, 'notes');
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

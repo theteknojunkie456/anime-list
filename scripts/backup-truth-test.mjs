@@ -135,6 +135,53 @@ t('Add a device explains itself in terms of something you can press',
   /Back up now/.test(pb), true);
 t('and no longer tells you to wait a moment', /give it a moment/i.test(pb), false);
 
+// ── 5b. the backup that will not fit ────────────────────────────────────────
+// His record measured 19,239,069 bytes against the worker's 20,000,000 cap, and
+// the whole of the overage is uploaded artwork riding inside the list as base64
+// -- the list itself is a couple of hundred KB. One more picture and every push
+// answers 413, which is a backup that stops without anybody deciding it should.
+// So the pictures give way and the list keeps going up. Nothing tested this
+// path, and it is the one his phone now depends on.
+const over=await ev(`(async()=>{
+  window.__pushWorks=true;
+  const big='data:image/jpeg;base64,'+'A'.repeat(2600000);   // the largest the app accepts
+  anime=[]; for(let i=0;i<8;i++)anime.push({id:'b'+i,title:'Big '+i,kind:'watch',status:'watching',
+    aniId:100+i,ep:1,epTotal:12,upd:Date.now(),bgImage:big,bgKey:'b'+i+':bgImage'});
+  const hydrated=new Blob([JSON.stringify(realList())]).size;
+  window.__sent=[]; setLastPushFP('');
+  await backupNow(null);
+  const push=window.__sent.filter(b=>b.op==='push').pop();
+  if(!push)return JSON.stringify({sent:false});
+  const body=JSON.stringify(push.data);
+  return JSON.stringify({sent:true, hydrated, size:body.length,
+    carriesPictures:body.indexOf('AAAAAAAAAA')>=0, titles:(push.n||0)});})()`);
+const ov=JSON.parse(String(over));
+console.log('    (the list hydrated is '+ov.hydrated+' bytes; what went up is '+ov.size+')');
+t('a list too big for the cap is still sent', ov.sent, true);
+t('and what goes up is under the cap', ov.size<20000000, true);
+t('the pictures are what gave way, not the list', {pictures:ov.carriesPictures,titles:ov.titles}, {pictures:false,titles:8});
+
+// And with a password on, which is his case. The envelope is base64 over
+// AES-GCM, about 1.37x the plaintext, so this is the branch least able to carry
+// the pictures -- and the one that used to encrypt all 20 MB, measure it, throw
+// it away and encrypt again, twice per push, to send two kilobytes.
+const encOver=await ev(`(async()=>{
+  cryptoKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+  envWraps={pw:'x',rec:'y',pfk:'z'};
+  window.__sent=[]; setLastPushFP('');
+  const t0=Date.now();
+  await backupNow(null);
+  const ms=Date.now()-t0;
+  const push=window.__sent.filter(b=>b.op==='push').pop();
+  cryptoKey=null; envWraps=null;
+  if(!push)return JSON.stringify({sent:false});
+  const body=JSON.stringify(push.data);
+  return JSON.stringify({sent:true,size:body.length,enc:!!(push.data&&push.data.list&&push.data.list.enc),ms});})()`);
+const eo=JSON.parse(String(encOver));
+console.log('    (encrypted, '+eo.size+' bytes, took '+eo.ms+'ms)');
+t('with a password on it still gets sent', eo.sent, true);
+t('as ciphertext, and under the cap', {enc:eo.enc,under:eo.size<20000000}, {enc:true,under:true});
+
 // ── 6. the guards ───────────────────────────────────────────────────────────
 t('it refuses with no key at all',
   await ev(`(()=>{const c=syncCode();localStorage.removeItem('sync_animelist_v4');

@@ -10537,8 +10537,16 @@ async function _syncPushInner(code){
     // against a 20 MB cap with this riding along inside it. It comes out of what
     // is sent, always, lean or not: the covers are the thing worth protecting
     // here, because they are the only part a device can genuinely lose.
-    let list=forBackup(realList());
-    if(cryptoKey&&envWraps){list=await buildEnvelope(forBackup(realList()));} // ciphertext (master-key envelope) to cloud
+    const _enc=!!(cryptoKey&&envWraps);
+    // DECIDE FIRST, ENCRYPT ONCE. This used to encrypt the whole hydrated list,
+    // measure the ciphertext, and -- on a record his size -- throw all 20 MB of
+    // it away and encrypt again. Two AES passes over twenty megabytes on a
+    // phone, every push, to send two kilobytes. The size question can be asked
+    // of the plaintext: base64 of AES-GCM runs about 1.37x, so the budget is
+    // scaled rather than the work repeated.
+    const _room=SYNC_CAP*0.92-new Blob([JSON.stringify(collectExtra())]).size-512;
+    const _fitsPlain=v=>{try{return new Blob([JSON.stringify(v)]).size*(_enc?1.4:1)<_room;}catch(e){return true;}};
+    let _chosen=forBackup(realList());
     // THE BACKUP MATTERS MORE THAN THE ARTWORK. Uploaded covers ride inside the
     // list as base64, and his record is 19.26 MB against the worker's 20 MB cap --
     // one more cover and every push fails with 413, which is a backup that stops
@@ -10550,17 +10558,27 @@ async function _syncPushInner(code){
     // list goes up lean and keeps being backed up. Said out loud, once, because a
     // backup quietly holding less than you think is the thing this app is most
     // careful about everywhere else.
+    let _wentLean=false;
+    if(!_fitsPlain(_chosen)){
+      const _lean=forBackup(_persistList());
+      if(_fitsPlain(_lean)){ _chosen=_lean; _wentLean=true; }
+    }
+    let list=_chosen;
+    if(_enc){try{list=await buildEnvelope(_chosen);}catch(e){list=_chosen;}}
+    // The scaled budget is an estimate, so the real bytes get the last word --
+    // and only here, where falling back costs one more pass instead of one
+    // every time.
     {
       const fits=v=>{try{return new Blob([JSON.stringify({v:3,list:v,extra:collectExtra()})]).size<SYNC_CAP*0.92;}catch(e){return true;}};
-      if(!fits(list)){
+      if(!fits(list)&&!_wentLean){
         let lean=forBackup(_persistList());
-        if(cryptoKey&&envWraps){try{lean=await buildEnvelope(lean);}catch(e){lean=null;}}
-        if(lean&&fits(lean)){
-          list=lean;
-          try{if(localStorage.getItem('sync_lean_said')!=='1'){localStorage.setItem('sync_lean_said','1');
-            toast('Your backup is nearly full, so covers are staying on this device \u2014 the list is still backed up',5);}}catch(e){}
-        }
+        if(_enc){try{lean=await buildEnvelope(lean);}catch(e){lean=null;}}
+        if(lean&&fits(lean)){ list=lean; _wentLean=true; }
       }
+    }
+    if(_wentLean){
+      try{if(localStorage.getItem('sync_lean_said')!=='1'){localStorage.setItem('sync_lean_said','1');
+        toast('Your backup is nearly full, so covers are staying on this device \u2014 the list is still backed up',5);}}catch(e){}
     }
     // v3 wrapper: the (maybe-encrypted) list + a plaintext extra bundle (themes + friends).
     const payload={v:3,list,extra:collectExtra()};

@@ -216,5 +216,13 @@ t('a pin on one show at the same dead site goes too',
 t('a site that is still there is left exactly alone',
   await ev(`(()=>{ setSource(BARE); return streamSource(); })()`), await ev('BARE'));
 
+// "i pressed blue box why'd it take me here" -- miruro's search page, 2026-12-07.
+// It is the right place to go and the app never said so.
+t('landing on a site\u2019s search says why, and what fixes it',
+  await ev(`(()=>{ const a=anime[0];
+    const u=fillSourceTokens(siteRuleFor('https://www.miruro.tv/'),a,1);
+    return {search:wentToSearch(a,u), episode:wentToSearch(a,'https://www.miruro.tv/watch/abc?ep=1')};})()`),
+  {search:true,episode:false});
+
 console.log('\n'+pass+' passed, '+fail+' failed');
 ws.close();ch.kill();srv.kill();process.exit(fail?1:0);

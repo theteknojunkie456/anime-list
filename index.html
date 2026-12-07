@@ -26818,11 +26818,28 @@ let extId=null, extEp=0, extLeaveTime=0, extSource='';
 // fail: a service that's geo-blocked (iQIYI outside its region shows "video is
 // unavailable in your location") would reopen forever, because "they came
 // straight back" was never treated as a signal.
+// WHY YOU LANDED ON A LIST INSTEAD OF THE SHOW.
+//
+// He pressed Blue Box and got miruro's search page. That is correct -- nobody
+// has told the app what miruro calls this show, and guessing a name is how you
+// get a confident 404 -- but the app said only "Opening Miruro", so the screen
+// he arrived on looked like the app missing. The difference between a fault and
+// a step is knowing which one you are looking at, so it says which, and names
+// the one thing that makes it go straight there next time.
+function wentToSearch(a,url){
+  try{ const r=siteRuleFor(url); return !!r&&fillSourceTokens(r,a,watchEpisode(a)||1)===url; }
+  catch(e){ return false; }
+}
 function autoOpen(a,name,url){
   extSource=name;
+  // Only once it has gone, for the reason the official app does it: nothing is
+  // away, and nothing is worth saying, about a press that opened nothing.
+  if(!openExternal(url))return;
   armExternalWatch(a,watchEpisode(a)||1);
-  openExternal(url);
-  toast(`Opening ${srcLabel(name)} for “${a.title}”`);
+  const searched=wentToSearch(a,url);
+  toast(searched
+    ? `${srcLabel(name)} is open at its search — it has its own name for “${a.title}” and nothing has taught this one yet. Open the episode there, then paste that address into Sources and Watch comes straight here.`
+    : `Opening ${srcLabel(name)} for “${a.title}”`, searched?9000:undefined);
 }
 // Bounced back in seconds from a source we chose for them? Don't silently
 // unpick it — they may have just changed their mind. Offer the out instead.

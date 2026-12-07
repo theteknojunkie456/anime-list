@@ -63,6 +63,11 @@ console.log('\n  reading an address:');
 const HIS='https://www.miruro.tv/watch/3J1PRGc6WENNcoFCyipt8lTzWkLjYRwG/dragon-ball-super-beerus?ep=9&audio=sub';
 for(const [url,want] of [
   [HIS,                                                          {host:'miruro.tv',ep:9,title:'dragon ball super beerus'}],
+  // His second real link, 2026-12-07. Same site, different show: the shape holds
+  // (opaque id, the site's own name for the show, the episode in the query), and
+  // the audio choice rides along to every later episode.
+  ['https://www.miruro.tv/watch/DlRBmYglhr_EA9RijDFnuQ20sg5uNmkI/aoashi-season-2?ep=10&audio=sub',
+                                                                  {host:'miruro.tv',ep:10,title:'aoashi season 2'}],
   ['https://hianime.to/watch/naruto-shippuden-355?ep=120',        {host:'hianime.to',ep:120,title:'naruto shippuden 355'}],
   ['https://some.tv/anime/one-piece/episode-1050',                {host:'some.tv',ep:1050,title:'one piece'}],
   ['https://a.co/watch/bleach-tybw?episode=3',                    {host:'a.co',ep:3,title:'bleach tybw'}],
@@ -89,6 +94,12 @@ t('the site’s own spelling finds the show',
   await ev(`(matchListTitle('dragon-ball-super-beerus'.replace(/-/g,' '))||{}).item?.title`), 'Dragon Ball Super');
 t('punctuation and subtitles do not break it',
   await ev(`(matchListTitle('frieren beyond journeys end')||{}).item?.title`), 'Frieren: Beyond Journey’s End');
+// "Aoashi Season 2" on the site is "Aoashi" on the list, and a season number is
+// not a different show.
+t('a season in the address still finds the show on the list',
+  await ev(`(()=>{anime.push({id:'m4',kind:'watch',status:'watching',title:'Aoashi',aniId:146065,ep:4,epTotal:24,upd:1});
+     const m=matchListTitle(readLink('https://www.miruro.tv/watch/DlRBmYglhr_EA9RijDFnuQ20sg5uNmkI/aoashi-season-2?ep=10&audio=sub').titleGuess);
+     return m&&m.item&&m.item.title;})()`), 'Aoashi');
 t('a show that is not on the list matches nothing',
   await ev(`matchListTitle('chainsaw man')===null`), true);
 t('and neither does a stray word',

@@ -253,6 +253,48 @@ t('and none of it is sent to the cloud, because it is cache',
   await ev(`(()=>{const sent=forBackup(realList());
      return !sent.some(a=>a.epUrl||a.epUrlKey);})()`), true);
 
+// ── A PASSWORD MUST NOT COST YOU THE SAVE ───────────────────────────────────
+// He was still getting "Storage full" after everything above was fixed, because
+// a list with a password set took a different branch entirely: it encrypted
+// realList() -- the HYDRATED list, every offloaded cover inlined as base64 and
+// every episode map with it -- and on a quota error went straight to the
+// warning. No offload, no dropping the restore point, no dropping the spare
+// copy; the whole ladder existed only on the plaintext path. Ciphertext is
+// base64 on top, about a third larger again, so the branch that could least
+// afford the weight was the only one carrying all of it.
+console.log('\n  with a password set:');
+t('the ciphertext is built from the lean list, not the hydrated one',
+  await ev(`(async()=>{
+     anime=[{id:'e1',title:'Encrypted',kind:'watch',status:'watching',ep:1,epTotal:12,upd:1,
+             img:'data:image/png;base64,'+'A'.repeat(300000),
+             epUrl:(()=>{const o={};for(let i=1;i<=250;i++)o[i]='https://x.tv/watch/abcdefgh/episode-'+i;return o;})()}];
+     await offloadImages(); await offloadBulk();
+     const hydrated=JSON.stringify(realList()).length;
+     const lean=JSON.stringify(_persistList()).length;
+     return hydrated>300000 && lean<4000;})()`), true);
+const encFull=await ev(`(async()=>{
+  // a real key and wraps, so the encrypted branch is genuinely taken
+  cryptoKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+  envWraps={pw:'x',rec:'y',pfk:'z'};
+  localStorage.removeItem('animelist_v4'); localStorage.removeItem('animelist_v4_bak');
+  // the dead restore point, and then the store packed out around it
+  localStorage.setItem('wl_prepush_backup','p'.repeat(300000));
+  let n=0; for(const sz of [100000,10000,1000,100]){const blob='y'.repeat(sz);
+    try{for(let k=0;k<3000;k++){localStorage.setItem('wl_pad_'+sz+'_'+k,blob);n++;}}catch(e){}}
+  let headroom=0; try{localStorage.setItem('wl_probe','y'.repeat(2000));headroom=1;localStorage.removeItem('wl_probe');}catch(e){}
+  _saveFails=0; _saveWarnAt=0;
+  await writeLocal();
+  await new Promise(r=>setTimeout(r,400));
+  const raw=localStorage.getItem('animelist_v4')||'';
+  let enc=false; try{enc=!!JSON.parse(raw).enc;}catch(e){}
+  return JSON.stringify({headroom,enc,dropped:localStorage.getItem('wl_prepush_backup')===null,fails:_saveFails});})()`);
+const ef=JSON.parse(String(encFull));
+console.log('    (store had no headroom: '+(ef.headroom===0)+', save failures: '+ef.fails+')');
+t('it still saves with the store packed out', ef.enc, true);
+t('and it sheds the dead restore point to do it, like the plaintext path',
+  ef.dropped, true);
+await ev(`cryptoKey=null; envWraps=null;`);
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

@@ -8876,11 +8876,41 @@ function writeLocal(){
   // so a browser that had just taken on another device's library left the
   // server watching the handful of shows it knew about before.
   try{scheduleNotifyUpdate();}catch(e){}
+  // A PASSWORD MUST NOT COST YOU THE SAVE.
+  //
+  // This branch had two faults and between them they undid every size fix in the
+  // file for anybody who had set a password. It serialised realList() -- the
+  // HYDRATED list, with every offloaded cover inlined as base64 and every
+  // per-episode address map along with it -- and then, when that would not fit,
+  // it went straight to the warning. No offload, no dropping the dead restore
+  // point, no dropping the spare copy: the whole escalation ladder existed only
+  // on the plaintext path below. Ciphertext is base64 on top of that, about a
+  // third larger again, so the one branch that could least afford the weight was
+  // the only one carrying all of it.
+  //
+  // Now it writes the same lean shape the plaintext path does and sheds the same
+  // things in the same order. Each attempt re-encrypts, because what is being
+  // written is smaller after every step. The trade is the one already made
+  // below: an offloaded cover is not inside the ciphertext, it is in IndexedDB on
+  // this device and in the cloud record -- and a backup you cannot write is not
+  // protecting anything.
   if(cryptoKey&&envWraps){                       // password set → persist ciphertext only
-    const snap=JSON.stringify(realList());
     _writeChain=_writeChain.then(async()=>{
-      try{const {iv,ct}=await encList(snap,cryptoKey);const env=JSON.stringify({v:2,enc:1,iv,ct,pw:envWraps.pw,rec:envWraps.rec,pfk:envWraps.pfk});s.setItem(LSKEY,env);backupLocal(s,env);saveWarned=false;}
-      catch(e){_saveFailed(e);}
+      const once=async()=>{
+        try{
+          const snap=JSON.stringify(_persistList());
+          const {iv,ct}=await encList(snap,cryptoKey);
+          const env=JSON.stringify({v:2,enc:1,iv,ct,pw:envWraps.pw,rec:envWraps.rec,pfk:envWraps.pfk});
+          s.setItem(LSKEY,env);backupLocal(s,env);saveWarned=false;return 'ok';
+        }catch(e){ if(!isQuotaErr(e)){_saveFailed(e);return 'fatal';} return 'full'; }
+      };
+      let r=await once(); if(r!=='full')return;
+      try{await offloadImages();}catch(e){} try{await offloadBulk();}catch(e){}
+      r=await once(); if(r!=='full')return;
+      if(_dropRestorePoint(s)){ r=await once(); if(r!=='full')return; }
+      if(_dropDisposable()){ r=await once(); if(r==='ok'){toast('Storage was full \u2014 cleared some cached data');return;} if(r==='fatal')return; }
+      if(_dropSpareCopy(s)){ r=await once(); if(r==='ok'){toast('Storage was full \u2014 your list is saved, its spare copy was dropped');return;} if(r==='fatal')return; }
+      _saveFailed(new DOMException('quota','QuotaExceededError'));
     });
     return _writeChain;
   }

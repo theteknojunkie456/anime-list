@@ -22739,7 +22739,7 @@ function allKnownSources(){
   const seen=new Set(),out=[];
   const add=(name,kind)=>{const k=srcKey(name);if(!k||seen.has(k))return;seen.add(k);out.push({name,kind});};
   customServices().forEach(s=>add(s.name,'yours'));
-  adminSources().forEach(s=>add(s.name,'recommended'));
+  netSources().forEach(s=>add(s.name,'recommended'));
   PAID_SERVICES.forEach(s=>add(s.name,'subscription'));
   WATCH_PRESETS.forEach(p=>add(p.name,'free'));
   REGIONAL_SERVICES.forEach(s=>add(s.name,'regional'));
@@ -24173,8 +24173,20 @@ const DEFAULT_SRC={name:'Miruro',url:'https://www.miruro.tv/watch/{slug}?ep={ep}
 // app must not present third-party sources.
 function netSources(){
   if(IS_NATIVE)return [];
-  const pub=adminSources();
+  // A published source only counts if pressing Watch can land on the SHOW. The
+  // list published on 2026-12-07 was `https://anineko.to/` -- a bare home page
+  // with no tokens and no rule here for how that site spells a search -- so every
+  // tap opened a front door and left the person to search by hand. That is the
+  // complaint he reported, arriving through the default itself. When what is
+  // published cannot reach a title, the shipped default stands in until he
+  // publishes one that can (a search URL, the way he sent miruro's).
+  const pub=adminSources().filter(srcReachesTitle);
   return pub.length?pub:[DEFAULT_SRC];
+}
+// Can this source be turned into an address for one particular show? Either it
+// carries tokens of its own, or this app knows how that site spells a search.
+function srcReachesTitle(s){
+  try{ return !!s && !!s.url && (SRC_TOKEN_RE.test(s.url) || !!siteRuleFor(s.url)); }catch(e){ return false; }
 }
 // Only the two that answer "will this cost me anything?". Everything else is
 // said by the heading the row sits under.

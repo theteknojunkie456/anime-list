@@ -104,7 +104,25 @@ t('the Watch sheet shows it under Recommended',
   await ev(`(()=>{try{ watchTarget=anime[0]; renderWatch();
      const h=(document.getElementById('watchBody')||{}).innerHTML||'';
      return h.indexOf('His pick')>=0; }catch(e){return 'threw: '+e.message;}})()`), true);
+// WHAT WAS ACTUALLY PUBLISHED, 2026-12-07: [{name:'Anineko', url:'https://anineko.to/'}]
+// -- a bare home page. No tokens, and no rule here for how that site spells a
+// search, so every Watch tap opened a front door and left the person to search by
+// hand. His complaint, arriving through the default itself. The floor is that a
+// published source only counts if it can reach the SHOW.
+console.log('\n  a published default that cannot reach a title:');
+await ev(`localStorage.setItem('admin_sources',JSON.stringify([{name:'Anineko',url:'https://anineko.to/'}]))`);
+t('a bare home page is not what anyone is sent to',
+  await ev(`netSources().map(s=>s.name).join(',')`), 'Miruro');
+t('and the stand-in lands on the show, not a front door',
+  await ev(`(()=>{const u=customServiceURL(netSources()[0],anime[0]);
+     return /miruro/.test(u) && /blue/i.test(decodeURIComponent(u)) && u!=='https://www.miruro.tv/';})()`), true);
+t('a published source that CAN reach a title still wins',
+  await ev(`(()=>{localStorage.setItem('admin_sources',JSON.stringify([{name:'His pick',url:'https://example-site.to/search?keyword={title}'}]));
+     return netSources().map(s=>s.name).join(',');})()`), 'His pick');
 await ev(`localStorage.removeItem('admin_sources')`);
+t('with nothing published at all, the shipped default stands',
+  await ev(`netSources().map(s=>s.name).join(',')`), 'Miruro');
+
 
 // The default he set for everyone, as the site itself spells a search. He sent a
 // real one on 2026-12-07 after Cloudflare blocked every attempt to check it from

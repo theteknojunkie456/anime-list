@@ -171,6 +171,35 @@ t('a learned template then works for any title',
   await ev(`(()=>{const t=learnTemplate('https://s.tv/search?q=Blue%20Box','Blue Box');
      return customServiceURL({name:'s',url:t}, {title:'Frieren', id:'z'}).indexOf('Frieren')>=0;})()`), true);
 
+// A TITLE SOMEBODY TYPED, with no AniList id behind it. Measured on the live
+// build by walking the whole journey: type "Dandadan" into Add, tap Add to List
+// without running the database lookup, press Watch -- and nothing happened,
+// because Watch refused anything without an id and said "Watch is for anime
+// only" about an anime. Every route Watch has works from the title.
+console.log('\n  a title typed by hand, with no database entry behind it:');
+t('it can still be watched',
+  await ev(`(async()=>{try{
+     anime.push({id:'typed1',kind:'watch',status:'watching',title:'Dandadan',ep:3,upd:Date.now()});
+     window.__opened=[];
+     const _c=HTMLAnchorElement.prototype.click;
+     HTMLAnchorElement.prototype.click=function(){ if(this.target==='_blank'){window.__opened.push(String(this.href));return;} return _c.call(this); };
+     await watchAnime('typed1',4);
+     for(let i=0;i<40&&!window.__opened.length;i++)await new Promise(r=>setTimeout(r,60));
+     HTMLAnchorElement.prototype.click=_c;
+     return window.__opened[0]||'nothing opened';
+   }catch(e){return 'threw: '+e.message;}})()`),
+  'https://www.miruro.tv/search?query=dandadan&sort=-popularity');
+t('and a reading entry is still turned away, which is what the message meant',
+  await ev(`(async()=>{try{
+     anime.push({id:'typed2',kind:'read',status:'reading',title:'Berserk',ep:1,upd:Date.now()});
+     window.__opened=[];
+     const _c=HTMLAnchorElement.prototype.click;
+     HTMLAnchorElement.prototype.click=function(){ if(this.target==='_blank'){window.__opened.push(String(this.href));return;} return _c.call(this); };
+     await watchAnime('typed2',1);
+     await new Promise(r=>setTimeout(r,200));
+     HTMLAnchorElement.prototype.click=_c;
+     return window.__opened.length;}catch(e){return 'threw: '+e.message;}})()`), 0);
+
 console.log('');
 console.log(fail?`${fail} failed, ${pass} passed`:`${pass} checks passed`);
 done(fail?1:0);

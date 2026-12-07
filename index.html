@@ -21542,7 +21542,20 @@ function handoffWord(){
 function framesHere(){ return !(typeof IS_NATIVE!=='undefined'&&IS_NATIVE); }
 async function watchAnime(id,epArg){
   const a=anime.find(x=>x.id===id); if(!a) return;
-  if(kindOf(a)!=='watch'||!a.aniId){toast('Watch is for anime only');return;}
+  // A TITLE YOU TYPED IS STILL A TITLE. This refused anything without an AniList
+  // id, and the message blamed the wrong thing: "Watch is for anime only", said
+  // about an anime. Type a name into Add, tap Add to List without running the
+  // database lookup, and the entry you get back cannot be watched at all --
+  // Watch does nothing and tells you it is the wrong kind of thing.
+  //
+  // The id was never what Watch needs. Every route below works from the title:
+  // the default source searches for it, a custom source fills {title}/{slug}
+  // with it, a learned template addresses it. The id buys the OFFICIAL links
+  // and the airing schedule, and whereToWatch() already returns nothing without
+  // one instead of failing. So the gate is the kind, which is the thing the
+  // message was actually about.
+  if(kindOf(a)!=='watch'){toast('Watch is for anime only');return;}
+  if(!a.title||!String(a.title).trim()){toast('This entry has no title to look up');return;}
   // v1 public has no player and no sources to set, so everything below this is a
   // dead end here -- it would ask for a source and then refuse to open the sheet
   // that sets one. Watch means "where can I watch this": the official links.

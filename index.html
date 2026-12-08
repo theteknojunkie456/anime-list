@@ -21763,7 +21763,7 @@ async function watchAnime(id,epArg){
   // v1 public has no player and no sources to set, so everything below this is a
   // dead end here -- it would ask for a source and then refuse to open the sheet
   // that sets one. Watch means "where can I watch this": the official links.
-  if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC){ try{ routeFree(a); }catch(e){} return; }
+  if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC){ try{ routeFree(a,epArg); }catch(e){} return; }
   if((noSourceMode()||!effectiveSource(a)&&!freeDefault())&&!(a.srcUrl&&String(a.srcUrl).trim())){showNoSourcePrompt();return;}   // no source chosen (and no per-title pin) → prompt
   const reqEp=(epArg>0?epArg:0);   // a specific episode (from the episode list) or 0 = "next up"
   // One request, the first time this show is watched, so the address below can
@@ -21793,7 +21793,7 @@ async function watchAnime(id,epArg){
   // which left web users with a single hardcoded free-search default — no way to
   // reach their own services, and no inline player. Nothing here is native-only:
   // it's official links, the user's own services, and a licensed YouTube embed.
-  if(!src){ await routeFree(a); return; }
+  if(!src){ await routeFree(a,epArg); return; }
   // ONE RULE, both paths: if the source is embeddable it plays inline; otherwise
   // it opens in the browser and we track progress by time-away. Previously a
   // custom source always framed and a preset always opened, so the same "watch"
@@ -23028,9 +23028,11 @@ function setSitePref(s){try{localStorage.setItem('site_pref',s||'');localStorage
 function subHas(siteLower){return myServices().some(id=>SUB_MATCH[id]&&siteLower.includes(SUB_MATCH[id]));}
 // Entry point: look up where it's streaming, auto-open your remembered pick if
 // available, otherwise show the chooser of what actually carries THIS title.
-async function routeFree(a){
+async function routeFree(a,epArg){
   toast(`Finding where to watch “${a.title}”…`);
-  const ep=watchEpisode(a)||1;
+  // THE EPISODE THAT WAS TAPPED. This always opened the next unwatched one, so on a
+  // finished show every tile in the episode list opened the last episode.
+  const ep=(epArg>0)?epArg:(watchEpisode(a)||1);
 
   // Try built-in stream resolution first (if sources are configured)
   if(V1_PUBLIC && STREAM_SOURCES.some(s=>s.enabled)){
@@ -23064,15 +23066,25 @@ async function routeFree(a){
   // Check the user's own services first — someone who added one and picked it
   // wants it every time, and it won't be in AniList's list to match against.
   const own=pref&&!isHiddenSrc(pref)&&customServices().find(s=>s.name.toLowerCase()===pref);
-  if(own){ autoOpen(a,own.name,customServiceURL(own,a)); return; }
+  // A site of your own (Sources), or a link pinned on this show, comes first: it
+  // was chosen, and the web build's route never asked about it.
+  try{
+    const mine=effectiveSource(a);
+    if(mine&&!noSourceMode()){
+      const u=SRC_TOKEN_RE.test(mine)?fillSourceTokens(mine,a,ep):findUrl(a);
+      let nm='your site'; try{nm=new URL(mine.replace(/\{[^}]+\}/g,'x')).hostname.replace(/^www\./,'');}catch(e){}
+      if(u&&!srcURLBroken(u)){ autoOpen(a,nm,u,ep); return; }
+    }
+  }catch(e){}
+  if(own){ autoOpen(a,own.name,customServiceURL(own,a,ep),ep); return; }
   const hit=pref&&!isHiddenSrc(pref)&&streams.find(s=>s.site.toLowerCase()===pref);
-  if(hit){ autoOpen(a,hit.site,hit.url); return; }
+  if(hit){ autoOpen(a,hit.site,hit.url,ep); return; }
   // Nobody has chosen anything yet: use the default he set for everyone, rather
   // than opening a sheet and asking a question the app can already answer. One tap
   // on Watch goes somewhere, which is the whole point of it.
   {
     const def=netSources().filter(s=>!isHiddenSrc(s.name))[0];
-    if(def){ autoOpen(a,def.name,customServiceURL(def,a)); return; }
+    if(def){ autoOpen(a,def.name,customServiceURL(def,a,ep),ep); return; }
   }
   renderWatch(); openSheet('watchSheet');
 }
@@ -24621,7 +24633,9 @@ function offerStrayWatch(src){
 }
 // Build this title's URL for a custom service. A template with tokens gets them
 // filled; a known site gets its real search address; anything else opens as it is.
-function customServiceURL(s,a){
+function customServiceURL(s,a,ep){
+  const _e=(ep>0)?ep:(watchEpisode(a)||1);   // the episode that was tapped, else the next one
+
   // {anilistid} filled from a show that has none is an empty string in the middle
   // of an address: /watch/blue-box--episode-3, which is a 404 that looks like a
   // result. A show you typed in by hand has no id until the database lookup has
@@ -24642,12 +24656,12 @@ function customServiceURL(s,a){
     // site's own search, where a person looking for it by hand would have gone.
     // One visit, one paste, and this show is exact here forever after.
     if(/\{slug/i.test(s.url)&&!knownSlug(a,s.url)){
-      const r=siteRuleFor(s.url); if(r)return fillSourceTokens(r,a,watchEpisode(a)||1);
+      const r=siteRuleFor(s.url); if(r)return fillSourceTokens(r,a,_e);
     }
-    return fillSourceTokens(s.url,a,watchEpisode(a)||1);
+    return fillSourceTokens(s.url,a,_e);
   }
   const rule=siteRuleFor(s.url);
-  if(rule)return fillSourceTokens(rule,a,watchEpisode(a)||1);
+  if(rule)return fillSourceTokens(rule,a,_e);
   return fillURL(s.url,a);
 }
 let watchTarget=null, watchOpts=[];
@@ -27176,13 +27190,13 @@ function wentToSearch(a,url){
   try{ const r=siteRuleFor(url); return !!r&&fillSourceTokens(r,a,watchEpisode(a)||1)===url; }
   catch(e){ return false; }
 }
-function autoOpen(a,name,url){
+function autoOpen(a,name,url,ep){
   extSource=name;
   // Only once it has gone, for the reason the official app does it: nothing is
   // away, and nothing is worth saying, about a press that opened nothing.
   if(!openExternal(url))return;
   const searched=wentToSearch(a,url);
-  armExternalWatch(a,watchEpisode(a)||1,searched);
+  armExternalWatch(a,(ep>0)?ep:(watchEpisode(a)||1),searched);
   toast(searched
     ? `${srcLabel(name)} is open at its search — it has its own name for “${a.title}” and nothing has taught this one yet. Open the episode there, then paste that address into Sources and Watch comes straight here.`
     : `Opening ${srcLabel(name)} for “${a.title}”`, searched?9000:undefined);

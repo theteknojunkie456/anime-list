@@ -85,8 +85,11 @@ t('an ordinary slug-and-episode address is read as before',
 
 // THE SHIPPED DEFAULT, which is the same address taught in advance.
 t('a show with an AniList id goes straight to its episode on the default',
-  await ev(`customServiceURL(DEFAULT_SRC,${BLUE},3)`),
+  await ev(`customServiceURL(DEFAULT_SRC,${BLUE})`),
   'https://anistream.one/watch/blue-box-171018-episode-1');
+t('and to the episode that was asked for, when one was',
+  await ev(`customServiceURL(DEFAULT_SRC,${BLUE},3)`),
+  'https://anistream.one/watch/blue-box-171018-episode-3');
 t('a title typed in by hand has no id yet, so it gets the site, not a broken address',
   await ev(`customServiceURL(DEFAULT_SRC,{id:'t',title:'Dandadan',kind:'watch',status:'watching',ep:0},1)`),
   'https://anistream.one/');

@@ -61,5 +61,20 @@ await ev(`setSource('https://example-site.test/watch/{slug}/ep-{ep}')`);
 t('a site you chose is what Watch opens', await ev(`findUrl(anime[0]).startsWith('https://example-site.test/watch/')`), true);
 await ev(`setSource('')`);
 t('and choosing Anistream again puts it back', await ev(`findUrl(anime[0])`), 'https://anistream.one/watch/blue-box-171018-episode-1');
+// "i'm pressing diff episodes for charlotte and it keeps taking me to episode 13"
+// (2026-12-08). A finished show: every tile opened the last episode, because the
+// web route always asked for the next unwatched one and ignored the tap.
+await ev(`anime.push({id:'c1',title:'Charlotte',status:'finished',kind:'watch',ep:13,epTotal:13,aniId:20997,adultChk:1,epTried:1,svcTried:1});
+  window.__opened=[];const _c=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){ if(this.target==='_blank'){window.__opened.push(String(this.href));return;} return _c.call(this); };
+  window.open=function(u){window.__opened.push(String(u));return {closed:false,focus(){} ,location:{}};};`);
+const press=async ep=>{await ev(`window.__opened=[];watchEpAt('c1',${ep})`);await until(`window.__opened.length>0`,60);return ev(`window.__opened[0]||'nothing opened'`);};
+t('tapping episode 4 of a finished show opens episode 4', await press(4), 'https://anistream.one/watch/charlotte-20997-episode-4');
+t('tapping episode 1 opens episode 1', await press(1), 'https://anistream.one/watch/charlotte-20997-episode-1');
+t('and the last one still opens the last one', await press(13), 'https://anistream.one/watch/charlotte-20997-episode-13');
+t('tapping an old episode does not move your place back', await ev(`anime.find(a=>a.id==='c1').ep`), 13);
+await ev(`setSource('https://example-site.test/watch/{slug}/ep-{ep}')`);
+t('a site of your own gets the tapped episode too', await press(5), 'https://example-site.test/watch/charlotte/ep-5');
+await ev(`setSource('')`);
 console.log(`${pass} passed, ${fail} failed`);
 srv.kill();ch.kill();process.exit(fail?1:0);

@@ -26734,7 +26734,8 @@ function renderSource(){
   // Yours first. The built-in list is fixed and findable; the sites you added are
   // the ones you actually reach for, and they were sitting after eight presets.
   const chips=customServices().filter(s=>!isHiddenSrc(s.name)).map(s=>`<button class="src-chip yours${custom===s.url?' on':''}" onclick="setSourceById('${s.id}')">${escH(s.name)}</button>`).join('')
-    +WATCH_PRESETS.filter(p=>!isHiddenSrc(p.name)).map(p=>`<button class="src-chip${custom===p.url?' on':''}" onclick="setSource('${jsq(p.url)}')">${escH(p.name)}</button>`).join('');
+    +WATCH_PRESETS.filter(p=>!isHiddenSrc(p.name)).map(p=>`<button class="src-chip${custom===p.url?' on':''}" onclick="setSource('${jsq(p.url)}')">${escH(p.name)}</button>`).join('')
+    +netSources().filter(x=>!isHiddenSrc(x.name)).map(x=>`<button class="src-chip${!custom?' on':''}" onclick="setSource('')">${escH(x.name)}</button>`).join('');
   const myCount=customServices().length, hiddenCount=hiddenSrc().length;
   const tab=srcTab();
   const tabs=`<div class="src-tabs">
@@ -26752,7 +26753,9 @@ function renderSource(){
   // said "that already works — nothing to set up". Both were generated, neither
   // knew what the other had decided, and a reader had to work out which was
   // lying. One decision now, stated once, with the caption following from it.
-  const _free=freeDefault();
+  // The shipped default counts as the answer here too. Watch already opens it when nothing is
+  // chosen, so this screen has to name it, or it shows a setup form for a setting that works.
+  const _free=freeDefault()||netSources().filter(x=>!isHiddenSrc(x.name))[0]||null;
   // A site the PERSON supplied, as opposed to one of the built-ins. This is the
   // distinction the whole screen turns on and it was never drawn: picking a
   // built-in wrote its URL into the same setting as a custom one, so the panel

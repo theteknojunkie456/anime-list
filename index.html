@@ -16057,7 +16057,7 @@ function renderDetail(){
   const _pw=Math.max(0,Math.min(1,prog(a)));
   const _lvl=(a.epTotal&&_pw>0)?`<div class="dt-level${_pw>=1?' full':''}" style="height:${(_pw*100).toFixed(1)}%"></div>`:'';
   const cover=`<div class="dt-cover-wrap">`+(a.img
-    ?`<img loading="lazy" class="dt-cover" decoding="async" src="${escH(pxSrc(a.img))}" alt="" onerror="artFallback(this,${JSON.stringify(String(a.title||'?')).replace(/"/g,'&quot;')},'dt-cover-ph')">`
+    ?`<img loading="lazy" class="dt-cover" decoding="async" src="${escH(pxSrc(a.img))}" alt="" onerror="artFallback(this,${JSON.stringify(String(a.title||'?')).replace(/"/g,'&quot;')},'dt-cover-ph');coverBroke('${jsq(a.id)}')">`
     :`<div class="dt-cover-ph">${((a.title||'?').trim()[0]||'?').toUpperCase().replace(/['"<&]/g,'?')}</div>`)+_lvl+`</div>`;
   // per-title banner header + accent tint (scoped to this sheet only, never the global chrome)
   const art=titleBg(a);
@@ -22929,6 +22929,28 @@ async function tuneBackdrops(){
     if(dirty)saveFocal(map);
   }catch(e){}
   _focalBusy=false;
+}
+// A COVER THAT STOPPED LOADING. AniList renames a cover's file when the art is
+// updated, so an address saved months ago can turn into a 404 while the show is
+// fine. The placeholder used to stand in for good. Now a broken cover asks the
+// database for the current address, once per show per visit, and redraws.
+const _coverAsked=new Set();
+async function coverBroke(id){
+  const a=(typeof anime!=='undefined'?anime:[]).find(x=>x&&x.id===id);
+  if(!a||!a.aniId||_coverAsked.has(id))return;
+  if(a.img&&!/^https?:/i.test(String(a.img)))return;      // an uploaded picture is the person's, not ours to replace
+  _coverAsked.add(id);
+  try{
+    const q=`{Media(id:${+a.aniId}){coverImage{large extraLarge}}}`;
+    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})});
+    const d=await r.json();
+    const c=d&&d.data&&d.data.Media&&d.data.Media.coverImage;
+    const u=c&&(c.extraLarge||c.large);
+    if(!u||u===a.img)return;
+    a.img=u; if(c.extraLarge)a.imgXL=c.extraLarge;
+    try{save();}catch(e){}
+    try{if(typeof detailId!=='undefined'&&detailId===id)renderDetail();}catch(e){}
+  }catch(e){}
 }
 function artFallback(el,title,cls){
   try{

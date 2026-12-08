@@ -99,5 +99,25 @@ t('the backdrop fades with the drag, from the same number',
     P('pointerup',y+100); await new Promise(r=>setTimeout(r,400));
     return o!==''&&parseFloat(o)<1;})()`), true);
 
+// REOPEN RIGHT AFTER A FLICK. The first version closed on a timer with an inline
+// transform parked off-screen: tap the sheet open again inside that window and
+// it opened invisible, then the timer closed it. Closing is now the sheet's own
+// transition from where the finger left it, so there is nothing to go stale.
+await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+await ev(drag(90,3,4).replace('await new Promise(r=>setTimeout(r,500));','await new Promise(r=>setTimeout(r,40));'));
+await ev(`openSources(1)`);              // straight back, mid-close
+await wait(700);                          // past any timer the old version had
+t('a sheet reopened straight after a flick stays open',
+  await ev(`document.querySelectorAll('.sheet.on').length`), 1);
+t('and is actually on screen, not parked off it',
+  await ev(`(()=>{const s=${SHEET};return !!s&&s.style.transform===''&&s.getBoundingClientRect().top<window.innerHeight-60;})()`), true);
+
+// A HESITANT DRAG IS NOT A FLICK. Apple's scroll constant (0.998) projects a slow
+// 0.08 px/ms drift to 41px of momentum, enough to dismiss a deliberate drag on a
+// short sheet. The sheet uses the snappier 0.99.
+await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+const hesitant=JSON.parse(await ev(drag(60,6,160)));
+t('a slow, hesitant drag does not count as a flick', hesitant.open, true);
+
 console.log('\n'+pass+' passed, '+fail+' failed');
 ws.close();ch.kill();srv.kill();process.exit(fail?1:0);

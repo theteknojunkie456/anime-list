@@ -1767,6 +1767,20 @@ body.bright .hdr-title,body.bright .row-title,body.bright .row-count,body.bright
    when you are just operating a card that is already on screen. */
 body.first-paint .pcard,body.content-in .pcard{animation:cardIn .42s cubic-bezier(.2,1,.3,1) backwards;}
 @keyframes cardIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+/* OPENING THE APP AND SWITCHING A TAB ARE NOT THE SAME EVENT.
+   The entrance above is right once, when the app opens: every card starts
+   invisible, waits its turn, and rises for 420ms. On a tab switch the same
+   thing meant the grid you asked for was BLANK for a fifth of a second and not
+   settled for half a second, every time, on something you press all day; his
+   recording of it reads as the app loading ("it's just not smooth enough",
+   2026-12-08). A switch gets a short settle instead: nothing starts invisible,
+   nothing waits its turn, and it is over in 160ms. */
+@keyframes cardSettle{from{opacity:.4;transform:translateY(5px);}to{opacity:1;transform:none;}}
+body.content-in:not(.first-paint) .grid .pcard:nth-child(n),
+body.content-in:not(.first-paint) .row-scroll .pcard:nth-child(n),
+body.content-in:not(.first-paint) .rtm-row:nth-child(n),
+body.content-in:not(.first-paint) .row-sec{animation:cardSettle .16s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:0s;}
+body.content-in:not(.first-paint) .pfill{animation:none;}
 /* A 186-title list is ~7,600 elements, and every one of them was laid out and
    painted on every render — and render runs on every tap. That is the lag people
    were describing, and the scrolling with it.
@@ -15742,7 +15756,7 @@ function emptyRestoreHTML(){
 // operating a card that is already there and the page should hold still.
 let _viewSig='';
 function markContentChange(){
-  const sig=[filterStatus,viewKind,sortMode,query(),rtmTab].join('|');
+  const sig=[filterStatus,viewKind,sortMode,rtmTab].join('|');   // not the search text: every keystroke would replay it
   if(sig===_viewSig)return;
   _viewSig=sig;
   const b=document.body;
@@ -15750,7 +15764,7 @@ function markContentChange(){
   void b.offsetWidth;                       // restart the animation, don't queue it
   b.classList.add('content-in');
   clearTimeout(_viewSigT);
-  _viewSigT=setTimeout(()=>{try{b.classList.remove('content-in');}catch(e){}},900);
+  _viewSigT=setTimeout(()=>{try{b.classList.remove('content-in');}catch(e){}},b.classList.contains('first-paint')?900:260);
 }
 let _viewSigT=0;
 // Numbers the shelves in document order. Deliberately not a CSS counter: see

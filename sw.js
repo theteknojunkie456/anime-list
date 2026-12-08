@@ -6,7 +6,7 @@
 // current, but an installed iOS app that has been offline or backgrounded can
 // hold an old bundle for a long time — and "the fix didn't work" has looked
 // exactly like that more than once.
-const CACHE = 'animelist-3384d7d846';
+const CACHE = 'animelist-d5131a6460';
 // The typeface lives on a THIRD-PARTY origin, and the fetch handler below only
 // ever touched same-origin requests — so it was never stored. Two consequences,
 // both real: an installed app that goes offline renders in system fonts, losing
@@ -41,8 +41,8 @@ self.addEventListener('push', e => {
   const title = data.title || 'WatchList';
   const options = {
     body: data.body || '',
-    icon: './icons/icon-192.png',
-    badge: './icons/icon-192.png',
+    icon: './icons/web/icon-192.png',
+    badge: './icons/web/icon-192.png',
     tag: data.tag,               // collapses duplicate pushes for the same episode
     renotify: true,
     data: { url: data.url || './' },

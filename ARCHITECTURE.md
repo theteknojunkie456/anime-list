@@ -1080,6 +1080,14 @@ Changing the mark therefore means: edit `icons/icon.svg`, re-render
 `icons/icon-1024.png` from it, downscale the rest from that file, and commit the
 lot together.
 
+**The GitHub version has its own mark** (2026-12-08): `icons/web/` holds the same
+shapes turned over (white ground, ink lines, jade play and measure), so the web
+install and the official app can be told apart on one home screen. It has its own
+master, `icons/web/icon-1024.png`, rendered from `icons/web/icon.svg`. The web
+pages (`index.html`, `android.html`, `manifest.json`, `sw.js`) point only at
+`icons/web/`; the asset catalogues stay on `icons/icon-1024.png`. The parity test
+holds both to their own masters and fails if a web page points back at the app's.
+
 ---
 
 ### The admin Updates feed shows strangers your commit log

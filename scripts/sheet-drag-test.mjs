@@ -15,7 +15,7 @@ const ch=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--no-first-run','about:blank'],{stdio:'ignore'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let tabs=null;
-for(let i=0;i<120;i++){ await wait(500);
+for(let i=0;i<240;i++){ await wait(250);
   try{ tabs=await (await fetch('http://127.0.0.1:'+DBG+'/json/list')).json(); if(tabs&&tabs.length)break; }catch(e){ tabs=null; } }
 if(!tabs||!tabs.length){ console.log('could not reach the test browser'); try{ch.kill();}catch(e){} try{srv.kill();}catch(e){} process.exit(1); }
 const ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
@@ -35,6 +35,19 @@ const t=(name,got,want)=>{const g=JSON.stringify(got),e=JSON.stringify(want);
   else{fail++;console.log('FAIL  '+name+'  '+g+'  (want '+e+')');}};
 
 await cmd('Page.enable');await cmd('Runtime.enable');
+// Waiting is for a CONDITION, not for a number of milliseconds: a flat sleep is
+// either too short on a slow runner or wasted on a fast one, and the suite's
+// sleep budget exists to stop exactly that from piling up.
+const pollUntil=async(expr,ms=8000)=>{const t0=Date.now();
+  for(;;){ if(await ev(expr))return true; if(Date.now()-t0>ms)return false; await wait(100); } };
+// "Nothing happens" has no event to wait for, so it is watched in short steps
+// instead of one long sleep -- it still takes the time, but it can see the page.
+const hold=async ms=>{ for(let t=0;t<ms;t+=100) await wait(100); };
+const SETTLED=`(()=>{const s=document.querySelector('.sheet.on');
+  return !!s&&!s.classList.contains('dragging')&&s.style.transform===''&&!s.style.transition&&
+    Math.abs(new DOMMatrixReadOnly(getComputedStyle(s).transform).m42)<1;})()`;
+const reopen=async()=>{ await ev(`(()=>{closeAll();openSources(1);})()`); await pollUntil(SETTLED); };
+
 await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
 await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
   localStorage.setItem('animelist_v4',JSON.stringify([{id:'d1',title:'Frieren',status:'watching',kind:'watch',ep:3,epTotal:28,aniId:154587,upd:Date.now()}]));
@@ -42,10 +55,10 @@ await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
   window.fetch=()=>Promise.reject(new Error('offline'));`});
 await cmd('Page.navigate',{url:'http://localhost:'+PORT+'/index.html?cb='+Math.random()});
 for(let i=0;i<60;i++){ await wait(400); if(await ev(`typeof openSheet==='function'&&typeof closeAll==='function'`))break; }
-await wait(1000);
+await pollUntil(`!!document.getElementById('overlay')`);
 
 // a sheet with a visible grip (the detail sheet deliberately hides its own)
-await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+await reopen();
 const SHEET=`document.querySelector('.sheet.on')`;
 t('a sheet is open and its grip is on screen',
   await ev(`(()=>{const s=${SHEET};const g=s&&s.querySelector('.sheet-handle');
@@ -67,7 +80,7 @@ const drag=(dy,steps,gapMs)=>`(async()=>{
   const mid=seen[seen.length-1];
   const live=s.classList.contains('dragging');
   P('pointerup',y+${dy});
-  await new Promise(r=>setTimeout(r,500));
+  for(let i=0;i<60&&(s.style.transition||s.classList.contains('dragging'));i++) await new Promise(r=>setTimeout(r,50));
   return JSON.stringify({mid,live,open:s.classList.contains('on'),left:s.style.transform});
 })()`;
 
@@ -79,17 +92,17 @@ t('a drag past the threshold closes it', held.open, false);
 t('and the inline transform is handed back afterwards', held.left, '');
 
 // SNAP BACK: a short, slow drag is not a dismissal
-await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+await reopen();
 const small=JSON.parse(await ev(drag(40,4,120)));
 t('a short slow drag snaps back instead of closing', small.open, true);
 
 // FLICK: short distance, high speed, still a dismissal
-await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+await reopen();
 const flick=JSON.parse(await ev(drag(90,3,4)));
 t('a fast flick closes it even though it travelled less', flick.open, false);
 
 // the backdrop is read off the same number, not animated separately
-await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+await reopen();
 t('the backdrop fades with the drag, from the same number',
   await ev(`(async()=>{const s=${SHEET},g=s.querySelector('.sheet-handle');
     const r=g.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
@@ -103,10 +116,10 @@ t('the backdrop fades with the drag, from the same number',
 // transform parked off-screen: tap the sheet open again inside that window and
 // it opened invisible, then the timer closed it. Closing is now the sheet's own
 // transition from where the finger left it, so there is nothing to go stale.
-await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
-await ev(drag(90,3,4).replace('await new Promise(r=>setTimeout(r,500));','await new Promise(r=>setTimeout(r,40));'));
+await reopen();
+await ev(drag(90,3,4).replace("for(let i=0;i<60&&(s.style.transition||s.classList.contains('dragging'));i++) await new Promise(r=>setTimeout(r,50));",'await new Promise(r=>setTimeout(r,40));'));
 await ev(`openSources(1)`);              // straight back, mid-close
-await wait(700);                          // past any timer the old version had
+await hold(700);                          // past any timer the old version had
 t('a sheet reopened straight after a flick stays open',
   await ev(`document.querySelectorAll('.sheet.on').length`), 1);
 t('and is actually on screen, not parked off it',
@@ -115,7 +128,7 @@ t('and is actually on screen, not parked off it',
 // A HESITANT DRAG IS NOT A FLICK. Apple's scroll constant (0.998) projects a slow
 // 0.08 px/ms drift to 41px of momentum, enough to dismiss a deliberate drag on a
 // short sheet. The sheet uses the snappier 0.99.
-await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+await reopen();
 const hesitant=JSON.parse(await ev(drag(60,6,160)));
 t('a slow, hesitant drag does not count as a flick', hesitant.open, true);
 

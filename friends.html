@@ -15911,6 +15911,28 @@ function saveNote(id){
   save(); openDetail(id);
   toast(v?'Note saved':'Note cleared');
 }
+// A show with no AniList number can only be sent to a search, because the
+// default address is built from that number. Opening the show is the moment to
+// get it: a lookup in the background, once per show per visit, so it is there
+// before Watch is pressed and the press itself stays inside the gesture.
+const _aniIdAsked=new Set();
+async function learnAniId(a){
+  if(!a||a.aniId||kindOf(a)!=='watch'||_aniIdAsked.has(a.id))return;
+  _aniIdAsked.add(a.id);
+  const typed=a.title;
+  try{
+    const q=`{a:Page(perPage:1){media(search:${JSON.stringify(typed)},type:ANIME){id idMal title{romaji english native}}}}`;
+    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})});
+    const d=await r.json();
+    const m=(d&&d.data&&d.data.a&&d.data.a.media||[])[0];
+    if(!m||a.aniId)return;
+    const names=[m.title&&m.title.english,m.title&&m.title.romaji,m.title&&m.title.native].filter(Boolean);
+    if(!names.some(n=>titleLooksRight(n,typed)))return;   // a lead is not an answer
+    a.aniId=m.id; if(m.idMal&&!a.malId)a.malId=m.idMal;
+    try{rememberNames(a,names);}catch(e){}
+    try{save();}catch(e){}
+  }catch(e){}
+}
 function openDetail(id){
   return _openDetailReal(id);
 }
@@ -15920,6 +15942,7 @@ function _openDetailReal(id){
   detailId=id;
   const it=anime.find(a=>a.id===id);setAmbient(it?titleAccent(it):'');
   try{hydrateOne(it);}catch(e){}   // pull this title's offloaded art on demand
+  try{learnAniId(it);}catch(e){}   // so Watch has its address by the time it is pressed
   renderDetail();
   const sh=document.getElementById('detailSheet');if(sh)sh.scrollTop=0;
   openSheet('detailSheet');

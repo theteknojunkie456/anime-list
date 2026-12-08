@@ -9429,12 +9429,14 @@ function wipeLine(){
   const ago=d.emptyAt?relTime(d.emptyAt):'';
   return where+' · '+keeps+(listInIDB()?' · list in the large store':'')+' · '+(d.emptyN?('opened empty '+d.emptyN+(d.emptyN===1?' time':' times')+', last '+ago):'never opened empty');
 }
-function copyWipeInfo(){
+async function copyWipeInfo(){
   const d=bootDiag()||{};
+  let idbN=-2,idbDirty=null; try{const r=await Promise.race([idbGet(IDB_LIST_KEY),new Promise(res=>setTimeout(()=>res('__slow__'),3000))]); if(r==='__slow__')idbN=-3; else if(!r)idbN=0; else{const p=JSON.parse(r);idbN=Array.isArray(p)?p.length:-1;}}catch(e){idbN=-4;}
+  try{idbDirty=!!(await Promise.race([idbGet(IDB_DIRTY_KEY),new Promise(res=>setTimeout(()=>res(null),1500))]));}catch(e){}
   let big=[],total=0;
   try{ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const n=(localStorage.getItem(k)||'').length;total+=n;big.push([k,n]);}
        big.sort((a,b)=>b[1]-a[1]); big=big.slice(0,8).map(x=>x[0]+':'+Math.round(x[1]/1024)+'k'); }catch(e){}
-  const txt=JSON.stringify(Object.assign({v:RELEASE.v,ua:navigator.userAgent,standalone:standaloneNow(),listHome:listInIDB()?'idb':'local',lsKB:Math.round(total/1024),lsTop:big},d));
+  const txt=JSON.stringify(Object.assign({v:RELEASE.v,ua:navigator.userAgent,standalone:standaloneNow(),listHome:listInIDB()?'idb':'local',memN:(()=>{try{return realList().length;}catch(e){return -1;}})(),untrusted:!!listUntrusted,locked:!!appLocked,idbN,idbDirty,code:!!syncCode(),log:(()=>{try{return allProblems().slice(-6).map(x=>(x.k||'')+':'+(x.m||'').slice(0,70));}catch(e){return [];}})(),lsKB:Math.round(total/1024),lsTop:big},d));
   try{navigator.clipboard.writeText(txt).then(()=>toast('Copied. Paste it to whoever is fixing this'),()=>toast(wipeLine()));}catch(e){toast(wipeLine());}
 }
 // iCloud Keychain is the one store a wiped origin cannot take. A form the browser
@@ -30711,6 +30713,17 @@ try{if(pendingKit())setTimeout(()=>{try{kitWelcome();}catch(e){}},1200);}catch{}
 // may still have it. Late enough not to race the normal boot, early enough that
 // nobody has started retyping anything.
 try{ if(listInIDB())restoreFromIDB(); }catch(e){}      // the list's home: read it now, not after a pause
+// IndexedDB on a phone is not always ready the instant the app is: a read that
+// fails or never answers at launch would leave an empty list on screen with the
+// real one sitting untouched in the store. So it is asked again, and if it still
+// has not come the app says that, not "you have no shows".
+try{ if(listInIDB()){
+  [600,2000,5000,10000].forEach(ms=>setTimeout(()=>{try{ if(listInIDB()&&listUntrusted&&!appLocked)restoreFromIDB(); }catch(e){}},ms));
+  setTimeout(()=>{try{ if(listInIDB()&&listUntrusted&&!appLocked){
+    logProblem('storage','the list did not load from the on-device store','still waiting after 12s');
+    toast('Your list is still loading from this phone\u2019s storage. Close the app fully and open it again if it does not appear.',8);
+  } }catch(e){}},12000);
+} }catch(e){}
 try{setTimeout(()=>{try{recoverFromMirror();}catch(e){}},1200);}catch(e){}
 // The stuck state this fixes: the newest list is in IndexedDB only, and the old
 // copy is still filling localStorage. A save walks the ladder and, if the list

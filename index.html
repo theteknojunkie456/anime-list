@@ -2,7 +2,7 @@
 <html lang="en" data-art="cinematic">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <!-- NOT black-translucent: it shifts the standalone viewport up by the status-bar
@@ -156,6 +156,21 @@
 [data-theme=chopper]{--aFg:#140b06;--bg:#0c080f;--bg2:#150f1c;--bg3:#1c1428;--bg4:#231934;--bg5:#2a1e40;--b1:rgba(214,72,114,0.07);--b2:rgba(214,72,114,0.14);--b3:rgba(214,72,114,0.26);--t1:#fceef6;--t2:#d1a7c1;--t3:#ad7ba2;--a:#d84872;--a2:#f87098;--ag:rgba(216,72,114,0.13);--glow:rgba(216,72,114,0.24);--fin:#60d4a0;--finbg:rgba(96,212,160,0.11);--wat:#f5a040;--watbg:rgba(245,160,64,0.11);--pln:#7ab4f5;--plnbg:rgba(122,180,245,0.11);--topgrad:linear-gradient(180deg,#1a0610 0%,#0c080f 100%);}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{height:100%;overscroll-behavior-y:none;}
+/* THE PHONE LAYER.
+   user-scalable=no used to sit in the viewport tag, and it was there for one
+   reason: iOS zooms the page when you focus a field smaller than 16px and never
+   zooms back, so every tap into search left the layout cropped and adrift.
+   Forbidding zoom hid that and took pinch-to-zoom from anyone who needs it.
+   Sixteen pixels on a coarse pointer fixes the cause, so the ban is gone.
+   Only on a coarse pointer: the design's own sizes stand on a desktop. */
+html{-webkit-text-size-adjust:100%;}
+@media (pointer:coarse){
+  input,textarea,select{font-size:16px;}
+}
+/* A tap that waits to see whether a second one is coming reads as lag even when
+   nothing is slow. This says these never double-tap-zoom, so the press lands at
+   once. */
+button,a,[role=button],.chip,.fchip,.src-chip{touch-action:manipulation;}
 body{
   font-family:var(--fb);background:var(--bg);color:var(--t1);
   -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;
@@ -721,7 +736,8 @@ button{transition:transform .12s ease,background .16s ease,border-color .16s eas
 [data-retro] .sheet-handle,[data-retro] .ct-tgl-track,[data-retro] .hl-sw,
 [data-retro] .call-person,[data-retro] .sv-store-track,[data-retro] .sv-store-fill{
   border-radius:2px;
-}
+}.kseg::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;}
+
 /* A card title at 13px was asking an 8px face for a size it does not have, which
    is why the text was soft and the truncation "…" collapsed into a bar that read
    as an underscore. 16px is two whole pixels per pixel: the letters land on the
@@ -1354,7 +1370,7 @@ button{transition:transform .12s ease,background .16s ease,border-color .16s eas
 .acc-row{display:grid;grid-template-columns:repeat(5,auto);gap:9px;justify-content:start;align-items:center;}
 .acc-sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;background:var(--sw,var(--bg3));
   cursor:pointer;padding:0;position:relative;transition:transform .12s,border-color .15s;}
-.acc-sw:hover{transform:scale(1.08);}
+@media (hover:hover) and (pointer:fine){.acc-sw:hover{transform:scale(1.08);}}
 .acc-sw.on{border-color:var(--t1);box-shadow:0 0 0 3px color-mix(in srgb,var(--t1) 18%,transparent);}
 .acc-none{width:auto;padding:0 13px;border-radius:99px;background:var(--bg3);border:1px solid var(--bn2);
   color:var(--t2);font-size:12px;font-weight:700;}
@@ -2458,7 +2474,8 @@ img[data-fd="in"]{opacity:1;transition:opacity .18s ease-out;}
   background:rgba(8,8,11,.82);border:1px solid rgba(255,255,255,.16);color:#fff;
   font-weight:800;font-size:12px;line-height:1;cursor:pointer;
   opacity:0;transform:translateY(3px);transition:opacity .14s ease,transform .14s ease,background-color .14s;}
-.pcard:hover .pcard-bump,.pcard-bump:focus-visible{opacity:1;transform:none;}
+.pcard-bump:focus-visible{opacity:1;transform:none;}
+@media (hover:hover) and (pointer:fine){.pcard:hover .pcard-bump{opacity:1;transform:none;}}
 .pcard-bump:hover{background:var(--a);border-color:transparent;color:var(--aFg);}
 @media(hover:none){.pcard-bump{opacity:1;transform:none;}}
 [data-retro] .pcard-bump{border-radius:2px;}
@@ -2467,7 +2484,8 @@ img[data-fd="in"]{opacity:1;transition:opacity .18s ease-out;}
   background:rgba(8,8,11,.82);border:1px solid rgba(255,255,255,.16);color:#fff;
   opacity:0;transform:translateY(3px);transition:opacity .14s ease,transform .14s ease,background-color .14s;}
 .pcard-rec .ico{width:14px;height:14px;}
-.pcard:hover .pcard-rec,.pcard-rec:focus-visible{opacity:1;transform:none;}
+.pcard-rec:focus-visible{opacity:1;transform:none;}
+@media (hover:hover) and (pointer:fine){.pcard:hover .pcard-rec{opacity:1;transform:none;}}
 .pcard-rec:hover{background:var(--a);border-color:transparent;color:var(--aFg);}
 @media(hover:none){.pcard-rec{opacity:1;transform:none;}}
 .pcard-seas{position:absolute;bottom:7px;right:7px;display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;padding:3px 7px 3px 6px;border-radius:99px;background:rgba(10,10,14,0.82);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);}
@@ -4413,7 +4431,7 @@ body.v1public [onclick*="readManga"]{display:none!important;}
 .hub-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px 18px 18px;border-radius:18px;
   background:var(--bg3);border:1px solid var(--b1);color:var(--t);text-align:left;cursor:pointer;
   transition:transform .16s cubic-bezier(.2,.8,.3,1),border-color .16s ease,background .16s ease;}
-.hub-card:hover{transform:translateY(-2px);border-color:var(--b3);background:var(--bg4);}
+@media (hover:hover) and (pointer:fine){.hub-card:hover{transform:translateY(-2px);border-color:var(--b3);background:var(--bg4);}}
 .hub-card:active{transform:translateY(0);}
 .hub-ico{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;
   background:color-mix(in srgb,var(--a) 16%,transparent);color:var(--a2);}
@@ -4606,7 +4624,8 @@ body.recsel .pcard{position:relative;}
   background:rgba(8,8,11,.82);border:1px solid rgba(255,255,255,.16);color:#fff;
   opacity:0;transform:translateY(3px);transition:opacity .14s ease,transform .14s ease,background-color .14s;}
 .rec-x .ico{width:14px;height:14px;}
-.rec-card:hover .rec-x,.rec-x:focus-visible{opacity:1;transform:none;}
+.rec-x:focus-visible{opacity:1;transform:none;}
+@media (hover:hover) and (pointer:fine){.rec-card:hover .rec-x{opacity:1;transform:none;}}
 .rec-x:hover{background:var(--a);border-color:transparent;color:var(--aFg);}
 @media(hover:none){.rec-x{opacity:1;transform:none;}}
 .rc-note-x:active{transform:scale(.92);}
@@ -4926,7 +4945,7 @@ body.recsel .pcard{position:relative;}
    the buttons land. Holding the space costs nothing and the row never twitches. */
 .kind-seg{display:flex;gap:2px;flex-shrink:0;min-width:94px;padding:3px;border-radius:14px;background:var(--bg3);border:1px solid var(--bn);}
 .kseg{
-  width:42px;height:40px;border-radius:10px;
+  position:relative;width:42px;height:40px;border-radius:10px;
   display:flex;align-items:center;justify-content:center;
   background:transparent;border:none;color:var(--t3);
   transition:background .16s,color .16s,transform .12s;

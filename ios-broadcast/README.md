@@ -93,11 +93,20 @@ just another client of that room.
 ## The Home Screen widget
 
 `WatchListWidget` is a third target: a WidgetKit extension showing **what you are
-part-way through**. The artwork IS the widget — edge to edge, with a hairline of
-progress along the bottom and nothing else over it. Small uses the cover, medium
-uses the show's banner art (a portrait cover cropped to a 2:1 tile is a band
-across somebody's chin), and the lock-screen rectangle falls back to type,
-because the system draws that one as a vibrant stencil.
+on and what comes after it**. The artwork does the recognising and three facts go
+with it: the title, the episode that is next, and a bar for how far in you are.
+
+- **Small**: the cover edge to edge, the facts over the bottom of it.
+- **Medium**: the cover as a poster, the facts beside it, then the next two shows
+  (or the next airing countdown when there is only one).
+- **Large**: the lead show as wide art with the facts over it, then up to three
+  more as rows with their own thumbnails and bars. Rows open their own show.
+- **Lock screen**: type only, because the system draws that as a vibrant stencil.
+
+What is drawn lives in `Widget/WidgetViews.swift`, plain SwiftUI on one scale
+(type 11/13/15/17, space 4/8/12/16, the accent only on progress). Because it has
+no WidgetKit or UIKit in it, `tools/widget-render/run.sh <art dir> <out dir>`
+renders every size to PNG on a Mac. Look at that sheet before installing.
 
 **It computes nothing.** A widget is a separate process that runs at moments iOS
 picks, usually while the app is closed, and it cannot reach the web view or its

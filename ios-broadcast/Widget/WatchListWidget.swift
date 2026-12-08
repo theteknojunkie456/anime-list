@@ -5,13 +5,11 @@ import UIKit
 // ─────────────────────────────────────────────────────────────────────────────
 // The Home Screen widget.
 //
-// THE ARTWORK IS THE WIDGET. Not a card with a poster in it — the poster, edge
-// to edge, with the one piece of information that is not already in the picture
-// laid over the bottom of it: how far through you are. The first version had a
-// caps label, a title, an episode line, a scrim and a progress pill stacked on
-// top of the art, which is a dashboard tile wearing a poster and looks like
-// every generated widget ever shipped. A Home Screen is already a grid of
-// artwork; this belongs to that grid rather than sitting on top of it.
+// The artwork does the recognising; three facts go with it in the system's own
+// type: what it is, which episode is next, and how far in you are. The version
+// before this was the cover and a hairline and nothing else, which is a second
+// app icon rather than a widget (his words, 2026-12-08: the ones we have are
+// bad). Small is one show, medium adds what comes after it, large is the queue.
 //
 // It computes nothing. Everything here was decided by the web app and written
 // into the App Group container by the shell (see WidgetShared / WidgetBridge),
@@ -66,117 +64,56 @@ struct UpNextWidget: Widget {
             UpNextView(entry: entry)
         }
         .configurationDisplayName("Up next")
-        .description("The show you are part-way through, and how far through you are.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
-        // Without this the artwork fills the tile but everything drawn ON it is
-        // inset by the system's 16pt content margin — so the hairline meant to
-        // sit along the bottom edge floats above it with gaps at both sides.
+        .description("The show you are on, the episode that is next, and what comes after it.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        // The views carry their own 16pt margin (WLMetric.margin) so the large
+        // size can run its lead artwork to the edges; with the system's margin
+        // left on as well, everything would be inset twice.
         .contentMarginsDisabled()
     }
 }
 
 // ─── the view ────────────────────────────────────────────────────────────────
+// What is drawn lives in WidgetViews.swift, which is plain SwiftUI so the same
+// views can be rendered to a picture on a Mac and looked at. This file is the
+// part only a widget can do: pick by family, declare the background, take taps.
 
 struct UpNextView: View {
     @Environment(\.widgetFamily) var family
     let entry: WLEntry
     var snap: WLSnapshot { entry.snap }
     var top: WLUpNext? { snap.up.first }
+    private let art: WLArtLoader = { id, wide in
+        WLArt.image(id, wide: wide).map { Image(uiImage: $0) }
+    }
 
     var body: some View {
         if isAccessory {
             InlineCard(snap: snap).wlAccessoryContainer()
         } else if let top {
-            ArtCard(item: top, theme: snap.theme, wide: family == .systemMedium)
+            switch family {
+            case .systemMedium:
+                WLMediumContent(snap: snap, art: art)
+                    .wlArtBackground { snap.theme.color(\.bg) }
+                    .widgetURL(top.link)
+            case .systemLarge:
+                WLLargeContent(snap: snap, art: art)
+                    .wlArtBackground { snap.theme.color(\.bg) }
+                    .widgetURL(top.link)
+            default:
+                WLSmallContent(item: top, theme: snap.theme)
+                    .wlArtBackground { WLSmallBackground(item: top, theme: snap.theme, art: art) }
+                    .widgetURL(top.link)
+            }
         } else {
-            Empty(snap: snap)
+            WLEmptyContent(snap: snap)
+                .wlArtBackground { snap.theme.color(\.bg) }
+                .widgetURL(WLUpNext.home)
         }
     }
 
     private var isAccessory: Bool {
         family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
-    }
-}
-
-/// Artwork, edge to edge, and a hairline of progress across the bottom.
-///
-/// The bar carries its own dark track rather than sitting on a gradient over
-/// the picture: a track is three and a half points of the artwork given up, a
-/// scrim is a third of it dimmed. Over a bright cover the track is what makes
-/// the accent readable, and it is the smallest thing that does.
-private struct ArtCard: View {
-    let item: WLUpNext
-    let theme: WLTheme
-    let wide: Bool
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            if item.progress > 0 { ProgressStrip(value: item.progress, tint: theme.color(\.a)) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .wlArtBackground { Art(item: item, theme: theme, wide: wide) }
-        .widgetURL(item.link)
-    }
-}
-
-private struct Art: View {
-    let item: WLUpNext
-    let theme: WLTheme
-    let wide: Bool
-
-    var body: some View {
-        // A portrait cover cropped to a medium widget is a band across
-        // somebody's chin, so the wide size prefers the art that was drawn
-        // wide and only falls back to the cover when a title has none.
-        if let img = WLArt.image(item.id, wide: wide) {
-            Image(uiImage: img).resizable().scaledToFill()
-        } else if let cover = WLArt.image(item.id, wide: false) {
-            // The fallback IS that band, and a centred crop takes the worst part
-            // of it: a 2:3 cover filled into a 2:1 tile shows the middle third,
-            // which on a cover is the gap between a face and the title type.
-            // Anchored to the top it keeps whoever the cover is of. Only the
-            // wide size reaches here — the small one asked for the cover first.
-            Image(uiImage: cover).resizable().scaledToFill()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        } else {
-            NoArt(item: item, theme: theme)
-        }
-    }
-}
-
-/// A title with no artwork cannot be a picture, so it stops pretending and
-/// becomes type on the app's own ground — quiet, not a coloured rectangle.
-private struct NoArt: View {
-    let item: WLUpNext
-    let theme: WLTheme
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            theme.color(\.bg)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title)
-                    .font(.system(size: 15, weight: .bold)).lineLimit(3)
-                    .foregroundColor(theme.color(\.t1))
-                Text(item.epLine)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(theme.color(\.t2))
-            }
-            .padding(14)
-            .padding(.bottom, 4)
-        }
-    }
-}
-
-private struct ProgressStrip: View {
-    let value: Double
-    let tint: Color
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Color.black.opacity(0.5)
-                tint.frame(width: max(2, geo.size.width * value))
-            }
-        }
-        .frame(height: 3.5)
     }
 }
 
@@ -189,17 +126,17 @@ private struct InlineCard: View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Up next").font(.system(size: 11, weight: .semibold)).wlAccentable()
             if let top = snap.up.first {
-                Text(top.title).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                Text(top.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                 // Only when the countdown belongs to the title above it. Stacked
                 // otherwise, the two lines are about two different shows and read
                 // as one sentence about the first.
                 if let air = snap.air, air.title == top.title {
-                    AirLine(air: air, withTitle: false).font(.system(size: 11)).lineLimit(1)
+                    WLAirLine(air: air, withTitle: false).font(.system(size: 11)).lineLimit(1)
                 } else {
                     Text(top.epLine).font(.system(size: 11)).lineLimit(1)
                 }
             } else {
-                Text("Nothing on the go").font(.system(size: 14, weight: .bold)).lineLimit(1)
+                Text("Nothing on the go").font(.system(size: 15, weight: .semibold)).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,88 +147,12 @@ private struct InlineCard: View {
     }
 }
 
-private struct Empty: View {
-    let snap: WLSnapshot
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Nothing on the go")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundColor(snap.theme.color(\.t1))
-            Text(snap.at == 0 ? "Open WatchList once and this fills in."
-                              : "Start something and it shows up here.")
-                .font(.system(size: 11))
-                .foregroundColor(snap.theme.color(\.t2))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .padding(14)
-        .wlArtBackground { snap.theme.color(\.bg) }
-        .widgetURL(WLUpNext.home)
-    }
-}
-
-/// The countdown has to TICK. Built as a string it freezes until the next
-/// timeline entry — an hour away — so "in 4 hr" would still say four hours at a
-/// quarter to, which is worse than saying nothing. `Text(_:style: .relative)` is
-/// redrawn by the system without spending one of the day's reloads, which is the
-/// only way to say "soon" honestly and cheaply at once.
-///
-/// It names the show, too: the episode being counted down is often not the title
-/// at the top of the widget, and an unattributed "Ep 12 in 3 hr" is a riddle.
-private struct AirLine: View {
-    let air: WLAir
-    let withTitle: Bool
-    var body: some View {
-        let who = (withTitle && !air.title.isEmpty) ? air.title + " " : ""
-        if air.isOut {
-            Text("\(who)\(air.epName) is out")
-        } else {
-            Text("\(who)\(air.epName) in ") + Text(air.when, style: .relative)
-        }
-    }
-}
-
 // ─── small plumbing ──────────────────────────────────────────────────────────
 
 enum WLArt {
     static func image(_ id: String, wide: Bool) -> UIImage? {
         guard let u = WidgetShare.artURL(id, wide: wide), let d = try? Data(contentsOf: u) else { return nil }
         return UIImage(data: d)
-    }
-}
-
-extension WLUpNext {
-    static let home = URL(string: "watchlist://home")!
-    var link: URL { URL(string: "watchlist://title/\(id)") ?? Self.home }
-    /// Episodes finished over episodes there are. `ep` is the one to WATCH, so
-    /// the one before it is the last one done.
-    var progress: Double {
-        guard total > 0, ep > 0 else { return 0 }
-        return min(1, Double(ep - 1) / Double(total))
-    }
-    var epLine: String { total > 0 ? "Ep \(ep) of \(total)" : "Ep \(ep)" }
-    var epShort: String { "Ep \(ep)" }
-}
-
-extension WLAir {
-    var when: Date { Date(timeIntervalSince1970: at) }
-    var epName: String { ep > 0 ? "Ep \(ep)" : "Next ep" }
-    var isOut: Bool { when <= Date() }
-}
-
-extension WLTheme {
-    func color(_ k: KeyPath<WLTheme, String>) -> Color { Color(hex: self[keyPath: k]) }
-}
-
-extension Color {
-    init(hex: String) {
-        var s = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
-        if s.count == 3 { s = s.map { "\($0)\($0)" }.joined() }
-        let v = UInt64(s, radix: 16) ?? 0
-        self.init(.sRGB,
-                  red: Double((v >> 16) & 0xff) / 255,
-                  green: Double((v >> 8) & 0xff) / 255,
-                  blue: Double(v & 0xff) / 255,
-                  opacity: 1)
     }
 }
 
@@ -309,18 +170,4 @@ extension View {
         containerBackground(for: .widget) { Color.clear }
     }
     func wlAccentable() -> some View { widgetAccentable() }
-}
-
-extension WLSnapshot {
-    /// What the widget gallery shows before anyone has installed it. Real-looking
-    /// but obviously not yours.
-    static var sample: WLSnapshot {
-        var s = WLSnapshot()
-        s.watching = 4
-        s.up = [WLUpNext(id: "s1", title: "Frieren", ep: 12, total: 28),
-                WLUpNext(id: "s2", title: "Vinland Saga", ep: 4, total: 24),
-                WLUpNext(id: "s3", title: "Dandadan", ep: 7, total: 12)]
-        s.air = WLAir(title: "Frieren", at: Date().addingTimeInterval(5400).timeIntervalSince1970, ep: 13)
-        return s
-    }
 }

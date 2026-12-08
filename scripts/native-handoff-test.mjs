@@ -83,7 +83,7 @@ const cmd=(m,p={})=>new Promise(r=>{const i=++id;
   const bare=await ev(`(async()=>{window.__sent=[];
     try{localStorage.removeItem('stream_src');}catch(e){}
     const old=document.getElementById('launchFX'); if(old)old.remove();
-    addCustomService('Miruro','https://www.miruro.tv/watch/{slug}?ep={ep}');
+    addCustomService('Anistream','https://anistream.one/watch/{slug}-{anilistid}-episode-{ep}');
     anime.push({id:'b1',title:'Blue Box Season 2',status:'watching',kind:'watch',
                 ep:0,epTotal:12,aniId:171018,epTried:1,upd:Date.now()});
     const _f=window.fetch; window.fetch=()=>Promise.reject(new Error('offline'));

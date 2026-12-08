@@ -87,9 +87,9 @@ t('an ordinary slug-and-episode address is read as before',
 t('a show with an AniList id goes straight to its episode on the default',
   await ev(`customServiceURL(DEFAULT_SRC,${BLUE},3)`),
   'https://anistream.one/watch/blue-box-171018-episode-1');
-t('a title typed in by hand has no id yet, so it gets a search, not a blank',
+t('a title typed in by hand has no id yet, so it gets the site, not a broken address',
   await ev(`customServiceURL(DEFAULT_SRC,{id:'t',title:'Dandadan',kind:'watch',status:'watching',ep:0},1)`),
-  'https://www.miruro.tv/search?query=dandadan&sort=-popularity');
+  'https://anistream.one/');
 t('and nobody else\u2019s source is rewritten: theirs gets its own front page',
   await ev(`customServiceURL({name:'Theirs',url:'https://theirs.test/watch/{anilistid}'},{id:'t',title:'X',kind:'watch'},1)`),
   'https://theirs.test/');

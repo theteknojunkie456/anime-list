@@ -21315,7 +21315,9 @@ function closeStats(){const v=document.getElementById('statsView');if(v)v.classL
 //
 // This list is not a blocklist and must never become one: the only thing that
 // belongs in it is a site confirmed gone.
-const RETIRED_SRC=[/(^|\.)anineko\.[a-z]+$/i];
+// Miruro addresses a show by an id of its own, so all it could ever open was a search or
+// a 404. Retired on every build; a saved Miruro address is ignored like any dead site.
+const RETIRED_SRC=[/(^|\.)anineko\.[a-z]+$/i,/(^|\.)miruro\.[a-z]+$/i];
 function isRetiredSrc(u){try{return RETIRED_SRC.some(r=>r.test(new URL(String(u)).hostname));}catch(e){return false;}}
 function streamSource(){
   try{
@@ -22808,6 +22810,10 @@ function freeDefault(){
   // Everything built-in is hidden. Fall to a site they added; if there's none,
   // return nothing rather than quietly reinstating a preset they rejected —
   // Watch then asks them to pick, which is the honest outcome.
+  // On the web build the shipped default comes BEFORE a site somebody once added:
+  // an added site that addresses shows by an id of its own (Miruro, Reanime) can
+  // only reach a search or a dead page, and was winning just by being first.
+  if(V1_PUBLIC){const net0=netSources().filter(s=>!isHiddenSrc(s.name))[0];if(net0)return {name:net0.name,url:net0.url};}
   const mine=customServices().filter(x=>!hiddenSrc().includes(srcKey(x.name)))[0];
   if(mine)return {name:mine.name,url:mine.url};
   // AND THE ONE EVERY WEB DEVICE ALREADY HAS. routeFree() opens netSources()[0]
@@ -23191,7 +23197,7 @@ function seedHiddenDefaults(){
   }catch{}
 }
 const CS_KEY='custom_services';
-function customServices(){try{const v=JSON.parse(localStorage.getItem(CS_KEY)||'[]');return Array.isArray(v)?v.filter(s=>s&&s.name&&s.url):[];}catch{return[];}}
+function customServices(){try{const v=JSON.parse(localStorage.getItem(CS_KEY)||'[]');return Array.isArray(v)?v.filter(s=>s&&s.name&&s.url&&!isRetiredSrc(s.url)):[];}catch{return[];}}
 function writeCustomServices(list){try{localStorage.setItem(CS_KEY,JSON.stringify(list));}catch{}}
 // tving.com → "Tving", www.u-next.jp → "U-next". Good enough that nobody has to
 // think about it, and the field stays editable for the cases it gets wrong.
@@ -24207,7 +24213,6 @@ const SITE_RULES=[
   // Turnstile blocks every way of checking from here). It wants `+` between the
   // words rather than %20, which is what {queryplus} produces, and sorting by
   // popularity puts the show somebody is actually looking for first.
-  [/(^|\.)miruro\.[a-z]+$/,        'https://{host}/search?query={queryplus}&sort=-popularity'],
   [/(^|\.)pluto\.tv$/,             'https://pluto.tv/en/search/details?query={title}'],
   [/(^|\.)plex\.tv$/,              'https://watch.plex.tv/search?query={title}'],
   [/(^|\.)bilibili\.tv$/,          'https://www.bilibili.tv/en/search?keyword={title}'],
@@ -24587,10 +24592,8 @@ function customServiceURL(s,a){
   if(/\{(anilistid|malid)\}/i.test(s.url)){
     const need=/\{anilistid\}/i.test(s.url)?!a.aniId:!a.malId;
     if(need){
-      // The shipped default has somewhere better to send it than a front page:
-      // a search by title, which is what a typed entry reached before the
-      // default addressed shows by id. Anybody else's source gets its front page.
-      if(s.url===DEFAULT_SRC.url)return fillSourceTokens('https://www.miruro.tv/search?query={queryplus}&sort=-popularity',a,watchEpisode(a)||1);
+      // The front page of the site: opening the show's page already looks the number up,
+      // so this is only a show that has not been matched to the database yet.
       try{return new URL(s.url.replace(/\{[^}]+\}/g,'x')).origin+'/';}catch(e){}
     }
   }
@@ -26832,6 +26835,8 @@ function renderSource(){
       <button class="src-tab${tab==='read'?' on':''}" onclick="setSrcTab('read')">${icon('book')} Reading</button>
     </div>`;
   if(tab==='read'){box.innerHTML=tabs+readSourceHTML(rcustom);try{if(scroller)scroller.scrollTop=prevScroll;}catch{}return;}
+  // The web build has one question and two answers: Anistream, or a site of your own.
+  if(V1_PUBLIC){box.innerHTML=tabs+webSourceHTML(host);try{if(scroller)scroller.scrollTop=prevScroll;}catch{}try{restoreSrcDraft();}catch(e){}return;}
   // A newcomer used to meet the ADVANCED path first: a big "paste your site's
   // address" card, before anything said that Watch already works. That reads as
   // a setup screen you have to get through, when in fact there is nothing to do.
@@ -26964,6 +26969,42 @@ function saveReadSource(){
   const v=normSrc(document.getElementById('rsrcCustom').value);
   if(v && !/^https?:\/\//i.test(v)){toast('That doesn’t look like a website address');return;}
   setReadSource(v);
+}
+// SOURCES ON THE WEB BUILD.
+// The full screen (presets, hidden lists, "ask me each time", in-app play) is the
+// official app's. Here there is a default that reaches the episode for every show,
+// and the one thing worth changing it for: a site you would rather use, taught by
+// pasting one of its episode links.
+function webSourceHTML(host){
+  const cur=streamSource();
+  const mine=!!(cur&&!isRetiredSrc(cur));
+  const def=netSources()[0]||DEFAULT_SRC;
+  return `
+    <div class="dt-label">${icon('play')} When you tap Watch</div>
+    <div class="src-choice${!mine?' on':''}">
+      <button class="src-choice-top" onclick="setSource('')">
+        <span class="src-mark"></span>
+        <span class="src-choice-txt">
+          <span class="src-name">${escH(def.name)}</span>
+          <span class="src-sub">Opens the episode you tap, ${escH(handoffWord())}</span>
+        </span>
+      </button>
+    </div>
+    <div class="src-choice${mine?' on':''}">
+      <button class="src-choice-top" onclick="openOwnSource()">
+        <span class="src-mark"></span>
+        <span class="src-choice-txt">
+          <span class="src-name">Your own site</span>
+          <span class="src-sub">${mine?escH(host(cur)):'Paste one episode link from it'}</span>
+        </span>
+      </button>
+      <div class="src-choice-body src-own">
+        <p class="ai-desc" style="margin:9px 0 11px;font-size:13px">Open the site, start any episode, and paste that page's address. WatchList works out how the site builds its links and every show follows.</p>
+        <textarea class="ai-prompt-in urlin" rows="2" id="srcQuickIn" placeholder="paste an episode's address" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" oninput="quickSetup()"></textarea>
+        <div id="srcQuickOut" class="src-quick-out" style="display:none"></div>
+      </div>
+    </div>
+    ${linkPreviewHTML()}`;
 }
 function setSource(v){
   if(v&&!/^https?:\/\//i.test(String(v).trim())){toast('That doesn\u2019t look like a website address');return;}

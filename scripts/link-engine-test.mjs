@@ -60,14 +60,14 @@ if(!await until('the app to boot',`typeof anime!=='undefined' && typeof readLink
 // The episode hides in a different place on every site, and the show's name is
 // mixed in with ids, structure words and sub/dub noise.
 console.log('\n  reading an address:');
-const HIS='https://www.miruro.tv/watch/3J1PRGc6WENNcoFCyipt8lTzWkLjYRwG/dragon-ball-super-beerus?ep=9&audio=sub';
+const HIS='https://www.opaque-site.test/watch/3J1PRGc6WENNcoFCyipt8lTzWkLjYRwG/dragon-ball-super-beerus?ep=9&audio=sub';
 for(const [url,want] of [
-  [HIS,                                                          {host:'miruro.tv',ep:9,title:'dragon ball super beerus'}],
+  [HIS,                                                          {host:'opaque-site.test',ep:9,title:'dragon ball super beerus'}],
   // His second real link, 2026-12-07. Same site, different show: the shape holds
   // (opaque id, the site's own name for the show, the episode in the query), and
   // the audio choice rides along to every later episode.
-  ['https://www.miruro.tv/watch/DlRBmYglhr_EA9RijDFnuQ20sg5uNmkI/aoashi-season-2?ep=10&audio=sub',
-                                                                  {host:'miruro.tv',ep:10,title:'aoashi season 2'}],
+  ['https://www.opaque-site.test/watch/DlRBmYglhr_EA9RijDFnuQ20sg5uNmkI/aoashi-season-2?ep=10&audio=sub',
+                                                                  {host:'opaque-site.test',ep:10,title:'aoashi season 2'}],
   ['https://hianime.to/watch/naruto-shippuden-355?ep=120',        {host:'hianime.to',ep:120,title:'naruto shippuden 355'}],
   ['https://some.tv/anime/one-piece/episode-1050',                {host:'some.tv',ep:1050,title:'one piece'}],
   ['https://a.co/watch/bleach-tybw?episode=3',                    {host:'a.co',ep:3,title:'bleach tybw'}],
@@ -98,7 +98,7 @@ t('punctuation and subtitles do not break it',
 // not a different show.
 t('a season in the address still finds the show on the list',
   await ev(`(()=>{anime.push({id:'m4',kind:'watch',status:'watching',title:'Aoashi',aniId:146065,ep:4,epTotal:24,upd:1});
-     const m=matchListTitle(readLink('https://www.miruro.tv/watch/DlRBmYglhr_EA9RijDFnuQ20sg5uNmkI/aoashi-season-2?ep=10&audio=sub').titleGuess);
+     const m=matchListTitle(readLink('https://www.opaque-site.test/watch/DlRBmYglhr_EA9RijDFnuQ20sg5uNmkI/aoashi-season-2?ep=10&audio=sub').titleGuess);
      return m&&m.item&&m.item.title;})()`), 'Aoashi');
 t('a show that is not on the list matches nothing',
   await ev(`matchListTitle('chainsaw man')===null`), true);
@@ -115,8 +115,8 @@ await wait(400);
 // baked into it -- subtitled, dubbed, a particular server -- is carried into
 // every episode after it instead of being reset to the site's default.
 t('the site is added as a source, with the episode and their own choices in it',
-  await ev(`(customServices().find(s=>/miruro/i.test(s.url))||{}).url`),
-  'https://www.miruro.tv/watch/{slug}?ep={ep}&audio=sub');
+  await ev(`(customServices().find(s=>/opaque-site/i.test(s.url))||{}).url`),
+  'https://www.opaque-site.test/watch/{slug}?ep={ep}&audio=sub');
 t('what the site calls this show is remembered',
   await ev(`(anime.find(a=>a.id==='m1')||{}).srcSlug`),
   '3J1PRGc6WENNcoFCyipt8lTzWkLjYRwG/dragon-ball-super-beerus');
@@ -124,20 +124,20 @@ t('and it offers the episode the link was on',
   await ev(`(()=>{const b=document.getElementById('markWatched');
      return b&&b.classList.contains('on')&&/Ep 9/.test(b.querySelector('.mw-txt').innerHTML);})()`), true);
 t('so the NEXT episode of it is exact, not a guess',
-  await ev(`(()=>{const s=customServices().find(x=>/miruro/i.test(x.url));
+  await ev(`(()=>{const s=customServices().find(x=>/opaque-site/i.test(x.url));
      return customServiceURL(s,{...anime.find(a=>a.id==='m1'),ep:9});})()`),
-  'https://www.miruro.tv/watch/3J1PRGc6WENNcoFCyipt8lTzWkLjYRwG/dragon-ball-super-beerus?ep=10&audio=sub');
+  'https://www.opaque-site.test/watch/3J1PRGc6WENNcoFCyipt8lTzWkLjYRwG/dragon-ball-super-beerus?ep=10&audio=sub');
 // The part that stops a confident 404: a show this site has never been seen to
-// name cannot have its address guessed, so it goes through the site's search.
-t('a show the site has not named goes to its search instead',
-  await ev(`(()=>{const s=customServices().find(x=>/miruro/i.test(x.url));
+// name cannot have its address guessed, so it does not get one built for it.
+t('a show the site has not named is not sent to a guessed address',
+  await ev(`(()=>{const s=customServices().find(x=>/opaque-site/i.test(x.url));
      const u=customServiceURL(s,anime.find(a=>a.id==='m2'));
-     return u.indexOf('/search?query=')>=0 && /blue/i.test(decodeURIComponent(u));})()`), true);
+     return !/dragon-ball|beerus/i.test(u) && u.indexOf('opaque-site.test')>=0;})()`), true);
 
 // ── THE CASE HE NAMED: THEY WATCHED SOMETHING ELSE ──────────────────────────
 console.log('\n  something that is not on the list at all:');
 await ev(`hideMarkWatched();`);
-await ev(`adoptLink('https://www.miruro.tv/watch/ZZq1aa2b3c4d5e6f7g8h9i0j/chainsaw-man?ep=4')`);
+await ev(`adoptLink('https://www.opaque-site.test/watch/ZZq1aa2b3c4d5e6f7g8h9i0j/chainsaw-man?ep=4')`);
 await wait(400);
 t('it offers to start tracking it, at the episode they reached',
   await ev(`(()=>{const b=document.getElementById('markWatched');const h=b?b.querySelector('.mw-txt').innerHTML:'';
@@ -153,7 +153,7 @@ t('which lands on the show, not on a dead address',
   await ev(`(()=>{const a=anime.find(a=>a.id==='m3');
      const u=customServiceURL(netSources()[0],a);
      // a show with no AniList id is sent to a search instead of a blank in the address
-     if(!a.aniId)return u.indexOf('miruro')>=0&&/frieren/i.test(decodeURIComponent(u));
+     if(!a.aniId)return u==='https://anistream.one/';
      return u.indexOf('anistream')>=0&&/frieren/i.test(decodeURIComponent(u))&&u.indexOf('--')<0;})()`), true);
 t('anything he publishes later wins over it, with no new build',
   await ev(`(()=>{localStorage.setItem('admin_sources',JSON.stringify([{name:'His pick',url:'https://x.tv/s?q={title}'}]));

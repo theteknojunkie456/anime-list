@@ -220,8 +220,8 @@ t('a site that is still there is left exactly alone',
 // It is the right place to go and the app never said so.
 t('landing on a site\u2019s search says why, and what fixes it',
   await ev(`(()=>{ const a=anime[0];
-    const u=fillSourceTokens(siteRuleFor('https://www.miruro.tv/'),a,1);
-    return {search:wentToSearch(a,u), episode:wentToSearch(a,'https://www.miruro.tv/watch/abc?ep=1')};})()`),
+    const u=fillSourceTokens(siteRuleFor('https://hianime.to/'),a,1);
+    return {search:wentToSearch(a,u), episode:wentToSearch(a,'https://hianime.to/watch/abc?ep=1')};})()`),
   {search:true,episode:false});
 
 // "i need the episode, not the search bruh" + "the history should save".
@@ -238,10 +238,14 @@ t('coming back from a search asks for the address instead of nothing',
   {open:true,btn:'Paste',asks:true});
 t('and once pinned, Watch opens that show’s own address, episode and all',
   await ev(`(()=>{ const a=anime[0]; delete a.srcUrl;
-    pinURL(a,'https://www.miruro.tv/watch/xwihANStirjP8A22XOxxXqqCddztkM7X/'+streamSlug(a.title)+'?ep=1');
+    pinURL(a,'https://www.opaque-site.test/watch/xwihANStirjP8A22XOxxXqqCddztkM7X/'+streamSlug(a.title)+'?ep=1');
     const u=(streamURL(a,7)||{}).url||'';
     return {kept:u.indexOf('/watch/xwihANStirjP8A22XOxxXqqCddztkM7X/')>0, ep:/[?&]ep=7$/.test(u)};})()`),
   {kept:true,ep:true});
+t('a pasted Miruro address is not kept: the site is retired',
+  await ev(`(()=>{ const a=anime[0]; const keep=a.srcUrl;
+    pinURL(a,'https://www.miruro.tv/watch/xwihANStirjP8A22XOxxXqqCddztkM7X/x?ep=1');
+    const gone=effectiveSource(a).indexOf('miruro')<0; a.srcUrl=keep; return gone;})()`), true);
 t('a show that already has its address is not asked again',
   await ev(`(()=>{ const a=anime[0]; hideMarkWatched();
     armExternalWatch(a,1,true); settleExternalWatch();

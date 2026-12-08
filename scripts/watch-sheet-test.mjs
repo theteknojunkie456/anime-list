@@ -140,15 +140,13 @@ t('a search on that same site is accepted',
      return _adminSrcDraft.length===1 && /\\{query/.test(_adminSrcDraft[0].url);})()`), true);
 
 
-// The default he set for everyone, as the site itself spells a search. He sent a
-// real one on 2026-12-07 after Cloudflare blocked every attempt to check it from
-// here: /search?query=classroom+of+the+elite+&sort=-popularity
-console.log('\n  the default, for a show the site has not been seen to name:');
-t('it searches the site the way the site searches itself',
-  await ev(`(()=>{const u=customServiceURL({name:'Miruro',url:'https://www.miruro.tv/watch/{slug}?ep={ep}'},
-     {id:'z',title:'Classroom of the Elite',aniId:98659});
-     return u;})()`),
-  'https://www.miruro.tv/search?query=classroom+of+the+elite&sort=-popularity');
+// MIRURO IS RETIRED (2026-12-08, his words: "get rid of miruro completely"). It
+// addresses a show by an id of its own, so all it could open was a search or a 404.
+console.log('\n  miruro, retired:');
+t('a saved Miruro address is treated like a dead site',
+  await ev(`isRetiredSrc('https://www.miruro.tv/watch/tsBNvEVjxHOc9c180Uofl1l8b0FjbExW/bleach?ep=2')`), true);
+t('and so is any of its domains',
+  await ev(`isRetiredSrc('https://miruro.to/search?query=x')`), true);
 
 console.log('\n  a bare domain, no tokens, no key:');
 for (const [host, want] of [['crunchyroll.com','crunchyroll.com/search?q='], ['https://www.netflix.com','netflix.com/search?q='],
@@ -188,7 +186,7 @@ t('it can still be watched',
      HTMLAnchorElement.prototype.click=_c;
      return window.__opened[0]||'nothing opened';
    }catch(e){return 'threw: '+e.message;}})()`),
-  'https://www.miruro.tv/search?query=dandadan&sort=-popularity');
+  'https://anistream.one/');
 t('and a reading entry is still turned away, which is what the message meant',
   await ev(`(async()=>{try{
      anime.push({id:'typed2',kind:'read',status:'reading',title:'Berserk',ep:1,upd:Date.now()});

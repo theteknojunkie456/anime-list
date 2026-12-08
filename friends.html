@@ -20831,6 +20831,8 @@ function renderSettings(){
     {grp:'Accounts you connect'},
     {ic:'refresh',  h:'AniList sync',        p:alConnected()?'On — '+alUser()+' · progress syncs both ways':'Off — connect to sync progress everywhere', go:"openSheet('anilistSheet')"},
     {ic:'sparkles', h:'AI & chat key',       p:getKey()?'On — '+(keyProvider(getKey())||'key')+' connected':(aiBorrowed()?'On — using the key you were lent':'Off — add a free key to unlock chat'), go:"openAIChat()"},
+    {grp:'Streaming'},
+    {ic:'play',     h:'Stream sources',      p:streamSourcesLine(), go:"openSheet('streamSheet')"},
     {grp:'How it looks'},
     {ic:'palette',  h:'Look',                p:'Themes and colours, over your list', go:"startPaint()"},
     {ic:'layers',   h:'Home screen',          p:homeLayoutLine(), go:"openHomeLayout()"},
@@ -27127,6 +27129,57 @@ function storageLine(){
   const b=storeBudget();
   return b?('Up to '+storeBudgetLabel()+' on this device'):'No limit on this device';
 }
+// ─── STREAMING SOURCE CONFIGURATION ─────────────────────────────────────────
+const STREAM_SOURCES=[
+  {id:'gogoanime',name:'GogoAnime',enabled:true,quality:'up to 1080p'},
+  {id:'aniwatch',name:'AniWatch',enabled:true,quality:'up to 1080p'},
+  {id:'9anime',name:'9Anime',enabled:false,quality:'up to 720p'}
+];
+const STREAM_CFG_KEY='wl_stream_cfg';
+function loadStreamCfg(){
+  try{
+    const raw=localStorage.getItem(STREAM_CFG_KEY);
+    if(raw){
+      const cfg=JSON.parse(raw);
+      // Merge saved config with default sources (in case new sources are added)
+      for(const src of STREAM_SOURCES){
+        const saved=cfg.find(c=>c.id===src.id);
+        if(saved)src.enabled=saved.enabled;
+      }
+    }
+  }catch(e){}
+}
+function saveStreamCfg(){
+  try{
+    localStorage.setItem(STREAM_CFG_KEY,JSON.stringify(
+      STREAM_SOURCES.map(s=>({id:s.id,enabled:s.enabled}))
+    ));
+  }catch(e){}
+}
+function streamSourcesLine(){
+  const enabled=STREAM_SOURCES.filter(s=>s.enabled).length;
+  return enabled>0?`${enabled} source${enabled>1?'s':''} active · tap to manage`:'No sources active';
+}
+function openStreamConfig(){ renderStreamUI(); openSheet('streamSheet'); }
+function renderStreamUI(){
+  const box=document.getElementById('streamBox'); if(!box)return;
+  loadStreamCfg();
+  let html='<p class="ai-desc" style="margin:0 0 16px">Pick which sites WatchList uses to find streams. More sources mean better reliability, but some may be slower.</p>';
+  for(const src of STREAM_SOURCES){
+    html+=`<label class="stream-src-row">
+      <input type="checkbox" ${src.enabled?'checked':''} onchange="toggleStreamSource('${src.id}',this.checked)">
+      <span class="stream-src-name">${src.name}</span>
+      <span class="stream-src-qual">${src.quality}</span>
+    </label>`;
+  }
+  html+='<button class="ai-run-btn" style="margin-top:16px;width:100%" onclick="saveStreamCfg();closeAll();toast(\'Streaming sources saved\')">Done</button>';
+  box.innerHTML=html;
+}
+function toggleStreamSource(id,enabled){
+  const src=STREAM_SOURCES.find(s=>s.id===id);
+  if(src)src.enabled=enabled;
+}
+
 function openStorageOptions(){ renderStorageUI(); openSheet('storageSheet'); }
 function renderStorageUI(){
   const box=document.getElementById('storageBox'); if(!box)return;

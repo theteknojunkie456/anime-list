@@ -20898,7 +20898,7 @@ function renderSettings(){
       <div class="set-tile-p">${escH(backupStatusLine())}</div>
     </button>
     <button class="set-tile" onclick="closeAll();setTimeout(openFeedback,240)">
-      <span class="set-tile-ic"><i data-ic="message"></i></span>
+      <span class="set-tile-ic">${icon('message')}</span>
       <span class="set-tile-h">Send feedback</span>
       <span class="set-tile-p">Say what is confusing or missing</span>
     </button>
@@ -26448,12 +26448,20 @@ function linkPreviewHTML(){
   const ep=(typeof watchEpisode==='function'&&watchEpisode(a))||1;
   const src=effectiveSource(a)||'';
   let url=''; try{url=(streamURL(a,ep)||{}).url||'';}catch(e){}
+  // streamURL only knows a source of your own. On a device that has none it
+  // returns nothing, and this panel then said "no source is set for this show"
+  // directly beneath a choice reading "Goes to Miruro, in a new tab" -- two
+  // lines of the same screen contradicting each other, and the panel was the
+  // one that was wrong. Watch opens findUrl(), so findUrl() is what a preview
+  // of Watch has to show.
+  if(!url){ try{url=findUrl(a)||'';}catch(e){} }
   let off=null; try{off=officialWatch(a,ep);}catch(e){}
   const pinned=!!(a.srcUrl&&String(a.srcUrl).trim());
   // Four genuinely different situations, told apart rather than blurred into
   // "it opens something".
   let what,tone;
   if(!url){ what='Nothing to open — no source is set for this show'; tone='bad'; }
+  else if(wentToSearch(a,url)){ what='The site\u2019s search for this show. It has its own name for it, and nothing has taught this one yet'; tone='ok'; }
   else if(off&&off.url===url&&off.exact){ what='The exact episode, as published by the service'; tone='good'; }
   else if(off&&off.url===url){ what='This show\u2019s own page. No episode address is published for it'; tone='ok'; }
   else if(SRC_TOKEN_RE.test(src)){ what='Built from your template'; tone='ok'; }

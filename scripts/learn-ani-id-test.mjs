@@ -36,4 +36,5 @@ learn = mk(); env.fetch = async () => { throw new Error('offline'); };
 const d = { id: 'd', title: 'Blue Box' };
 await new Function(...Object.keys(env), src + '; return learnAniId;')(...Object.values(env))(d);
 check('offline does not throw', d.aniId, undefined);
+{ let n=0; env.fetch=async()=>{n++;throw new Error('offline');}; const l=mk(); const e={id:'e',title:'Blue Box'}; await l(e); await l(e); check('a failed request is asked again', n, 2); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

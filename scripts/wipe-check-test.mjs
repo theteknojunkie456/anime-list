@@ -48,7 +48,7 @@ t('first launch with nothing is noticed', await ev(`_BOOT.empty`), true);
 t('and recorded once', await ev(`(bootDiag()||{}).emptyN`), 1);
 t('it knows this is a Home Screen app', await ev(`(bootDiag()||{}).standalone`), true);
 t('and says what it found', await ev(`(bootDiag()||{}).outcome`), 'nothing left to restore from');
-t('the launch says so out loud', await ev(`/nothing saved/i.test(document.querySelector('#markWatched .mw-txt').textContent)&&document.getElementById('markWatched').classList.contains('on')`), true);
+t('the launch says so out loud', await ev(`/Nothing is saved on this phone/i.test(document.querySelector('#markWatched .mw-txt').textContent)&&document.getElementById('markWatched').classList.contains('on')`), true);
 t('the Settings line reads in plain words', await ev(`/Home Screen app/.test(wipeLine())&&/opened empty 1 time/.test(wipeLine())`), true);
 t('the settings row is there', await ev(`renderSettings();/Does this phone keep its data/.test(document.getElementById('settingsBody').innerText)`), true);
 

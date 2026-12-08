@@ -9288,6 +9288,10 @@ function standaloneNow(){try{return !!(navigator.standalone||(window.matchMedia&
 function bootDiag(){try{return JSON.parse(localStorage.getItem(BOOT_DIAG_KEY)||'null');}catch(e){return null;}}
 async function wipeCheck(){
   try{
+    // Both restores fill blanks only and are safe to run again; waiting on them
+    // here means the verdict below is about what is really left, not about a timer.
+    try{await restoreCreds();}catch(e){}
+    try{await restoreFromIDB();}catch(e){}
     let persisted=null,usage=null,quota=null;
     try{if(navigator.storage&&navigator.storage.persisted)persisted=await navigator.storage.persisted();}catch(e){}
     try{if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();usage=e.usage;quota=e.quota;}}catch(e){}
@@ -9301,14 +9305,14 @@ async function wipeCheck(){
     if(empty){
       d.emptyN++;d.emptyAt=Date.now();
       // localStorage gone but the second store still knew us: only part of it was cleared.
-      d.emptyKind=(!prev&&kept)?'saved settings only':'everything';
+      d.emptyKind=(!prev&&kept)?'the main store only; the second store survived':'both stores';
       d.outcome=(typeof anime!=='undefined'&&realList().length)?'list put back from this phone’s own copy'
         :(syncCode()?'code put back; list coming from the cloud':'nothing left to restore from');
     }
     try{localStorage.setItem(BOOT_DIAG_KEY,JSON.stringify(d));}catch(e){}
     try{await idbSet(BOOT_DIAG_KEY,JSON.stringify(d));}catch(e){}
     if(empty&&!syncCode()&&!(typeof realList==='function'&&realList().length)&&standaloneNow()){
-      showMWBar('This phone opened WatchList with nothing saved. Got your code? Restore your list from the cloud.','Restore',()=>{try{openSheet('backupSheet');renderSyncUI();}catch(e){}},30000);
+      showMWBar('Nothing is saved on this phone. Had a list before? Bring it back with your code.','Restore',()=>{try{openSheet('backupSheet');renderSyncUI();}catch(e){}},30000);
     }
     try{if(document.getElementById('settingsBody'))renderSettings();}catch(e){}
   }catch(e){}
@@ -16014,13 +16018,16 @@ async function learnAniId(a){
     const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})});
     const d=await r.json();
     const m=(d&&d.data&&d.data.a&&d.data.a.media||[])[0];
+    // The list may have been replaced while this was away (a cloud pull): write to
+    // the record that is in the list now, not the one this started with.
+    try{const live=(typeof anime!=='undefined')&&anime.find(x=>x&&x.id===a.id);if(live)a=live;}catch(e){}
     if(!m||a.aniId)return;
     const names=[m.title&&m.title.english,m.title&&m.title.romaji,m.title&&m.title.native].filter(Boolean);
     if(!names.some(n=>titleLooksRight(n,typed)))return;   // a lead is not an answer
     a.aniId=m.id; if(m.idMal&&!a.malId)a.malId=m.idMal;
     try{rememberNames(a,names);}catch(e){}
     try{save();}catch(e){}
-  }catch(e){}
+  }catch(e){ _aniIdAsked.delete(a.id); }   // the request failed, which is not an answer: ask again next time
 }
 function openDetail(id){
   return _openDetailReal(id);
@@ -26857,7 +26864,7 @@ function renderSource(){
   // the ones you actually reach for, and they were sitting after eight presets.
   const chips=customServices().filter(s=>!isHiddenSrc(s.name)).map(s=>`<button class="src-chip yours${custom===s.url?' on':''}" onclick="setSourceById('${s.id}')">${escH(s.name)}</button>`).join('')
     +WATCH_PRESETS.filter(p=>!isHiddenSrc(p.name)).map(p=>`<button class="src-chip${custom===p.url?' on':''}" onclick="setSource('${jsq(p.url)}')">${escH(p.name)}</button>`).join('')
-    +netSources().filter(x=>!isHiddenSrc(x.name)).map(x=>`<button class="src-chip${!custom?' on':''}" onclick="setSource('')">${escH(x.name)}</button>`).join('');
+    +netSources().filter(x=>!isHiddenSrc(x.name)).slice(0,1).map(x=>`<button class="src-chip${!custom?' on':''}" onclick="setSource('')">${escH(x.name)}</button>`).join('');
   const myCount=customServices().length, hiddenCount=hiddenSrc().length;
   const tab=srcTab();
   const tabs=`<div class="src-tabs">
@@ -27007,8 +27014,8 @@ function saveReadSource(){
 // pasting one of its episode links.
 function webSourceHTML(host){
   const cur=streamSource();
-  const mine=!!(cur&&!isRetiredSrc(cur));
   const def=netSources()[0]||DEFAULT_SRC;
+  const mine=!!(cur&&!isRetiredSrc(cur)&&cur!==def.url);
   return `
     <div class="dt-label">${icon('play')} When you tap Watch</div>
     <div class="src-choice${!mine?' on':''}">

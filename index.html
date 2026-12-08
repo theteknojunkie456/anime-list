@@ -6993,6 +6993,9 @@ function statusTag(a){
 }
 
 const LSKEY='animelist_v4';
+// What this launch found, read before anything can restore or write a default:
+// no list and no backup code means the browser handed over an empty origin.
+const _BOOT={empty:(()=>{try{return !localStorage.getItem('animelist_v4')&&!localStorage.getItem('sync_animelist_v4');}catch(e){return null;}})()};
 // Respect the OS "reduce motion" setting for JS-driven scrolling too. CSS animations
 // are already neutralized globally (see the prefers-reduced-motion block), but a
 // scrollTo/scrollIntoView({behavior:'smooth'}) is JS and ignores that — so resolve the
@@ -9271,6 +9274,89 @@ async function restoreFromIDB(){
   }catch(e){}
 }
 
+// ─── WHEN THE PHONE FORGETS EVERYTHING ──────────────────────────────────────
+// A Home Screen app that opens with nothing in it is the browser handing over a
+// fresh origin: the list, the code and every setting gone at once. Nothing on the
+// page can prevent that, and nothing saved on the page can survive it, so this
+// does the two things that can be done. It says so on the launch it happens and
+// records the facts that tell the causes apart (is it a Home Screen app, did the
+// browser agree to keep the data, how often), and it offers the two ways back
+// that live outside the page: the code the person holds, and the one iCloud
+// Keychain holds for them.
+const BOOT_DIAG_KEY='wl_boot_diag';
+function standaloneNow(){try{return !!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));}catch(e){return false;}}
+function bootDiag(){try{return JSON.parse(localStorage.getItem(BOOT_DIAG_KEY)||'null');}catch(e){return null;}}
+async function wipeCheck(){
+  try{
+    let persisted=null,usage=null,quota=null;
+    try{if(navigator.storage&&navigator.storage.persisted)persisted=await navigator.storage.persisted();}catch(e){}
+    try{if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();usage=e.usage;quota=e.quota;}}catch(e){}
+    let prev=bootDiag();
+    let kept=null;
+    try{const r=await idbGet(BOOT_DIAG_KEY);if(r)kept=JSON.parse(r);}catch(e){}
+    const base=prev||kept||{};
+    const empty=_BOOT.empty===true;
+    const d={n:(base.n||0)+1,at:Date.now(),standalone:standaloneNow(),persisted,usage,quota,
+      emptyN:base.emptyN||0,emptyAt:base.emptyAt||0,emptyKind:base.emptyKind||'',outcome:base.outcome||''};
+    if(empty){
+      d.emptyN++;d.emptyAt=Date.now();
+      // localStorage gone but the second store still knew us: only part of it was cleared.
+      d.emptyKind=(!prev&&kept)?'saved settings only':'everything';
+      d.outcome=(typeof anime!=='undefined'&&realList().length)?'list put back from this phone’s own copy'
+        :(syncCode()?'code put back; list coming from the cloud':'nothing left to restore from');
+    }
+    try{localStorage.setItem(BOOT_DIAG_KEY,JSON.stringify(d));}catch(e){}
+    try{await idbSet(BOOT_DIAG_KEY,JSON.stringify(d));}catch(e){}
+    if(empty&&!syncCode()&&!(typeof realList==='function'&&realList().length)&&standaloneNow()){
+      showMWBar('This phone opened WatchList with nothing saved. Got your code? Restore your list from the cloud.','Restore',()=>{try{openSheet('backupSheet');renderSyncUI();}catch(e){}},30000);
+    }
+    try{if(document.getElementById('settingsBody'))renderSettings();}catch(e){}
+  }catch(e){}
+}
+function wipeLine(){
+  const d=bootDiag();
+  const where=standaloneNow()?'Home Screen app':'browser tab';
+  if(!d)return where+' · checking';
+  const keeps=d.persisted===true?'the browser keeps this data':(d.persisted===false?'the browser may clear this data':'keeping is unknown here');
+  const ago=d.emptyAt?relTime(d.emptyAt):'';
+  return where+' · '+keeps+' · '+(d.emptyN?('opened empty '+d.emptyN+(d.emptyN===1?' time':' times')+', last '+ago):'never opened empty');
+}
+function copyWipeInfo(){
+  const d=bootDiag()||{};
+  const txt=JSON.stringify(Object.assign({ua:navigator.userAgent,standalone:standaloneNow()},d));
+  try{navigator.clipboard.writeText(txt).then(()=>toast('Copied. Paste it to whoever is fixing this'),()=>toast(wipeLine()));}catch(e){toast(wipeLine());}
+}
+// iCloud Keychain is the one store a wiped origin cannot take. A form the browser
+// recognises as a login (a username and a password field) lets it offer to save
+// the sync code, and to fill it back after a wipe. The field only ever holds the
+// person's own sync code.
+function renderKeychain(){
+  const host=document.getElementById('syncBox');if(!host||!host.parentNode)return;
+  let kc=document.getElementById('kcBox');
+  if(!kc){kc=document.createElement('div');kc.id='kcBox';host.parentNode.insertBefore(kc,host.nextSibling);}
+  const code=syncCode();
+  kc.innerHTML=code
+    ? `<form class="kc-form" target="kcSink" action="about:blank" method="post" onsubmit="toast('Offered to iCloud Keychain');return true;">
+         <input type="text" name="username" value="WatchList sync code" autocomplete="username" readonly tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;height:1px;width:1px;pointer-events:none">
+         <input type="password" name="password" value="${escH(code)}" autocomplete="current-password" readonly tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;height:1px;width:1px;pointer-events:none">
+         <p class="ai-desc" style="margin-top:12px">Phone keeps forgetting? Let iCloud Keychain hold your code, so one tap brings it back.</p>
+         <button class="imp-all" style="width:100%;margin-top:6px" type="submit">Save my code to Keychain</button>
+       </form><iframe name="kcSink" title="" style="display:none"></iframe>`
+    : `<form class="kc-form" onsubmit="return kcFill(event)">
+         <input type="text" name="username" value="WatchList sync code" autocomplete="username" readonly tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;height:1px;width:1px;pointer-events:none">
+         <p class="ai-desc" style="margin-top:12px">Saved your code in iCloud Keychain? Tap the field and choose it.</p>
+         <input type="password" id="kcCode" name="password" autocomplete="current-password" placeholder="Code from Keychain" class="ai-prompt-in" style="width:100%">
+         <button class="imp-all" style="width:100%;margin-top:6px" type="submit">Restore with this code</button>
+       </form>`;
+}
+function kcFill(ev){
+  try{ev.preventDefault();}catch(e){}
+  const v=(document.getElementById('kcCode')||{}).value||'';
+  const t=document.getElementById('syncCodeIn');
+  if(!v.trim()){toast('Choose the saved code first');return false;}
+  if(t){t.value=v;try{syncRestore();}catch(e){}}
+  return false;
+}
 // ─── PASSWORD LOCK — AES-GCM encryption of the whole list (local + cloud) ────
 const ENCFLAG='enc_'+LSKEY;
 let cryptoKey=null, envWraps=null, appLocked=false;  // cryptoKey = the master key (unwrapped); envWraps = {pw,rec} wrapped copies
@@ -11796,6 +11882,7 @@ function renderSyncUI(){
       ${leftKey()?`<p class="ai-desc" style="font-size:12px;margin-top:12px">This device backed up under a different key before, and that older copy is still stored.</p>
       <button class="imp-all" style="width:100%;margin-top:6px" onclick="forgetLeftKey()">Erase the copy this device left behind</button>`:''}`;
   }
+  try{renderKeychain();}catch(e){}
 }
 
 // ─── PUSH NOTIFICATIONS (companion notify worker matches AniList media ids) ──
@@ -20867,6 +20954,7 @@ function renderSettings(){
     {grp:'This device'},
     {ic:'clipboard',h:'Import / Export',     p:'Paste a list in, or copy yours out', go:"openSheet('importSheet')"},
     {ic:'inbox',    h:'Storage',              p:storageLine(), go:"openStorageOptions()"},
+    {ic:'refresh',  h:'Does this phone keep its data?', p:wipeLine(), go:'copyWipeInfo()'},
   ];
   // Only once there is something in it — an empty Archive is a row that explains
   // a feature nobody has used yet, on a screen that is already long.
@@ -30400,7 +30488,7 @@ load();try{_hadItemsAtLoad=anime.length>0;}catch{}try{applyRailFold();}catch(e){
 // work here at all, because restoreCreds only fills blanks.
 try{askPersist();}catch(e){}
 try{setTimeout(()=>{try{repairBanners();}catch(e){}},900);}catch(e){}
-try{setTimeout(()=>{restoreCreds().then(()=>{try{if(typeof syncOnOpen==='function')syncOnOpen();}catch(e){}});},0);}catch{}try{setTimeout(()=>{try{fetchSequels();}catch(e){}},6000);}catch{}try{setTimeout(restoreFromIDB,0);}catch{}try{setTimeout(()=>{try{ensureBackup();}catch(e){}},1200);}catch{}try{purgeAdult();}catch{}try{if(!appLocked&&dedupeAnime())writeLocal();}catch{}
+try{setTimeout(()=>{restoreCreds().then(()=>{try{if(typeof syncOnOpen==='function')syncOnOpen();}catch(e){}});},0);}catch{}try{setTimeout(()=>{try{fetchSequels();}catch(e){}},6000);}catch{}try{setTimeout(restoreFromIDB,0);}catch{}try{setTimeout(wipeCheck,2500);}catch{}try{setTimeout(()=>{try{ensureBackup();}catch(e){}},1200);}catch{}try{purgeAdult();}catch{}try{if(!appLocked&&dedupeAnime())writeLocal();}catch{}
 try{if(!appLocked&&adoptOfficialCase())writeLocal();}catch{}
 loadTheme();try{seedHiddenDefaults();}catch{}try{_restoreUpd();}catch{}render();try{nativeScheduleNotifs();}catch{}try{nativeWidget();}catch{}try{hydrateImages();}catch{}
 // After the list is up — and after the tutorial has had its chance to claim a

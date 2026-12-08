@@ -7003,6 +7003,9 @@ const SYNC_CAP=20000000; // keep in step with the worker's push cap (cloud/sync-
 // Companion Web Push worker (see enableNotify/disableNotify/notifyUpdate below).
 // NOTE: this URL is a placeholder that may be corrected at deploy — it's the ONLY place it's defined.
 const NOTIFY_URL='https://watchlist-notify.muhammad-dac.workers.dev';
+// Stream resolution worker — resolves anime titles to playable video URLs.
+// Requires ?token=STREAM_TOKEN (set via wrangler secret put).
+const STREAM_URL='https://watchlist-stream.muhammad-dac.workers.dev/resolve?token='+((typeof STREAM_TOKEN!=='undefined')?STREAM_TOKEN:'');
 // ─── INVITE-ONLY NETWORK (client) ───────────────────────────────────────────
 // OFF by default. Flip NETWORK_GATE to true (and deploy) ONLY after you've
 // tested it and approved your own device — otherwise you wall yourself out too.
@@ -22871,6 +22874,34 @@ function subHas(siteLower){return myServices().some(id=>SUB_MATCH[id]&&siteLower
 // available, otherwise show the chooser of what actually carries THIS title.
 async function routeFree(a){
   toast(`Finding where to watch “${a.title}”…`);
+  const ep=watchEpisode(a)||1;
+
+  // Try built-in stream resolution first (if sources are configured)
+  if(STREAM_SOURCES.some(s=>s.enabled)){
+    try{
+      toast('Resolving stream…');
+      const streamUrl = STREAM_URL.replace('YOUR_STREAM_TOKEN', '');
+      const resp = await fetch(streamUrl, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({title: a.title, episode: ep, type: 'anime'})
+      });
+      if(resp.ok){
+        const data = await resp.json();
+        if(data.videos && data.videos.length > 0){
+          // Found playable stream — play it directly in the player
+          toast(`Streaming from ${data.sources[0].name}`);
+          watchTarget=a;
+          openStreamPlayer(a, ep, data.videos[0].url, data.sources[0].name);
+          return;
+        }
+      }
+    }catch(e){
+      console.log('Stream resolution failed, falling back to external links');
+    }
+  }
+
+  // Fall back to traditional route: find external watch links
   const streams=await whereToWatch(a);
   watchTarget=a;
   const pref=sitePref();
@@ -22888,6 +22919,24 @@ async function routeFree(a){
     if(def){ autoOpen(a,def.name,customServiceURL(def,a)); return; }
   }
   renderWatch(); openSheet('watchSheet');
+}
+
+// Open a resolved stream URL directly in the player
+function openStreamPlayer(a, ep, videoUrl, sourceName){
+  const pvTitle=document.getElementById('pvTitle');
+  if(pvTitle) pvTitle.textContent=`${a.title} · Ep ${ep}`;
+
+  // Load the video URL in the player iframe
+  const f=document.getElementById('pvFrame');
+  if(f){
+    applyFrameSandbox(f, videoUrl);
+    f.src=videoUrl;
+  }
+
+  document.getElementById('playerView').classList.add('on');
+
+  // Track progress like normal watches
+  try{ armExternalWatch(a, ep); }catch(e){}
 }
 // ─── YOUR OWN SERVICES ──────────────────────────────────────────────────────
 // PAID_SERVICES and WATCH_PRESETS are US-centric, and AniList's externalLinks

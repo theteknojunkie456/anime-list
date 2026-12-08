@@ -16429,6 +16429,8 @@ function renderDetail(){
     else loadFranchise(a.id,a.aniId);
   }
   if(kindOf(a)==='watch'&&a.aniId)loadRichDetail(a.aniId,a.id);
+  // A show AniList has never been asked about still has episodes to list.
+  else if(kindOf(a)==='watch'&&(a.epTotal||a.airEp)){ try{const el=document.getElementById('dtRich'); if(el){_richLast={d:{_stub:true,episodes:a.epTotal||0},forId:a.id}; el.innerHTML=richDetailHTML(_richLast.d,a.id);} }catch(e){} }
   if(read)loadChapters(a.aniId||0,a.id,a.title);
   try{cdTick();}catch(e){}   // (re)arm any countdown this paint put on screen
 }
@@ -16523,14 +16525,36 @@ async function loadRichDetail(aniId,forId){
   const mount=document.getElementById('dtRich');if(!mount)return;
   const paint=d=>{if(detailId!==forId)return;_richLast={d,forId};const el=document.getElementById('dtRich');if(el)el.innerHTML=richDetailHTML(d,forId);};
   if(_richCache[aniId]){paint(_richCache[aniId]);return;}
-  mount.innerHTML=`<div class="dt-rich-load">${icon('loader')} Loading details…</div>`;
+  // THE EPISODES DO NOT WAIT FOR ANILIST. The list used to exist only inside
+  // AniList's answer: a slow answer was a spinner where the episodes go, and a
+  // refused one (it rate-limits at thirty requests a minute) was nothing at all,
+  // on a show whose episode count was already sitting in the list. So the strip
+  // is drawn at once from what this device knows, the last answer is kept on
+  // the device and painted next, and the network only ever improves on that.
+  const it=anime.find(x=>x.id===forId);
+  let painted=false;
+  try{ paint({_stub:true,episodes:(it&&it.epTotal)||0}); painted=true; }catch(e){}
+  if(!painted)mount.innerHTML=`<div class="dt-rich-load">${icon('loader')} Loading details…</div>`;
+  let fresh=false;
+  try{
+    const raw=await Promise.race([idbGet('rich:'+aniId),new Promise(res=>setTimeout(()=>res(null),1500))]);
+    if(raw){ const box=JSON.parse(raw); if(box&&box.d){ _richCache[aniId]=box.d; paint(box.d); painted=true; fresh=(Date.now()-(box.at||0))<86400000; } }
+  }catch(e){}
+  if(fresh)return;
   try{
     const q=`query($id:Int){Media(id:$id,type:ANIME){description(asHtml:false) averageScore episodes duration format status season seasonYear source genres externalLinks{site url type} studios(isMain:true){nodes{name}} trailer{id site} streamingEpisodes{title thumbnail url site} characters(sort:ROLE,perPage:12){edges{role node{name{full} image{medium}}}} recommendations(sort:RATING_DESC,perPage:12){nodes{mediaRecommendation{id isAdult genres title{romaji english} coverImage{large} episodes}}}}}`;
-    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,variables:{id:aniId}})});
+    const ask=()=>fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,variables:{id:aniId}})});
+    let r=await ask();
+    if(r.status===429){ await pause(2500); r=await ask(); }
     if(!r.ok)throw 0;
     const d=((await r.json()).data||{}).Media;if(!d)throw 0;
     _richCache[aniId]=d;paint(d);
-  }catch(e){const el=document.getElementById('dtRich');if(el&&detailId===forId)el.innerHTML='';}
+    try{idbSet('rich:'+aniId,JSON.stringify({at:Date.now(),d})).catch(()=>{});}catch(e){}
+  }catch(e){
+    // Whatever is already on screen stays: the episodes from this device, or the
+    // last answer. Only a sheet with nothing at all is cleared.
+    if(!painted){const el=document.getElementById('dtRich');if(el&&detailId===forId)el.innerHTML='';}
+  }
 }
 // In-app playback for episodes the rights-holders publish on YouTube themselves
 // (Muse Asia, Ani-One, and the like). Uses YouTube's own iframe embed, which
@@ -16584,7 +16608,7 @@ function richDetailHTML(d,forId){
   // Watch button went off and built a search URL from the title. So pressing
   // Watch landed on a search results page for a show the app could already name
   // the exact episode URL of. Keep them.
-  try{ if(rememberOfficialLinks(_it,d))save(); }catch(e){}
+  try{ if(!d._stub&&rememberOfficialLinks(_it,d))save(); }catch(e){}
   const _seenSite=new Set();const links=((d.externalLinks)||[]).filter(l=>{if(!(l&&l.type==='STREAMING'&&l.url))return false;const k=(l.site||'').trim().toLowerCase();if(!k||k==='crunchyroll'||_seenSite.has(k))return false;_seenSite.add(k);return true;});
   const linksHTML=links.length?`<div class="dt-label" style="margin-top:16px">${icon('external')} Also streaming on</div><div class="dt-watchlinks">${links.map(l=>`<button class="dt-watchlink" onclick="openExternal('${escH(l.url).replace(/'/g,"\\'")}')">${schEsc(l.site)} ${icon('external')}</button>`).join('')}</div>`:'';
   // Per-episode links AniList carries, published by the services themselves — opens the source.

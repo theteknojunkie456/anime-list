@@ -14508,6 +14508,7 @@ function canonTitle(a){
   const c=a.titleEn||a.titleRo||'';
   if(!c||!a.aniId)return '';
   if(c===a.title)return '';
+  if(a.srcTitle)return '';   // renamed on purpose: their label, not a mistake to correct
   // Case-only differences are handled silently by adoptOfficialCase, so they no
   // longer show up here as something needing a decision.
   if(String(c).toLowerCase()===String(a.title||'').toLowerCase())return '';
@@ -17731,6 +17732,11 @@ async function submitForm(){
       const renamed=prev&&data.title&&prev.title!==data.title;
       anime[i]={...anime[i],...data};
       if(renamed)delete anime[i].noLink;
+      // A NAME YOU GIVE A SHOW IS A LABEL. Once a show is matched to the database,
+      // renaming it changes what the list says and nothing else: the name Watch
+      // builds its address from stays the one it had, kept here the first time.
+      if(renamed&&prev.aniId&&!anime[i].srcTitle)anime[i].srcTitle=prev.title;
+      if(anime[i].srcTitle&&anime[i].srcTitle===anime[i].title)delete anime[i].srcTitle;   // renamed back
     }
     toast('Saved!');
   }else{
@@ -21391,7 +21397,9 @@ function setTitleService(id,url){
 // Some sites index by romaji, some by English — this lifts the direct-hit rate.
 function slugPref(){try{return localStorage.getItem('slug_src')||'';}catch{return'';}}
 function setSlugPref(v){try{v?localStorage.setItem('slug_src',v):localStorage.removeItem('slug_src');}catch{}try{renderSource();}catch(e){}}
-function slugTitle(a){const p=slugPref();if(p==='romaji'&&a&&a.titleRo)return a.titleRo;if(p==='english'&&a&&a.titleEn)return a.titleEn;return (a&&a.title)||'';}
+// What Watch calls a show when it builds an address: never the label somebody typed over it.
+function linkTitle(a){return (a&&(a.srcTitle||a.title))||'';}
+function slugTitle(a){const p=slugPref();if(p==='romaji'&&a&&a.titleRo)return a.titleRo;if(p==='english'&&a&&a.titleEn)return a.titleEn;return linkTitle(a);}
 // ── Per-title pinned link (detail sheet) ──
 function togglePin(){const el=document.getElementById('dtPin');if(el)el.style.display=(el.style.display==='none'||!el.style.display)?'block':'none';}
 function savePin(id){
@@ -21468,7 +21476,7 @@ function watchEpisode(a){
 const SRC_TOKEN_RE=/\{(title|query|queryplus|slug|slug_|ep|ep2|ep3|episode|ch|ch2|ch3|chapter|titleenglish|titleromaji|titlenative|anilistid|malid)\}/i;
 const SRC_SEARCH_RE=/\{(title|query|slug|titleenglish|titleromaji|titlenative|anilistid|malid)\}/i; // any non-episode token
 function fillSourceTokens(template,a,ep){
-  const t=a.title||'', enc=encodeURIComponent;
+  const t=linkTitle(a), enc=encodeURIComponent;
   const raw={ep:(ep||1),episode:(ep||1),ep2:String(ep||1).padStart(2,'0'),ep3:String(ep||1).padStart(3,'0'),
     ch:(ep||1),chapter:(ep||1),ch2:String(ep||1).padStart(2,'0'),ch3:String(ep||1).padStart(3,'0'),queryplus:streamSlug(slugTitle(a)).replace(/-/g,'+'),anilistid:a.aniId||'',malid:a.malId||''};  // verbatim ({ep2}=01, {ep3}=001, {queryplus}=attack+on+titan)
   // a.srcSlug is what the SITE calls this show, learned from a working link the

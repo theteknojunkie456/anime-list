@@ -8579,10 +8579,23 @@ function mirrorList(val){
 //
 // It only ever steps in where there is nothing to lose: the list is the
 // post-corruption placeholder, or it is empty and the mirror is not.
+// THE LIST IS THERE, AND IT IS LOCKED. The copy in IndexedDB is a password-
+// protected one and localStorage has none, so nothing at launch knew to ask for
+// the password: the app came up unlocked-looking and empty, with every title
+// sitting encrypted in the store (his phone, 2026-12-08: "list wiped again").
+// Finding a locked list anywhere means the lock screen, never an empty list.
+let _mirrorLockAsked=false;
+function _lockFromMirror(){
+  appLocked=true; listUntrusted=false; anime=[];
+  try{localStorage.setItem(ENCFLAG,'1');}catch(e){}
+  if(_mirrorLockAsked)return; _mirrorLockAsked=true;
+  try{logProblem('storage','found the list locked in the on-device store','asked for the password');}catch(e){}
+  try{ resumeSession().then(ok=>{if(!ok)showLock();}).catch(()=>{try{showLock();}catch(e){}}); }catch(e){ try{showLock();}catch(_){} }
+}
 async function recoverFromMirror(){
   try{
-    if(typeof appLocked!=='undefined'&&appLocked)return false;
-    if(listInIDB()){ await restoreFromIDB(); return false; }   // an ordinary load, not a recovery
+    if(listInIDB()){ await restoreFromIDB(); return false; }
+    if(typeof appLocked!=='undefined'&&appLocked)return false;   // an ordinary load, not a recovery
     // THE CASE THIS USED TO MISS. A list loaded, so it stood down -- but when the
     // last write could not fit, the copy that loaded is the OLDER one and the
     // mirror is what the person actually did. It only ever steps in where it
@@ -8592,7 +8605,7 @@ async function recoverFromMirror(){
     const raw=await idbGet(IDB_LIST_KEY);
     if(!raw)return false;
     const p=JSON.parse(raw);
-    if(isEnvelope(p)){appLocked=true;return false;}
+    if(isEnvelope(p)){ if(newer||listUntrusted||!anime.length)_lockFromMirror(); return false; }
     const got=migrate(p);
     if(!Array.isArray(got)||!got.length)return false;
     if(!listUntrusted&&got.length<anime.length)return false;
@@ -8662,7 +8675,10 @@ async function lockedEnvelope(){
       if(raw){ const p=JSON.parse(raw); if(isEnvelope(p))return p; }
     }
   }catch(e){}
-  try{ return JSON.parse(store().getItem(LSKEY)); }catch(e){ return null; }
+  try{ const p=JSON.parse(store().getItem(LSKEY)); if(p)return p; }catch(e){}
+  // nothing in localStorage at all: the mirrored copy is the only one there is
+  try{ const raw=await idbGet(IDB_LIST_KEY); if(raw){ const p=JSON.parse(raw); if(isEnvelope(p))return p; } }catch(e){}
+  return null;
 }
 // The list is saved -- in the larger store rather than the small one. Saying
 // "your list isn't saving" here would be false, and it is the sentence he has
@@ -9357,7 +9373,7 @@ async function restoreFromIDB(){
       return;
     }
     let arr=null;
-    try{const parsed=JSON.parse(raw);if(isEnvelope(parsed))return;arr=migrate(parsed);}catch(e){return;}
+    try{const parsed=JSON.parse(raw);if(isEnvelope(parsed)){ if(listUntrusted||!anime.length)_lockFromMirror(); return; }arr=migrate(parsed);}catch(e){return;}
     if(!Array.isArray(arr))return;
     if(!arr.length){ if(home&&listUntrusted){listUntrusted=false;try{render();}catch(e){}} return; }   // an emptied list is still a list
     if(!listUntrusted&&anime.length)return;    // re-check: load may have finished late

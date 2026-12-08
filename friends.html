@@ -6995,7 +6995,13 @@ function statusTag(a){
 const LSKEY='animelist_friends_v4';
 // What this launch found, read before anything can restore or write a default:
 // no list and no backup code means the browser handed over an empty origin.
-const _BOOT={empty:(()=>{try{return !localStorage.getItem('animelist_v4')&&!localStorage.getItem('sync_animelist_v4');}catch(e){return null;}})()};
+// WHERE THE LIST LIVES. localStorage is about five megabytes for everything; once
+// the list will not fit it moves to IndexedDB for good and this says so, so the
+// small store is left for the things that have nowhere else to go (the keys, the
+// settings, the sources).
+const LIST_HOME_KEY='wl_list_home';
+function listInIDB(){try{return localStorage.getItem(LIST_HOME_KEY)==='idb';}catch(e){return false;}}
+const _BOOT={empty:(()=>{try{return !localStorage.getItem('animelist_v4')&&!localStorage.getItem('sync_animelist_v4')&&!listInIDB();}catch(e){return null;}})()};
 // Respect the OS "reduce motion" setting for JS-driven scrolling too. CSS animations
 // are already neutralized globally (see the prefers-reduced-motion block), but a
 // scrollTo/scrollIntoView({behavior:'smooth'}) is JS and ignores that — so resolve the
@@ -8519,6 +8525,10 @@ function load(){
     if(d){parseInto(d);return;}
     const bak=s&&s.getItem(LSKEY+'_bak');           // no primary → recover from last-known-good
     if(bak){parseInto(bak);return;}
+    // The list lives in IndexedDB, which cannot be read synchronously. Stand in
+    // with nothing, marked untrusted so it is never saved or pushed as if it were
+    // the list, until restoreFromIDB() has put the real one in a moment later.
+    if(listInIDB()){ anime=[]; if(encEnabled())appLocked=true; else listUntrusted=true; return; }
     anime=migrate(JSON.parse(JSON.stringify(DEFAULT_DATA)));
   }catch(e){
     // primary is corrupt: preserve the raw bytes, then try the backup before giving up —
@@ -8572,6 +8582,7 @@ function mirrorList(val){
 async function recoverFromMirror(){
   try{
     if(typeof appLocked!=='undefined'&&appLocked)return false;
+    if(listInIDB()){ await restoreFromIDB(); return false; }   // an ordinary load, not a recovery
     // THE CASE THIS USED TO MISS. A list loaded, so it stood down -- but when the
     // last write could not fit, the copy that loaded is the OLDER one and the
     // mirror is what the person actually did. It only ever steps in where it
@@ -8618,6 +8629,7 @@ function flushMirror(){if(_mirrorPend!=null){const v=_mirrorPend;_mirrorPend=nul
 const IDB_DIRTY_KEY='__list_newer__';
 let _mirrorDirty=null;                       // null = not read from IDB yet
 function _setMirrorDirty(v){
+  if(listInIDB())v=true;                           // the mirror is the list; there is nothing newer
   if(_mirrorDirty===v)return Promise.resolve();
   _mirrorDirty=v;
   return idbSet(IDB_DIRTY_KEY,v?'1':'').catch(()=>{});
@@ -8664,10 +8676,39 @@ function _savedToMirrorOnly(){
   _mirrorWarnAt=now;
   try{toast('Storage is full — your list is still saved on this device. Export a copy to be safe.',6);}catch(e){}
 }
+// THE LIST MOVES OUT. Called once the list is safely in IndexedDB and would not
+// fit in localStorage. Leaving the old copy behind is what kept the small store
+// full: every later write of a key, a setting or a source then failed without a
+// word, and the next launch came up with none of them (his report, 2026-12-08:
+// "every time i reopen it wipes everything i gotta paste my admin key and stuff
+// and ban list back in"). So the stale copy goes and the list stays out.
+function _adoptIDBHome(raw){
+  try{
+    const s=store()||localStorage;
+    let pfk=false; try{const p=JSON.parse(raw);pfk=!!(p&&p.enc===1&&p.pfk);}catch(e){}
+    try{s.removeItem(LSKEY);}catch(e){}
+    try{s.removeItem(LSKEY+'_bak');}catch(e){}
+    try{s.removeItem(LSKEY+'_corrupt');}catch(e){}
+    try{s.setItem(LIST_HOME_KEY,'idb');}catch(e){}
+    saveWarned=false;
+    // No room even for the flag: the store is full of something that is not the
+    // list. The mirror is still marked as the newer copy, so the next launch
+    // takes it the old way; there is nothing to log into a store with no room.
+    if(!listInIDB())return;
+    try{if(pfk)s.setItem('wl_pfk','1');else s.removeItem('wl_pfk');}catch(e){}
+    try{logProblem('storage','the list now lives in the larger on-device store, so settings have room','moved');}catch(e){}
+    try{mirrorCreds();}catch(e){}
+  }catch(e){}
+}
+// Write the list to its IndexedDB home. The only write there is in that mode.
+function _writeIDBHome(raw,seq){
+  return idbSet(IDB_LIST_KEY,raw).then(()=>{ if(seq!=null)_okSeq=Math.max(_okSeq,seq); saveWarned=false; return _setMirrorDirty(true); })
+    .catch(e=>{ _saveFailed(e); });
+}
 // Last thing tried before anybody is told their list is not being saved.
 async function _lastDitch(raw,seq){
   if(seq!=null&&_okSeq>seq)return true;            // a later write landed; nothing to warn about
-  if(raw&&await mirrorNow(raw,seq)){ _savedToMirrorOnly(); return true; }
+  if(raw&&await mirrorNow(raw,seq)){ await _setMirrorDirty(true); _adoptIDBHome(raw); return true; }
   _saveFailed(new DOMException('quota','QuotaExceededError'));
   return false;
 }
@@ -9036,6 +9077,7 @@ function writeLocal(){
           const {iv,ct}=await encList(snap,cryptoKey);
           const env=JSON.stringify({v:2,enc:1,iv,ct,pw:envWraps.pw,rec:envWraps.rec,pfk:envWraps.pfk});
           lastEnv=env;                               // what the mirror would take if this will not fit
+          if(listInIDB()){ await _writeIDBHome(env,seq); try{if(envWraps.pfk)s.setItem('wl_pfk','1');else s.removeItem('wl_pfk');}catch(e){} return 'ok'; }
           s.setItem(LSKEY,env);_okSeq=seq;backupLocal(s,env);saveWarned=false;return 'ok';
         }catch(e){ if(!isQuotaErr(e)){_saveFailed(e);return 'fatal';} return 'full'; }
       };
@@ -9047,6 +9089,13 @@ function writeLocal(){
       if(_dropSpareCopy(s)){ r=await once(); if(r==='ok'){toast('Storage was full \u2014 your list is saved, its spare copy was dropped');return;} if(r==='fatal')return; }
       await _lastDitch(lastEnv,seq);
     });
+    return _writeChain;
+  }
+  if(listInIDB()){
+    // An untrusted stand-in is not the list; writing it would replace the real one.
+    if(listUntrusted)return;
+    const raw=_leanRaw(); if(!raw)return;
+    _writeChain=_writeChain.then(()=>_writeIDBHome(raw,seq));
     return _writeChain;
   }
   try{const raw=JSON.stringify(_persistList());s.setItem(LSKEY,raw);_okSeq=seq;backupLocal(s,raw);saveWarned=false;}
@@ -9073,6 +9122,48 @@ function writeLocal(){
   }
 }
 function _leanRaw(){ try{return JSON.stringify(_persistList());}catch(e){return '';} }
+// A SETTING MUST NEVER FAIL TO SAVE BECAUSE THE LIST IS BIG.
+// Every key in the app is written with setItem inside a try that swallows the
+// error, which is right for one write and wrong for a full store: the admin key,
+// the sources and the ban list all "saved" and none of them were there on the
+// next launch. One guard here instead of four hundred call sites. When a write
+// that is not the list hits the quota, the things nobody chose are dropped and it
+// is tried again; if that is not enough the list moves to IndexedDB, and the
+// write is made once it has.
+(function(){
+  try{
+    const _set=Storage.prototype.setItem, _get=Storage.prototype.getItem; let busy=false;
+    Storage.prototype.setItem=function(k,v){
+      try{ return _set.call(this,k,v); }
+      catch(e){
+        let mine=false; try{mine=(this===window.localStorage);}catch(_){}
+        if(busy||!mine||!isQuotaErr(e)||k===LSKEY||k===LSKEY+'_bak'||k===LSKEY+'_corrupt'||k==='wl_prepush_backup')throw e;
+        busy=true;
+        try{
+          const steps=[()=>_dropRestorePoint(this),()=>_dropDisposable(),()=>_dropSpareCopy(this)];
+          for(const f of steps){ let did=false; try{did=f();}catch(_){} if(!did)continue; try{ return _set.call(this,k,v); }catch(_){} }
+          // Still no room: the list is what is in the way. Move it, then make the write.
+          try{
+            // Only when the list is actually in here: moving a list that is not in
+            // this store frees nothing, and trying again on every refused write
+            // would never end.
+            const here=(()=>{try{return _get.call(this,LSKEY)!=null||_get.call(this,LSKEY+'_bak')!=null;}catch(_){return false;}})();
+            if(here&&!listInIDB()&&!(typeof appLocked!=='undefined'&&appLocked)&&!(typeof listUntrusted!=='undefined'&&listUntrusted)&&!(typeof cryptoKey!=='undefined'&&cryptoKey)){
+              const raw=_leanRaw();
+              if(raw&&raw.length>2){
+                idbSet(IDB_LIST_KEY,raw).then(()=>_setMirrorDirty(true)).then(()=>{
+                  _adoptIDBHome(raw);
+                  try{_set.call(localStorage,k,v);}catch(_){ try{logProblem('storage','a setting could not be saved: storage is full',String(k).slice(0,40));}catch(__){} }
+                }).catch(()=>{});
+              }
+            }
+          }catch(_){}
+          throw e;
+        }finally{ busy=false; }
+      }
+    };
+  }catch(e){}
+})();
 // One attempt at writing the list. Returns whether it landed.
 function _trySave(s,seq){
   try{const raw=JSON.stringify(_persistList());s.setItem(LSKEY,raw);if(seq!=null)_okSeq=seq;backupLocal(s,raw);saveWarned=false;return true;}
@@ -9256,16 +9347,29 @@ async function restoreFromIDB(){
   try{
     if(appLocked)return;                       // ciphertext path looks after itself
     if(!listUntrusted&&anime.length)return;    // a real list loaded — leave it alone
+    const home=listInIDB();
     let raw='';
     try{raw=await idbGet(IDB_LIST_KEY);}catch(e){return;}
-    if(!raw)return;
+    if(!raw){
+      // The flag says the list is in IndexedDB and IndexedDB has nothing: the
+      // browser cleared it. Stop pointing there, so the app works and says so.
+      if(home&&listUntrusted){ try{localStorage.removeItem(LIST_HOME_KEY);}catch(e){} listUntrusted=false; try{render();}catch(e){} }
+      return;
+    }
     let arr=null;
     try{const parsed=JSON.parse(raw);if(isEnvelope(parsed))return;arr=migrate(parsed);}catch(e){return;}
-    if(!Array.isArray(arr)||!arr.length)return;
+    if(!Array.isArray(arr))return;
+    if(!arr.length){ if(home&&listUntrusted){listUntrusted=false;try{render();}catch(e){}} return; }   // an emptied list is still a list
     if(!listUntrusted&&anime.length)return;    // re-check: load may have finished late
     anime=arr;
     listUntrusted=false;
     try{_hadItemsAtLoad=true;}catch(e){}
+    if(home){                                   // this is where it lives: an ordinary load, not a rescue
+      try{render();}catch(e){}
+      try{hydrateImages();}catch(e){}
+      try{nativeWidget();}catch(e){}
+      return;
+    }
     try{writeLocal();}catch(e){}               // put it back where it belongs
     try{render();}catch(e){}
     try{hydrateImages();}catch(e){}
@@ -9323,11 +9427,14 @@ function wipeLine(){
   if(!d)return where+' · checking';
   const keeps=d.persisted===true?'the browser keeps this data':(d.persisted===false?'the browser may clear this data':'keeping is unknown here');
   const ago=d.emptyAt?relTime(d.emptyAt):'';
-  return where+' · '+keeps+' · '+(d.emptyN?('opened empty '+d.emptyN+(d.emptyN===1?' time':' times')+', last '+ago):'never opened empty');
+  return where+' · '+keeps+(listInIDB()?' · list in the large store':'')+' · '+(d.emptyN?('opened empty '+d.emptyN+(d.emptyN===1?' time':' times')+', last '+ago):'never opened empty');
 }
 function copyWipeInfo(){
   const d=bootDiag()||{};
-  const txt=JSON.stringify(Object.assign({ua:navigator.userAgent,standalone:standaloneNow()},d));
+  let big=[],total=0;
+  try{ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const n=(localStorage.getItem(k)||'').length;total+=n;big.push([k,n]);}
+       big.sort((a,b)=>b[1]-a[1]); big=big.slice(0,8).map(x=>x[0]+':'+Math.round(x[1]/1024)+'k'); }catch(e){}
+  const txt=JSON.stringify(Object.assign({v:RELEASE.v,ua:navigator.userAgent,standalone:standaloneNow(),listHome:listInIDB()?'idb':'local',lsKB:Math.round(total/1024),lsTop:big},d));
   try{navigator.clipboard.writeText(txt).then(()=>toast('Copied. Paste it to whoever is fixing this'),()=>toast(wipeLine()));}catch(e){toast(wipeLine());}
 }
 // iCloud Keychain is the one store a wiped origin cannot take. A form the browser
@@ -9673,7 +9780,7 @@ async function faceIDPossible(){
   if(!passkeyAPI())return false;
   try{return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch{return false;}
 }
-function faceIDOn(){try{const e=JSON.parse(store().getItem(LSKEY));return !!(e&&e.pfk);}catch{return false;}}
+function faceIDOn(){try{if(listInIDB())return store().getItem('wl_pfk')==='1';const e=JSON.parse(store().getItem(LSKEY));return !!(e&&e.pfk);}catch{return false;}}
 // Native app: Face ID goes through iOS (LAContext) via the native bridge — independent
 // of the web passkey (pfk). So it's "available" whenever native, or when a passkey exists.
 function faceAvail(){return (typeof IS_NATIVE!=='undefined'&&IS_NATIVE)||(!_isDesktopMac()&&faceIDOn());}
@@ -10112,6 +10219,7 @@ function pushFingerprint(code){
 // is safe, and conflating them is how a backup gets destroyed.
 function storedCount(){
   try{
+    if(listInIDB())return (typeof listUntrusted!=='undefined'&&listUntrusted)?-1:realList().length;
     const raw=(store()||localStorage).getItem(LSKEY);
     if(!raw)return 0;
     const v=JSON.parse(raw);
@@ -20699,7 +20807,7 @@ function maybeShowTutorial(){
   // answers first; it brings the welcome back itself, at the card that still
   // has something left to do.
   try{if(pendingKit())return;}catch(e){}
-  let fresh=false;try{fresh=!store()||!store().getItem(LSKEY);}catch{}
+  let fresh=false;try{fresh=!store()||(!store().getItem(LSKEY)&&!listInIDB());}catch{}
   if(!fresh){markTutSeen();return;}
   showOnb();   // brand-new install → the swipeable welcome + setup flow
 }
@@ -30078,10 +30186,13 @@ function _updBusy(){
 // bury the first. Highlights only, newest release, six or seven at most; the
 // full history lives in git where it belongs.
 const RELEASE={
-  v:'2026-11-20.106',
-  title:'The sidebar says what its buttons are',
-  push:'On a wide screen the sidebar shows each button\u2019s name now, and folding it keeps the navigation instead of hiding it.',
+  v:'2026-12-08.107',
+  title:'Your keys and settings stay saved',
+  push:'Your keys and settings stay saved when storage is full, and Watch opens the episode you tap.',
   notes:[
+    'Your <b>keys and settings stay saved</b>. When a list grew past what the small on-device store holds, everything else quietly stopped saving: the admin key, your sources, your settings, all gone on the next launch. The list now moves to the larger store when it has to, and the small one is kept for the things that have nowhere else to go.',
+    '<b>Watch opens the episode you tap</b>. Tapping an older episode of a show you have finished no longer opens the last one.',
+    'Renaming a show changes <b>what your list calls it</b> and nothing else. The link Watch builds keeps using the show\u2019s real name.',
     'The sidebar <b>says what its buttons are</b>. On a wide screen there was room for the names down the left side and you were shown five unlabelled glyphs instead, with every name kept in a tooltip you had to hover for, one at a time. On a screen that wide each button is now its icon and its name on a row \u2014 the same text the tooltip was already showing, set down beside the icon rather than floated over the page, so each button has one name and there is no second copy of it to go stale. On anything narrower nothing changes: the rail stays icons, because down there a labelled sidebar would be taking room your list needs more. The mark showing <b>which screen you are on</b> moved with it. It had been sitting against the edge of the window with the rail\u2019s own border between it and the icon it belonged to, near nothing in particular; it now sits a few pixels from that icon, inside the rail, and travels with it. And <b>folding the rail keeps the navigation</b>. Folding used to take away every button except itself, leaving one chevron and no way to see where else you could go \u2014 folded means icons now, which is the rail exactly as it was before it had labels.',
     'The picture at the top of a title page is <b>the show</b>. That header is full-width and most of a phone screen tall, and it was being handed the <b>wide banner</b> — a strip four and a half times wider than it is high — so it showed about a quarter of its width, which for most titles is sky. It gets the <b>key visual</b> now: the picture the show was sold with, filling the frame, with the shade holding off the top half so the art leads. Turn the phone sideways or open it on a tablet and the header goes back to the wide banner, which is the right crop for that shape — and only the one being shown is ever downloaded.',
     'The page you land on when you open a title is <b>lit the same way the card you tapped was</b>. The big card on the home screen has carried a key light in the show’s own colour for a week and the title page had not, so opening something went from a frame with light in it to a flat one — the kind of seam you feel without being able to name. Same colour off the same record, same film grain, drifting the same way, and the same silence when the database never sent a colour for that title rather than a glow that could have belonged to anything.',
@@ -30148,7 +30259,7 @@ const SEEN_REL='seen_release';
 // True if this browser has ever held a list — even one locked behind a password
 // (the stored blob exists before it's decrypted). Lets "what's new" reach a
 // returning user on first rollout without mistaking them for a new install.
-function hasStoredList(){try{return !!localStorage.getItem(LSKEY)||localStorage.getItem(ENCFLAG)==='1';}catch{return false;}}
+function hasStoredList(){try{return !!localStorage.getItem(LSKEY)||localStorage.getItem(ENCFLAG)==='1'||listInIDB();}catch{return false;}}
 function seenRelease(){try{return localStorage.getItem(SEEN_REL)||'';}catch{return '';}}
 function markReleaseSeen(){try{localStorage.setItem(SEEN_REL,RELEASE.v);}catch{}}
 // Only for people who were already here. A brand-new install gets the tutorial
@@ -30599,7 +30710,14 @@ try{if(pendingKit())setTimeout(()=>{try{kitWelcome();}catch(e){}},1200);}catch{}
 // If the list came up empty or standing on post-corruption defaults, the mirror
 // may still have it. Late enough not to race the normal boot, early enough that
 // nobody has started retyping anything.
+try{ if(listInIDB())restoreFromIDB(); }catch(e){}      // the list's home: read it now, not after a pause
 try{setTimeout(()=>{try{recoverFromMirror();}catch(e){}},1200);}catch(e){}
+// The stuck state this fixes: the newest list is in IndexedDB only, and the old
+// copy is still filling localStorage. A save walks the ladder and, if the list
+// still will not fit, moves it out. No need to wait for the person to edit something.
+try{setTimeout(()=>{try{
+  _readMirrorDirty().then(d=>{ try{ if(d&&!listInIDB()&&!appLocked&&!listUntrusted&&realList().length)writeLocal(); }catch(e){} });
+}catch(e){}},2600);}catch(e){}
 // A spare copy written before the list outgrew it sits there until the next save
 // happens to clear it -- which is a megabyte of the quota held by something the
 // app has already decided not to keep. Hand it back on the way in instead.

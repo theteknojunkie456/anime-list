@@ -1,0 +1,103 @@
+// THE GRIP AT THE TOP OF EVERY SHEET NOW DOES SOMETHING.
+//
+// It was drawn on every sheet -- 40x5px, the universal "flick me away" -- with
+// no listener anywhere, so the affordance promised a gesture the app did not
+// have. These checks are about the two phases: while the finger is down the
+// sheet tracks it exactly, and when the finger lifts the sheet either goes or
+// comes back, decided by distance OR speed.
+//
+// run: node scripts/sheet-drag-test.mjs
+import {spawn} from 'node:child_process';
+const PORT=8997,DBG=9537;
+const srv=spawn('python3',['-m','http.server',String(PORT)],{cwd:process.cwd(),stdio:'ignore'});
+const ch=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+ ['--headless=new','--remote-debugging-port='+DBG,`--user-data-dir=${(process.env.TMPDIR||'/tmp')}/wl-drag`,
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--no-first-run','about:blank'],{stdio:'ignore'});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let tabs=null;
+for(let i=0;i<120;i++){ await wait(500);
+  try{ tabs=await (await fetch('http://127.0.0.1:'+DBG+'/json/list')).json(); if(tabs&&tabs.length)break; }catch(e){ tabs=null; } }
+if(!tabs||!tabs.length){ console.log('could not reach the test browser'); try{ch.kill();}catch(e){} try{srv.kill();}catch(e){} process.exit(1); }
+const ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
+await new Promise((r,j)=>{const k=setTimeout(()=>j(new Error('no connection')),20000);
+  ws.onopen=()=>{clearTimeout(k);r();};ws.onerror=()=>{clearTimeout(k);j(new Error('refused'));};});
+let id=0;const w={};
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&w[m.id])w[m.id](m);};
+const _bail=why=>{console.log(why);try{srv&&srv.kill();}catch(e){}try{ch&&ch.kill();}catch(e){}process.exit(1);};
+const cmd=(m,p={},ms=45000)=>new Promise(r=>{const i=++id;const k=setTimeout(()=>_bail('the browser never answered '+m),ms);
+  w[i]=v=>{clearTimeout(k);r(v);};ws.send(JSON.stringify({id:i,method:m,params:p}));});
+const ev=async x=>{const r=await cmd('Runtime.evaluate',{expression:x,returnByValue:true,awaitPromise:true});
+  if(r.result?.exceptionDetails)return 'THREW: '+(r.result.exceptionDetails.exception?.description||'').split('\n')[0];
+  return r.result?.result?.value;};
+let pass=0,fail=0;
+const t=(name,got,want)=>{const g=JSON.stringify(got),e=JSON.stringify(want);
+  if(g===e){pass++;console.log('ok    '+name.padEnd(58)+g);}
+  else{fail++;console.log('FAIL  '+name+'  '+g+'  (want '+e+')');}};
+
+await cmd('Page.enable');await cmd('Runtime.enable');
+await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
+await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
+  localStorage.setItem('animelist_v4',JSON.stringify([{id:'d1',title:'Frieren',status:'watching',kind:'watch',ep:3,epTotal:28,aniId:154587,upd:Date.now()}]));
+  localStorage.setItem('seen_tut','1');
+  window.fetch=()=>Promise.reject(new Error('offline'));`});
+await cmd('Page.navigate',{url:'http://localhost:'+PORT+'/index.html?cb='+Math.random()});
+for(let i=0;i<60;i++){ await wait(400); if(await ev(`typeof openSheet==='function'&&typeof closeAll==='function'`))break; }
+await wait(1000);
+
+// a sheet with a visible grip (the detail sheet deliberately hides its own)
+await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+const SHEET=`document.querySelector('.sheet.on')`;
+t('a sheet is open and its grip is on screen',
+  await ev(`(()=>{const s=${SHEET};const g=s&&s.querySelector('.sheet-handle');
+    return !!(g&&getComputedStyle(g).display!=='none');})()`), true);
+
+// the grip owns the gesture, so the browser does not scroll under it
+t('the grip owns every axis, so scrolling does not fight the drag',
+  await ev(`getComputedStyle(${SHEET}.querySelector('.sheet-handle')).touchAction`), 'none');
+
+const drag=(dy,steps,gapMs)=>`(async()=>{
+  const s=${SHEET}, g=s.querySelector('.sheet-handle');
+  const r=g.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+  const P=(type,cy)=>g.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:cy,bubbles:true,pointerId:1}));
+  P('pointerdown',y);
+  const seen=[];
+  for(let i=1;i<=${steps};i++){ await new Promise(r=>setTimeout(r,${gapMs}));
+    P('pointermove',y+(${dy}*i/${steps}));
+    seen.push(s.style.transform); }
+  const mid=seen[seen.length-1];
+  const live=s.classList.contains('dragging');
+  P('pointerup',y+${dy});
+  await new Promise(r=>setTimeout(r,500));
+  return JSON.stringify({mid,live,open:s.classList.contains('on'),left:s.style.transform});
+})()`;
+
+// TRACK: 120px of finger is 120px of sheet, with the transition off
+const held=JSON.parse(await ev(drag(120,4,30)));
+t('the sheet follows the finger exactly while it is down', held.mid, 'translateY(120px)');
+t('and the transition is off so it does not trail', held.live, true);
+t('a drag past the threshold closes it', held.open, false);
+t('and the inline transform is handed back afterwards', held.left, '');
+
+// SNAP BACK: a short, slow drag is not a dismissal
+await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+const small=JSON.parse(await ev(drag(40,4,120)));
+t('a short slow drag snaps back instead of closing', small.open, true);
+
+// FLICK: short distance, high speed, still a dismissal
+await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+const flick=JSON.parse(await ev(drag(90,3,4)));
+t('a fast flick closes it even though it travelled less', flick.open, false);
+
+// the backdrop is read off the same number, not animated separately
+await ev(`(()=>{closeAll();openSources(1);})()`); await wait(600);
+t('the backdrop fades with the drag, from the same number',
+  await ev(`(async()=>{const s=${SHEET},g=s.querySelector('.sheet-handle');
+    const r=g.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    const P=(t,cy)=>g.dispatchEvent(new PointerEvent(t,{clientX:x,clientY:cy,bubbles:true,pointerId:1}));
+    P('pointerdown',y); await new Promise(r=>setTimeout(r,20)); P('pointermove',y+100);
+    const o=document.getElementById('overlay').style.opacity;
+    P('pointerup',y+100); await new Promise(r=>setTimeout(r,400));
+    return o!==''&&parseFloat(o)<1;})()`), true);
+
+console.log('\n'+pass+' passed, '+fail+' failed');
+ws.close();ch.kill();srv.kill();process.exit(fail?1:0);

@@ -20858,8 +20858,9 @@ function renderSettings(){
     {grp:'Accounts you connect'},
     {ic:'refresh',  h:'AniList sync',        p:alConnected()?'On — '+alUser()+' · progress syncs both ways':'Off — connect to sync progress everywhere', go:"openSheet('anilistSheet')"},
     {ic:'sparkles', h:'AI & chat key',       p:getKey()?'On — '+(keyProvider(getKey())||'key')+' connected':(aiBorrowed()?'On — using the key you were lent':'Off — add a free key to unlock chat'), go:"openAIChat()"},
-    {grp:'Streaming'},
-    {ic:'play',     h:'Stream sources',      p:streamSourcesLine(), go:"openSheet('streamSheet')"},
+    // UWatchlist's streaming is public-web only (V1_PUBLIC already excludes the native app).
+    ...(V1_PUBLIC?[{grp:'Streaming'},
+    {ic:'play',     h:'Stream sources',      p:streamSourcesLine(), go:"openSheet('streamSheet')"}]:[]),
     {grp:'How it looks'},
     {ic:'palette',  h:'Look',                p:'Themes and colours, over your list', go:"startPaint()"},
     {ic:'layers',   h:'Home screen',          p:homeLayoutLine(), go:"openHomeLayout()"},
@@ -22901,7 +22902,7 @@ async function routeFree(a){
   const ep=watchEpisode(a)||1;
 
   // Try built-in stream resolution first (if sources are configured)
-  if(STREAM_SOURCES.some(s=>s.enabled)){
+  if(V1_PUBLIC && STREAM_SOURCES.some(s=>s.enabled)){
     try{
       toast('Resolving stream…');
       const streamUrl = STREAM_URL.replace('YOUR_STREAM_TOKEN', '');

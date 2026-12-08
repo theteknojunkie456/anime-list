@@ -147,11 +147,14 @@ t('it offers to start tracking it, at the episode they reached',
 console.log('\n  a device that has added nothing:');
 t('still has somewhere to watch',
   await ev(`netSources().length>=1`), true);
-t('and it is the one link he set',
-  await ev(`netSources()[0].url`), 'https://www.miruro.tv/watch/{slug}?ep={ep}');
+t('and it is the one link he chose (Anistream, from 2026-12-08; Miruro before)',
+  await ev(`netSources()[0].url`), 'https://anistream.one/watch/{slug}-{anilistid}-episode-{ep}');
 t('which lands on the show, not on a dead address',
-  await ev(`(()=>{const u=customServiceURL(netSources()[0],anime.find(a=>a.id==='m3'));
-     return u.indexOf('miruro')>=0 && /frieren/i.test(decodeURIComponent(u));})()`), true);
+  await ev(`(()=>{const a=anime.find(a=>a.id==='m3');
+     const u=customServiceURL(netSources()[0],a);
+     // a show with no AniList id is sent to a search instead of a blank in the address
+     if(!a.aniId)return u.indexOf('miruro')>=0&&/frieren/i.test(decodeURIComponent(u));
+     return u.indexOf('anistream')>=0&&/frieren/i.test(decodeURIComponent(u))&&u.indexOf('--')<0;})()`), true);
 t('anything he publishes later wins over it, with no new build',
   await ev(`(()=>{localStorage.setItem('admin_sources',JSON.stringify([{name:'His pick',url:'https://x.tv/s?q={title}'}]));
      const n=netSources(); localStorage.removeItem('admin_sources'); return n.length===1&&n[0].name==='His pick';})()`), true);

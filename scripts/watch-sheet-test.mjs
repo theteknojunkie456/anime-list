@@ -112,16 +112,16 @@ t('the Watch sheet shows it under Recommended',
 console.log('\n  a published default that cannot reach a title:');
 await ev(`localStorage.setItem('admin_sources',JSON.stringify([{name:'Anineko',url:'https://anineko.to/'}]))`);
 t('a bare home page is not what anyone is sent to',
-  await ev(`netSources().map(s=>s.name).join(',')`), 'Miruro');
+  await ev(`netSources().map(s=>s.name).join(',')`), 'Anistream');
 t('and the stand-in lands on the show, not a front door',
   await ev(`(()=>{const u=customServiceURL(netSources()[0],anime[0]);
-     return /miruro/.test(u) && /blue/i.test(decodeURIComponent(u)) && u!=='https://www.miruro.tv/';})()`), true);
+     return /anistream/.test(u) && /blue/i.test(decodeURIComponent(u)) && u!=='https://anistream.one/';})()`), true);
 t('a published source that CAN reach a title still wins',
   await ev(`(()=>{localStorage.setItem('admin_sources',JSON.stringify([{name:'His pick',url:'https://example-site.to/search?keyword={title}'}]));
      return netSources().map(s=>s.name).join(',');})()`), 'His pick');
 await ev(`localStorage.removeItem('admin_sources')`);
 t('with nothing published at all, the shipped default stands',
-  await ev(`netSources().map(s=>s.name).join(',')`), 'Miruro');
+  await ev(`netSources().map(s=>s.name).join(',')`), 'Anistream');
 
 // AND IT CANNOT BE PUBLISHED AGAIN. The panel pushes to 50 people at once, so a
 // source nobody can reach a title through has to be refused where it is typed.
@@ -209,7 +209,7 @@ t('a site of your own still comes first',
   await ev(`(()=>{const f=freeDefault(); return f?f.name:'nothing';})()`), 'His site');
 t('and with none of your own, it knows the default every web device has',
   await ev(`(()=>{ writeCustomServices([]);
-     const f=freeDefault(); return f?f.name:'nothing';})()`), 'Miruro');
+     const f=freeDefault(); return f?f.name:'nothing';})()`), 'Anistream');
 t('so it does not claim Watch has nowhere to go',
   await ev(`(()=>{try{ const box=document.getElementById('sourceBody')||(()=>{const d=document.createElement('div');d.id='sourceBody';document.body.appendChild(d);return d;})();
      renderSource();

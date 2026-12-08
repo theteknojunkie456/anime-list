@@ -21302,7 +21302,7 @@ function pinURL(a,v){
   // the episode follows. A link that already carries tokens is returned
   // untouched, so somebody who did write {ep} themselves is not second-guessed.
   if(v){
-    const tpl=templatizeSearchURL(v);
+    const tpl=templatizeSearchURL(v,a);
     if(tpl&&tpl!==v&&SRC_TOKEN_RE.test(tpl)){
       // Whatever stood where {slug} now is, is what this SITE calls this show —
       // learned from a page that demonstrably loaded, which beats anything
@@ -23082,7 +23082,7 @@ function looksOpaqueSeg(x){
   if(t.length>=16&&/\d/.test(t)&&!/[-_]/.test(t))return true;
   return false;
 }
-function templatizeSearchURL(raw){
+function templatizeSearchURL(raw,show){
   if(SRC_TOKEN_RE.test(raw))return raw;             // already a template
   let u; try{u=new URL(raw);}catch{return raw;}
   for(const k of SEARCH_PARAMS){
@@ -23133,6 +23133,32 @@ function templatizeSearchURL(raw){
         u.pathname='/'+segs.join('/');
         u.searchParams.set(epKey,'__WLEP__');
         return decodeURIComponent(u.toString()).replace(/__WLEP__/g,'{ep}');
+      }
+    }
+  }
+  // A SHOW'S OWN ID, SITTING INSIDE THE ADDRESS.
+  //   https://anistream.one/watch/attack-on-titan-16498-episode-1
+  // 16498 is Attack on Titan's AniList id, which this app stores for every show,
+  // so the whole address is derivable: /watch/{slug}-{anilistid}-episode-{ep}.
+  // Left as text it is worse than a failure -- it looks right on the show it was
+  // copied from and sends every other show there. So the number is checked
+  // against the shows in the list (or the one being pinned): if it is a
+  // show's AniList or MAL id it becomes that token; if it belongs to nobody it
+  // is the site's own id, which no template can derive, and the address is left
+  // alone for the explanation that already exists for that case.
+  {
+    const segs=u.pathname.split('/').filter(Boolean), i=segs.length-1;
+    const m=i>=0&&/^(.+?)-(\d{2,9})-(ep|episode|e)([-_]?)(\d+)$/i.exec(segs[i]);
+    if(m){
+      const num=m[2];
+      let key=null;
+      const owns=x=>x&&(String(x.aniId||'')===num?'anilistid':(String(x.malId||'')===num?'malid':null));
+      key=owns(show);
+      if(!key){ try{ for(const x of (typeof anime!=='undefined'?anime:[])){ key=owns(x); if(key)break; } }catch(e){} }
+      if(key){
+        segs[i]='{slug}-{'+key+'}-'+m[3]+m[4]+'{ep}';
+        u.pathname='/'+segs.join('/');
+        return decodeURIComponent(u.toString());
       }
     }
   }
@@ -24390,6 +24416,20 @@ function offerStrayWatch(src){
 // Build this title's URL for a custom service. A template with tokens gets them
 // filled; a known site gets its real search address; anything else opens as it is.
 function customServiceURL(s,a){
+  // {anilistid} filled from a show that has none is an empty string in the middle
+  // of an address: /watch/blue-box--episode-3, which is a 404 that looks like a
+  // result. A show you typed in by hand has no id until the database lookup has
+  // run, so it goes to the front of the site rather than to a broken page.
+  if(/\{(anilistid|malid)\}/i.test(s.url)){
+    const need=/\{anilistid\}/i.test(s.url)?!a.aniId:!a.malId;
+    if(need){
+      // The shipped default has somewhere better to send it than a front page:
+      // a search by title, which is what a typed entry reached before the
+      // default addressed shows by id. Anybody else's source gets its front page.
+      if(s.url===DEFAULT_SRC.url)return fillSourceTokens('https://www.miruro.tv/search?query={queryplus}&sort=-popularity',a,watchEpisode(a)||1);
+      try{return new URL(s.url.replace(/\{[^}]+\}/g,'x')).origin+'/';}catch(e){}
+    }
+  }
   if(SRC_TOKEN_RE.test(s.url)){
     // A {slug} template is only ever as good as the name this site uses for THIS
     // show. Deriving one from the title is how you get a confident 404 -- and the
@@ -24417,7 +24457,12 @@ let watchTarget=null, watchOpts=[];
 // so once this show is known here, every episode of it is one tap and exact. Until
 // then customServiceURL sends it through the site's own search instead of building
 // an address out of a guess.
-const DEFAULT_SRC={name:'Miruro',url:'https://www.miruro.tv/watch/{slug}?ep={ep}'};
+// Anistream, since 2026-12-08, because its address is built from things this app
+// already holds: /watch/attack-on-titan-16498-episode-1 is the title and the
+// show's AniList id. Miruro addressed every show by an id of its own, so Watch
+// could only ever reach its search page and the episode needed a paste per show.
+// Miruro still works for anybody who pastes it (the site rule is untouched).
+const DEFAULT_SRC={name:'Anistream',url:'https://anistream.one/watch/{slug}-{anilistid}-episode-{ep}'};
 // The network-wide default: whatever he has published, or the shipped one. Not on
 // the native build, where an App Store rule -- not a preference -- says a shipped
 // app must not present third-party sources.

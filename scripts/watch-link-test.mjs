@@ -126,7 +126,7 @@ const tmpl = [
   grab(/const SEARCH_PARAMS=[\s\S]*?;/),
   grab(/const SRC_TOKEN_RE=[^\n]*/),
   grab(/function looksOpaqueSeg\(x\)\{[\s\S]*?\n\}/),
-  grab(/function templatizeSearchURL\(raw\)\{[\s\S]*?\n\}/),
+  grab(/function templatizeSearchURL\(raw(?:,\s*show)?\)\{[\s\S]*?\n\}/),
   grab(/function slugFromURL\(url,tpl\)\{[\s\S]*?\n\}/),
 ].join('\n');
 const { templatizeSearchURL: T, slugFromURL: S } =
@@ -157,9 +157,9 @@ check('and so is a bare number', looksOpaque('118541'), true);
 // episode. That was stored verbatim, and streamURL has a branch for an address
 // with no tokens — "open it as-is" — so pressing episode 2 opened episode 1,
 // every time, with nothing to say why.
-const savePin = h.slice(h.indexOf('function savePin(id)'), h.indexOf('function clearPin(id)'));
+const savePin = h.slice(h.indexOf('function pinURL('), h.indexOf('function clearPin(id)'));
 check('a pinned address is read, not just stored',
-  /templatizeSearchURL\(v\)/.test(savePin), true);
+  /templatizeSearchURL\(v(,a)?\)/.test(savePin), true);
 check('and what the site calls this show is learned from it',
   /slugFromURL\(v,tpl\)/.test(savePin) && /setLearnedSlug\(a,sl,tpl\)/.test(savePin), true);
 check('a link that already carries tokens is left alone',

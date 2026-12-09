@@ -13,8 +13,12 @@ home screen and it behaves like an app, offline included.
 
 - **One list for everything** — anime, shows, movies, manga, manhwa and webtoons,
   each marked Plan, Watching, Done or Dropped, with the episode or chapter you're on.
+- **Three tabs** — Anime, Manga and comics, and Movies and TV for everything
+  that is not anime. A Letterboxd export imports straight into the third
+  (Settings → Import / Export), with ratings, dates, reviews and the watchlist.
+- **A diary** — what you finished, by date (Settings → Diary).
 - **It fills itself in** — type a title and it finds the cover art, the episode
-  count and the air dates (AniList, TVMaze and Open Library).
+  count and the air dates (AniList, TVMaze, Cinemeta and Open Library).
 - **Airing times and a weekly schedule** — what's out today, what's coming, and
   how long until the next episode.
 - **Notifications** — a new episode or chapter lands, your phone tells you.

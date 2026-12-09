@@ -1926,6 +1926,7 @@ img[data-fd="in"]{opacity:1;transition:opacity .18s ease-out;}
 .pick-txt{flex:1;min-width:0;}
 .pick-t{font-size:13px;font-weight:700;color:var(--t1);line-height:1.35;}
 .pick-s{font-size:13px;color:var(--t3);margin-top:3px;}
+.diary-note{font-size:13px;color:var(--t2);margin-top:3px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .sv-hero{display:flex;gap:10px;padding:8px 18px 0;}
 .sv-heronum{flex:1;background:linear-gradient(160deg,var(--bg3),var(--bg2));border:1px solid var(--bn2);border-radius:18px;padding:15px 10px;text-align:center;box-shadow:var(--elev1);}
 .sv-heronum .v{font-size:27px;font-weight:800;letter-spacing:-1px;color:var(--a2);line-height:1;display:inline-flex;align-items:center;gap:3px;justify-content:center;}
@@ -4964,7 +4965,7 @@ body.recsel .pcard{position:relative;}
    filled by script, and the search pill beside it is flex:1 — so without the
    reservation the pill is drawn 94px too wide, then snaps narrower the moment
    the buttons land. Holding the space costs nothing and the row never twitches. */
-.kind-seg{display:flex;gap:2px;flex-shrink:0;min-width:94px;padding:3px;border-radius:14px;background:var(--bg3);border:1px solid var(--bn);}
+.kind-seg{display:flex;gap:2px;flex-shrink:0;min-width:138px;padding:3px;border-radius:14px;background:var(--bg3);border:1px solid var(--bn);}
 .kseg{
   position:relative;width:42px;height:40px;border-radius:10px;
   display:flex;align-items:center;justify-content:center;
@@ -6104,8 +6105,9 @@ body.recsel .pcard{position:relative;}
   <div class="fgroup">
     <label class="flabel">What is it?</label>
     <div class="kind-toggle">
-      <button type="button" class="kbtn" id="kf-watch" onclick="setKind('watch')"><i data-ic="play"></i> Watch</button>
-      <button type="button" class="kbtn" id="kf-read" onclick="setKind('read')"><i data-ic="book"></i> Read</button>
+      <button type="button" class="kbtn" id="kf-watch" onclick="setKind('watch')"><i data-ic="play"></i> Anime</button>
+      <button type="button" class="kbtn" id="kf-read" onclick="setKind('read')"><i data-ic="book"></i> Manga</button>
+      <button type="button" class="kbtn" id="kf-screen" onclick="setKind('screen')"><i data-ic="film"></i> Movies &amp; TV</button>
     </div>
     <div class="field-hint" id="kindHint">Anime, TV shows &amp; movies.</div>
   </div>
@@ -6271,6 +6273,14 @@ body.recsel .pcard{position:relative;}
 </div>
 
 <!-- AUTOFILL PICKER -->
+<div class="sheet" id="diarySheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="calendar"></i> Diary</div>
+    <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
+  </div>
+  <div id="diaryBody"></div>
+</div>
 <div class="sheet" id="pickSheet">
   <div class="sheet-handle"></div>
   <div class="sheet-header">
@@ -6561,6 +6571,11 @@ body.recsel .pcard{position:relative;}
     <button class="ai-run-btn" id="accBtn" onclick="fetchAccountList()">Fetch</button>
   </div>
   <p class="ai-desc" id="accHint" style="font-size:12px;margin-top:7px">Your list must be <b>public</b>. Both your watch and reading lists come over.</p>
+
+  <div class="imp-divider"><span>or bring Letterboxd over</span></div>
+  <p class="ai-desc">On Letterboxd, open <b>Settings</b>, then <b>Data</b>, then <b>Export your data</b>. Choose the zip it gives you. Films you logged, your ratings, reviews and watchlist land in <b>Movies and TV</b>.</p>
+  <input type="file" id="lbxFile" accept=".zip,.csv,application/zip,text/csv" multiple hidden onchange="lbxPicked(this)">
+  <button class="ai-run-btn" id="lbxBtn" style="margin-top:9px" onclick="document.getElementById('lbxFile').click()">Choose the export</button>
 
   <div class="imp-divider"><span>or paste it</span></div>
   <p class="ai-desc">Paste your list from Notes, messages, or anywhere — one title per line, as messy as you like. After previewing, tap a status on each title (or use Set&nbsp;all). "Title | status | ep 5 | ★4" style lines are understood too.</p>
@@ -6958,6 +6973,14 @@ const DEFAULT_DATA=[];   // new users start with their own empty list, not a dem
 // ─── STATE ─────────────────────────────────────────────────────────────────
 let anime=[],sortMode='recent',filterStatus='all',detailId=null,editingId=null,curStatus='plan',deleteId=null,importItems=[],curAITab='rec',curTheme='default',viewKind='watch',curKind='watch';
 function kindOf(a){return (a&&a.kind)==='read'?'read':'watch';}
+// THREE SECTIONS, TWO KINDS. Anime, manga and comics, and movies and TV that are
+// not anime (he asked for the third as its own tab, 2026-12-09). A film or a
+// live-action series is still something you WATCH: it has episodes, progress, a
+// Watch button. So it stays kind 'watch' and carries `live`, and only the things
+// that decide which tab a title is on ask secOf(). Everything that asks "is this
+// watched or read" keeps asking kindOf() and needs no third answer.
+function isLive(a){return !!(a&&a.live)&&kindOf(a)==='watch';}
+function secOf(a){return kindOf(a)==='read'?'read':(a&&a.live?'screen':'watch');}
 // The detail sheet had its own local stLabel(), so anything OUTSIDE that function
 // referencing it threw ReferenceError — which is exactly what silently killed the
 // selection menu: every entry in it is built from a status label, so the whole
@@ -8448,7 +8471,7 @@ function urlBase64ToUint8Array(b64){
   }catch{return new Uint8Array();}
 }
 function store(){try{localStorage.setItem('_t','1');localStorage.removeItem('_t');return localStorage;}catch{return null;}}
-function parseEpTotal(s){const m=/(\d+)\s*(?:eps?|chapters?|ch\b)/i.exec(s||'');return m?+m[1]:0;}
+function parseEpTotal(s){const m=/(\d+)\s*(?:eps?|chapters?|ch\b|films?)/i.exec(s||'');return m?+m[1]:0;}
 function deEnt(s){
   if(s==null)return s;
   let v=String(s);
@@ -12543,7 +12566,7 @@ function openNatural(){
   // Owner-only, like the Admin row: the entry chip is hidden for everyone else,
   // and this repeats the check so the function is not a way around that.
   if(!isAdminDevice())return;
-  const pool=anime.filter(a=>a.status==='plan'&&kindOf(a)===viewKind);
+  const pool=anime.filter(a=>a.status==='plan'&&secOf(a)===viewKind);
   if(pool.length<2){toast('Nothing in Plan to sort through');return;}
   // Slop first. On a plan list of a hundred-plus, most of what you want gone is
   // the stuff that never linked to anything: no database match, no cover, no
@@ -14488,7 +14511,7 @@ function renderNow(){
 }
 function renderKindSeg(){
   const el=document.getElementById('kindSeg');if(!el)return;
-  const opts=[['watch','play','Watch list'],['read','book','Reading list']];
+  const opts=[['watch','play','Anime'],['read','book','Manga and comics'],['screen','film','Movies and TV']];
   el.innerHTML=opts.map(([k,ic,lbl])=>
     `<button class="kseg${viewKind===k?' on':''}" onclick="setViewKind('${k}')" title="${lbl}" aria-label="${lbl}" aria-pressed="${viewKind===k}">${icon(ic)}</button>`).join('');
 }
@@ -14599,7 +14622,7 @@ function airingInfo(a){
 // animations re-run on every tap.
 let _lastCounts={};
 function renderFiltRow(){
-  const items=anime.filter(a=>kindOf(a)===viewKind);
+  const items=anime.filter(a=>secOf(a)===viewKind);
   const counts={all:items.length,watching:0,plan:0,finished:0,dropped:0};
   items.forEach(a=>counts[a.status]!==undefined&&counts[a.status]++);
 
@@ -14667,7 +14690,7 @@ function canonTitle(a){
 // title to suit a database. The app's own rule about the problems row applies —
 // a permanent warning makes a working app look broken.
 function needsFix(kind){
-  const items=anime.filter(a=>kindOf(a)===kind);
+  const items=anime.filter(a=>secOf(a)===kind);
   return {
     unmatched:items.filter(a=>!a.aniId&&!a.noLink),
     mistitled:items.filter(a=>canonTitle(a)),
@@ -14840,7 +14863,7 @@ async function fixCandidates(a){
 async function openFixSheet(){
   openSheet('fixSheet');
   const body=document.getElementById('fixBody'); if(!body)return;
-  const stuck=anime.filter(a=>kindOf(a)===viewKind&&!a.aniId&&!a.noLink);
+  const stuck=anime.filter(a=>secOf(a)===viewKind&&!a.aniId&&!a.noLink);
   if(!stuck.length){body.innerHTML='<p class="ai-desc" style="padding:18px">Everything here is linked up.</p>';return;}
   body.innerHTML='<p class="ai-desc" style="padding:0 18px 4px">Tap the right one and it links up — cover, episodes, dates and alerts all follow.</p>'
     +stuck.map(a=>`<div class="fx-row" id="fx-${escH(a.id)}">
@@ -14927,7 +14950,7 @@ function fixRename(id){
 let _reMatching=false;
 async function retryUnmatched(){
   if(_reMatching){toast('Already looking');return;}
-  const stuck=anime.filter(a=>kindOf(a)===viewKind&&!a.aniId&&!a.noLink);
+  const stuck=anime.filter(a=>secOf(a)===viewKind&&!a.aniId&&!a.noLink);
   if(!stuck.length){toast('Nothing to fix');return;}
   _reMatching=true;
   stuck.forEach(a=>{delete a.idTried;delete a.detTried;delete a.bannerTried;delete a.imgTried;delete a.scoreTried;a.nameFix=1;});
@@ -14938,7 +14961,7 @@ async function retryUnmatched(){
     if(typeof fixUnmatchedTitles==='function')await fixUnmatchedTitles();
   }catch(e){}
   _reMatching=false;
-  const left=anime.filter(a=>kindOf(a)===viewKind&&!a.aniId&&!a.noLink).length;
+  const left=anime.filter(a=>secOf(a)===viewKind&&!a.aniId&&!a.noLink).length;
   const fixed=stuck.length-left;
   try{save();render();}catch(e){}
   if(left){
@@ -14966,13 +14989,13 @@ function renderSortRow(){
   }
   const menu=document.getElementById('sortMenu');
   if(menu){
-    const items=anime.filter(a=>kindOf(a)===viewKind); const cnt={finished:0,dropped:0};
+    const items=anime.filter(a=>secOf(a)===viewKind); const cnt={finished:0,dropped:0};
     items.forEach(a=>{if(cnt[a.status]!==undefined)cnt[a.status]++;});
     cnt.fav=items.filter(a=>a.fav).length;
     // What the From Friends view will actually show — which includes things a
     // friend sent that are NOT on your list, so counting your own items undercounted
     // exactly the ones that still want a decision.
-    try{cnt.rec=recsToMeRows(1).filter(r=>kindOf(r.item||{})===viewKind).length;}
+    try{cnt.rec=recsToMeRows(1).filter(r=>secOf(r.item||{})===viewKind).length;}
     catch(e){cnt.rec=items.filter(a=>Array.isArray(a.recFrom)&&a.recFrom.length).length;}
     const sortHTML=SORT_MODES.map(([m,ic,t])=>`<button class="sort-opt${sortMode===m?' on':''}" onclick="pickSort('${m}')">${ic?icon(ic):'<span class="ico"></span>'}<span>${t}</span>${sortMode===m?`<span class="chk">${icon('check')}</span>`:''}</button>`).join('');
     const filtHTML=MENU_FILTS.map(([f,ic,t])=>`<button class="sort-opt${filterStatus===f?' on':''}" onclick="pickFilt('${f}')">${icon(ic)}<span>${t}</span><span class="sort-cnt">${cnt[f]||0}</span>${filterStatus===f?`<span class="chk">${icon('check')}</span>`:''}</button>`).join('');
@@ -15809,7 +15832,7 @@ function renderHome(){
   clearInterval(bbTimer);bbTimer=0;   // stop any rotation; the main path re-arms it
   const q=query();
   const isRead=viewKind==='read';
-  const pool=anime.filter(a=>kindOf(a)===viewKind);
+  const pool=anime.filter(a=>secOf(a)===viewKind);
   // From Friends is NOT a subset of your list — it is the record of everything
   // anyone has ever sent you, most of which may not be on your list at all. So
   // it renders its own rows straight into the page, the same as any other
@@ -17773,11 +17796,14 @@ function setStatus(s){
     if(b)b.className=`spick${x===s?` on-${x}`:''}`;
   });
 }
+let curLive=false, pendingLive=null;   // the form is adding a film or live-action series; what the database said about it
 function setKind(k){
   curKind=(k==='read')?'read':'watch';
-  const w=document.getElementById('kf-watch'),r=document.getElementById('kf-read');
-  if(w)w.className=`kbtn${curKind==='watch'?' on':''}`;
+  curLive=(k==='screen');
+  const w=document.getElementById('kf-watch'),r=document.getElementById('kf-read'),sc=document.getElementById('kf-screen');
+  if(w)w.className=`kbtn${curKind==='watch'&&!curLive?' on':''}`;
   if(r)r.className=`kbtn${curKind==='read'?' on':''}`;
+  if(sc)sc.className=`kbtn${curLive?' on':''}`;
   formKindLabels();
 }
 function formKindLabels(){
@@ -17786,12 +17812,13 @@ function formKindLabels(){
   set('lblEps',read?'Chapters':'Episodes');
   set('lblEp',read?'Read (ch #)':'Watched (ep #)');
   set('lblOrder',read?'Read Order (one step per line)':'Watch Order (one step per line)');
-  set('kindHint',read?'Manhwa, webtoon, manga & light novels.':'Anime, TV shows & movies.');
+  set('kindHint',read?'Manhwa, webtoon, manga & light novels.':(curLive?'Movies and TV shows that are not anime.':'Anime series and films.'));
   const fEps=document.getElementById('fEps');if(fEps)fEps.placeholder=read?'e.g. 120 chapters':'e.g. 24 eps';
   const fEp=document.getElementById('fEp');if(fEp)fEp.placeholder='0';
+  const fT=document.getElementById('fTitle');if(fT)fT.placeholder=curLive?'e.g. Severance':(read?'e.g. Solo Leveling':'e.g. Attack on Titan');
   const fOrder=document.getElementById('fOrder');if(fOrder)fOrder.placeholder=read?'Vol 1 — ch 1–10\nVol 2 — ch 11–20':'TV: Season 1 — 12 eps\nOVA: Side story — after S1\nTV: Season 2 — 12 eps';
   const btn=document.getElementById('autofillBtn');
-  if(btn&&!btn.classList.contains('loading'))btn.innerHTML=read?'<span>'+icon('sparkles')+'</span> Autofill — cover, chapters, genre &amp; status':'<span>'+icon('sparkles')+'</span> Autofill — cover, episodes, genre &amp; watch order';
+  if(btn&&!btn.classList.contains('loading'))btn.innerHTML=curLive?'<span>'+icon('sparkles')+'</span> Autofill — poster, episodes, genre &amp; year':read?'<span>'+icon('sparkles')+'</span> Autofill — cover, chapters, genre &amp; status':'<span>'+icon('sparkles')+'</span> Autofill — cover, episodes, genre &amp; watch order';
 }
 // Carry the words across. openSheet_add clears the form and focuses the title
 // field on a timer, so this lands just after and hands the same query straight
@@ -17809,7 +17836,7 @@ function addFromSearch(q,ep){
   },380);
 }
 function openSheet_add(){
-  editingId=null;pendingAni=null;
+  editingId=null;pendingAni=null;pendingLive=null;
   try{const f=document.getElementById('addFastRow');if(f)f.style.display='';}catch(e){}
   document.getElementById('addSheetTitle').textContent='Add to List';
   document.getElementById('submitBtn').textContent='Add to List';
@@ -17838,7 +17865,8 @@ function editItem(id){
   setCoverPreview(a.img||'');
   pendingBg=a.bgImage||'';pendingBgAccent=a.bgAccent||'';setBgPreview(pendingBg);
   setStatus(a.status);
-  setKind(kindOf(a));
+  pendingLive=null;
+  setKind(secOf(a));
   setTimeout(()=>openSheet('addSheet'),60);
 }
 // Loose match: "Attack on Titan" / "attack on titan" / "Attack on Titan!" are the
@@ -17884,6 +17912,7 @@ async function submitForm(){
   if(epTotal&&ep>epTotal)ep=epTotal;
   const prev=editingId?anime.find(a=>a.id===editingId):null;
   const kindChanged=!!prev&&kindOf(prev)!==curKind;
+  const live=curKind==='watch'&&(curLive||!!pendingLive);
   const data={title,status:curStatus,kind:curKind,
     eps:epsStr,epTotal,
     ep,
@@ -17896,6 +17925,9 @@ async function submitForm(){
     ...(pendingAni?{aniId:pendingAni.aniId,aniColor:pendingAni.aniColor,banner:pendingAni.banner,bannerTried:!!pendingAni.banner,detTried:true}:{}),
     bgImage:pendingBg,
     bgAccent:pendingBg?(pendingBgAccent||(prev&&prev.bgAccent)||''):'',
+    live:live?1:0,
+    ...(live?{noLink:1}:{}),
+    ...(live&&pendingLive?pendingLive:{}),
     upd:Date.now()};
   if(curKind==='read'){data.airAt=0;data.airEp=0;data.airChk=0;} // reading items never carry airing data
   if(kindChanged){data.imgTried=!!pendingImg;data.detTried=false;} // switched Watch⇄Read — re-fetch cover/details from the right AniList type
@@ -20882,7 +20914,7 @@ const _iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigat
 // opens the same thing), so "did I ever turn backup on?" has an answer.
 const ONB=[
   {ic:'layers',oc:'#c084fc',title:'Everything you\'re watching, in one place',
-   body:'Anime and manga, what you\'ve finished, what you dropped, and exactly where you left off.',
+   body:'Anime, manga, movies and TV: what you\'ve finished, what you dropped, and exactly where you left off.',
    art:'grid'},
   {ic:'clock',oc:'#4dabf7',title:'Know what you\'re in for',
    body:'Every series carries the time it takes to finish — and what\'s left of it once you\'ve started.',
@@ -21122,6 +21154,7 @@ function renderSettings(){
     {grp:'Privacy and alerts'},
     {ic:'lock',     h:'Password',            p:encEnabled()?'On — your list is encrypted':'Off', go:"openSheet('securitySheet')"},
     {ic:'bell',     h:'Notifications',       p:notifyOn()?'On — you\'ll be told when an episode airs':'Off', go:'openNotifySheet()'},
+    {ic:'calendar', h:'Diary',               p:diaryLine(), go:'openDiary()'},
     {grp:'Accounts you connect'},
     {ic:'refresh',  h:'AniList sync',        p:alConnected()?'On — '+alUser()+' · progress syncs both ways':'Off — connect to sync progress everywhere', go:"openSheet('anilistSheet')"},
     {ic:'sparkles', h:'AI & chat key',       p:getKey()?'On — '+(keyProvider(getKey())||'key')+' connected':(aiBorrowed()?'On — using the key you were lent':'Off — add a free key to unlock chat'), go:"openAIChat()"},
@@ -21306,7 +21339,7 @@ function parseHrs(s){const m=/([\d.]+)/.exec(s||'');return m?+m[1]:0;}
 // on whatever, from Plan only, and asked you to accept it. Now it picks on
 // reasons it can state out loud, and states them. Same job, no theatre.
 let pkMood='any', pkCurrent=null, pkSeen=[];
-function pkPool(){return anime.filter(a=>kindOf(a)==='watch');}
+function pkPool(){const sec=viewKind==='screen'?'screen':'watch';return anime.filter(a=>secOf(a)===sec);}
 function pkHours(a){const m=(a.epTotal||0)*(a.dur||24);return m?(m>=90?Math.round(m/60)+'h':m+' min'):'';}
 // Candidates for the chosen mood. "Anything" deliberately includes what you're
 // already watching — the old version only ever offered Plan, which is why it
@@ -23204,6 +23237,22 @@ function subHas(siteLower){return myServices().some(id=>SUB_MATCH[id]&&siteLower
 // Entry point: look up where it's streaming, auto-open your remembered pick if
 // available, otherwise show the chooser of what actually carries THIS title.
 async function routeFree(a,epArg){
+  // A FILM OR A LIVE-ACTION SERIES IS NOT ON AN ANIME SITE. Everything below
+  // builds an address from the show's AniList number; one of these has none, so
+  // Watch landed on the anime site's front page. It goes to the link you gave it,
+  // your own site or a pin on the title, and with neither it opens the box where
+  // the link goes.
+  if(isLive(a)){
+    const ep0=(epArg>0)?epArg:(watchEpisode(a)||1), mine=effectiveSource(a);
+    if(mine&&!noSourceMode()&&!/\{(anilistid|malid)\}/i.test(mine)){
+      const u=SRC_TOKEN_RE.test(mine)?fillSourceTokens(mine,a,ep0):mine;
+      let nm='your site'; try{nm=new URL(mine.replace(/\{[^}]+\}/g,'x')).hostname.replace(/^www\./,'');}catch(e){}
+      if(u){ autoOpen(a,nm,u,ep0); return; }
+    }
+    toast('Pin a link for this title first');
+    try{ if(detailId!==a.id)openDetail(a.id); const el=document.getElementById('dtPin'); if(el){el.style.display='block'; const i=document.getElementById('dtPinIn'); if(i){i.scrollIntoView({block:'center'}); i.focus();}} }catch(e){}
+    return;
+  }
   toast(`Finding where to watch “${a.title}”…`);
   // THE EPISODE THAT WAS TAPPED. This always opened the next unwatched one, so on a
   // finished show every tile in the episode list opened the last episode.
@@ -25951,7 +26000,7 @@ function recsInlineBody(q){
   const k=viewKind==='read'?'watch':'read', otherWord=viewKind==='read'?'watch':'reading';
   // The kind switch still means something here: a manhwa someone sent you belongs
   // to the reading list. Nothing is hidden silently — the other pile is counted.
-  const mine=all.filter(r=>kindOf(r.item||{})===viewKind);
+  const mine=all.filter(r=>secOf(r.item||{})===viewKind);
   const other=all.length-mine.length;
   const rows=mine.filter(r=>!q||searchHit(r.title,q));
   if(!rows.length){
@@ -29034,7 +29083,7 @@ function titleLooksRight(candidate,typed){
   }
   return false;
 }
-function coverNeedy(){return anime.filter(a=>!a.adultChk||(!a.img&&!a.imgTried)||(!a.imgXL&&!a.xlTried)||(!a.eps&&!a.detTried)||(!a.banner&&!a.bannerTried)||(!a.aniScore&&!a.scoreTried)||(!a.aniId&&!a.idTried)||airingNeedy(a));}
+function coverNeedy(){return anime.filter(a=>!isLive(a)&&(!a.adultChk||(!a.img&&!a.imgTried)||(!a.imgXL&&!a.xlTried)||(!a.eps&&!a.detTried)||(!a.banner&&!a.bannerTried)||(!a.aniScore&&!a.scoreTried)||(!a.aniId&&!a.idTried)||airingNeedy(a)));}
 // Sequels get their OWN pass, deliberately, and a much smaller batch.
 //
 // `relations` is expensive: AniList scores a query for complexity and caps it at
@@ -29197,7 +29246,156 @@ async function runLinkAudit(btn){
   }
   try{render();}catch(e){}
 }
+// ── DIARY ───────────────────────────────────────────────────────────────────
+// What you finished and when, newest first, across all three sections. The date
+// is finAt, which finishing a title has always stamped; the note under a row is
+// the note you wrote on the title, which is where a review lives.
+function diaryRows(){return anime.filter(a=>a&&a.status==='finished'&&a.finAt).sort((x,y)=>y.finAt-x.finAt);}
+function diaryLine(){
+  const n=diaryRows().length;
+  return n?`${n} finished title${n===1?'':'s'}, by date`:'Fills in as you finish things';
+}
+function openDiary(){
+  const el=document.getElementById('diaryBody');if(!el)return;
+  const rows=diaryRows(), undated=anime.filter(a=>a&&a.status==='finished'&&!a.finAt).length;
+  let last='';
+  const html=rows.map(a=>{
+    const d=new Date(a.finAt);
+    const month=d.toLocaleDateString([],{month:'long',year:'numeric'});
+    const head=month!==last?`<div class="pick-group">${month}</div>`:''; last=month;
+    const ch=((a.title||'?').charAt(0)||'?').replace(/[^A-Za-z0-9]/g,'')||'?';
+    const cover=a.img?`<img class="pick-img" src="${escH(a.img)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=\\'pick-ph\\'>${ch}</div>'">`:`<div class="pick-ph">${ch}</div>`;
+    const what=secOf(a)==='read'?'Read':(a.fmt==='movie'?'Film':(a.live?'TV':'Anime'));
+    const sub=[d.toLocaleDateString([],{day:'numeric',month:'short'}),what,a.rating?`${a.r10?a.rating:a.rating*2} of 10`:''].filter(Boolean).join(' \u00b7 ');
+    const note=String(a.notes||'').trim();
+    return head+`<button class="pick-row" onclick="closeAll();openDetail('${a.id}')">${cover}
+      <div class="pick-txt"><div class="pick-t">${schEsc(a.title)}</div><div class="pick-s">${sub}</div>${note&&a.lbxNote?`<div class="diary-note">${schEsc(note)}</div>`:''}</div></button>`;
+  }).join('');
+  el.innerHTML=(html||`<p class="ai-desc">Nothing here yet. Finish a title and it is written down with the day.</p>`)
+    +(undated?`<p class="ai-desc" style="margin-top:16px;font-size:12px">${undated} finished title${undated===1?' has':'s have'} no date and ${undated===1?'is':'are'} left out.</p>`:'');
+  openSheet('diarySheet');
+}
+// ── LETTERBOXD ──────────────────────────────────────────────────────────────
+// Its export is a zip of CSV files. Read here, on the device: nothing is uploaded.
+function csvRows(text){
+  const rows=[];let row=[],cell='',q=false;text=String(text||'').replace(/^\ufeff/,'');
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
+    else if(c==='"')q=true;
+    else if(c===','){row.push(cell);cell='';}
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n')i++; row.push(cell);cell=''; if(row.length>1||row[0]!=='')rows.push(row); row=[]; }
+    else cell+=c;
+  }
+  if(cell!==''||row.length){row.push(cell);rows.push(row);}
+  if(!rows.length)return [];
+  const head=rows[0].map(h=>h.trim());
+  return rows.slice(1).map(r=>{const o={};head.forEach((h,i)=>o[h]=(r[i]||'').trim());return o;});
+}
+async function zipTexts(buf){
+  const dv=new DataView(buf), out={}, td=new TextDecoder();
+  let e=buf.byteLength-22; while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('not a zip');
+  const n=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true);
+  for(let i=0;i<n&&dv.getUint32(p,true)===0x02014b50;i++){
+    const method=dv.getUint16(p+10,true), csz=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    const name=td.decode(new Uint8Array(buf,p+46,nl)); p+=46+nl+xl+cl;
+    if(!/\.csv$/i.test(name))continue;
+    const start=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true);
+    const raw=new Uint8Array(buf,start,csz);
+    if(method===0)out[name]=td.decode(raw);
+    else if(method===8&&typeof DecompressionStream!=='undefined')
+      out[name]=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  }
+  return out;
+}
+async function lbxPicked(input){
+  const files=[...(input.files||[])]; input.value='';
+  if(!files.length)return;
+  const btn=document.getElementById('lbxBtn'); if(btn)btn.textContent='Reading\u2026';
+  const texts={};
+  try{
+    for(const f of files){
+      if(/\.zip$/i.test(f.name))Object.assign(texts,await zipTexts(await f.arrayBuffer()));
+      else if(/\.csv$/i.test(f.name))texts[f.name]=await f.text();
+    }
+  }catch(e){}
+  if(btn)btn.textContent='Choose the export';
+  const r=lbxMerge(texts);
+  if(!r){toast('That is not a Letterboxd export');return;}
+  closeAll(); if(viewKind!=='screen'){viewKind='screen';filterStatus='all';}
+  save();render();
+  toast(r.added?`${r.added} film${r.added===1?'':'s'} brought over from Letterboxd`+(r.had?` \u00b7 ${r.had} already on your list`:''):(r.had?`All ${r.had} were already on your list`:'That export has no films in it'));
+  setTimeout(fetchLiveArt,400);
+}
+function lbxMerge(texts){
+  // Top level only: the export also carries deleted/, orphaned/, likes/ and lists/.
+  const file=n=>{const k=Object.keys(texts).find(x=>!/(deleted|orphaned|likes|lists)\//i.test(x)&&x.split('/').pop().toLowerCase()===n);return k?csvRows(texts[k]):null;};
+  const watched=file('watched.csv'),ratings=file('ratings.csv'),diary=file('diary.csv'),reviews=file('reviews.csv'),wl=file('watchlist.csv');
+  if(!watched&&!ratings&&!diary&&!reviews&&!wl)return null;
+  const films=new Map();
+  const get=r=>{ if(!r||!r.Name)return null; const k=normTitle(r.Name)+'|'+(r.Year||''); if(!films.has(k))films.set(k,{title:r.Name,year:+r.Year||0,status:'plan',rating:0,finAt:0,notes:''}); return films.get(k); };
+  const day=d=>{const t=Date.parse((d||'')+'T12:00:00');return isNaN(t)?0:t;};
+  // "Watched Date" is the day it was seen; "Date" is only the day it was logged,
+  // so it stands in when no watched day was ever given. Rewatches keep the latest.
+  const seen=(f,r)=>{ f.status='finished';
+    const w=day(r['Watched Date']); if(w){ if(!f.dated||w>f.finAt)f.finAt=w; f.dated=1; }
+    else if(!f.dated){ const t=day(r.Date); if(t>f.finAt)f.finAt=t; }
+    const n=parseFloat(r.Rating); if(n>0)f.rating=Math.round(n*2); };
+  (wl||[]).forEach(r=>get(r));
+  (watched||[]).forEach(r=>{const f=get(r);if(f)seen(f,r);});
+  (ratings||[]).forEach(r=>{const f=get(r);if(f)seen(f,r);});
+  (diary||[]).forEach(r=>{const f=get(r);if(f)seen(f,r);});
+  (reviews||[]).forEach(r=>{const f=get(r);if(f){seen(f,r);if(r.Review)f.notes=r.Review;}});
+  let added=0,had=0;
+  films.forEach(f=>{
+    const mine=anime.find(a=>kindOf(a)==='watch'&&normTitle(a.title)===normTitle(f.title)&&(!a.year||!f.year||a.year===f.year));
+    if(mine){
+      // Already yours: fill what is missing, change nothing you set.
+      had++;
+      if(!mine.rating&&f.rating){mine.rating=f.rating;mine.r10=1;}
+      if(!mine.finAt&&f.finAt&&mine.status==='finished')mine.finAt=f.finAt;
+      if(!String(mine.notes||'').trim()&&f.notes){mine.notes=f.notes;mine.lbxNote=1;}
+      mine.upd=Date.now();
+      return;
+    }
+    const fin=f.status==='finished';
+    anime.unshift({id:uid(),title:f.title,status:f.status,kind:'watch',live:1,noLink:1,fmt:'movie',year:f.year,
+      ep:fin?1:0,eps:'1 film',epTotal:1,rating:f.rating,...(f.rating?{r10:1}:{}),fav:false,time:'',genre:'',order:[],
+      notes:f.notes,...(f.notes?{lbxNote:1}:{}),img:'',...(fin&&f.finAt?{finAt:f.finAt}:{}),upd:Date.now()});
+    added++;
+  });
+  return {added,had};
+}
+// Posters for films and live-action series. AniList is never asked about these
+// (coverNeedy skips them), so they get their picture here, one at a time.
+let _liveArtRunning=false;
+async function fetchLiveArt(){
+  if(_liveArtRunning)return; _liveArtRunning=true;
+  try{
+    let n=0;
+    for(;;){
+      const a=anime.find(x=>isLive(x)&&!x.img&&!x.imgTried); if(!a)break;
+      a.imgTried=true;
+      try{
+        if(a.fmt!=='tv'){
+          const hits=await movieSearch(a.title), t=normTitle(a.title);
+          const m=hits.find(h=>normTitle(h.name)===t&&(!a.year||String(h.releaseInfo||'').slice(0,4)===String(a.year)))||hits.find(h=>normTitle(h.name)===t);
+          if(m){a.img=moviePoster(m.id);a.imdb=m.id;a.fmt='movie';if(!a.year)a.year=+String(m.releaseInfo||'').slice(0,4)||0;}
+        }
+        if(!a.img&&a.fmt!=='movie'){
+          const tv=(await tvSearch(a.title,3)).find(x=>normTitle(x.name)===normTitle(a.title));
+          if(tv&&tv.image){a.img=tv.image.medium||tv.image.original||'';a.tvId=tv.id;a.fmt='tv';}
+        }
+      }catch(e){ a.imgTried=false; break; }   // offline: stop, and try this one again next time
+      if(++n%8===0){save();render();}
+      await new Promise(r=>setTimeout(r,120));
+    }
+    if(n){save();render();}
+  }finally{_liveArtRunning=false;}
+}
 async function fetchCovers(){
+  try{fetchLiveArt();}catch(e){}
   if(coverRunning)return;coverRunning=true;
   let netFails=0,adultRemoved=0,batchSize=25;
   try{
@@ -29479,11 +29677,39 @@ function purgeAdult(){
   if(gone){save();setTimeout(()=>toast(`Removed ${gone} adult title${gone!==1?'s':''} — not allowed`),900);}
   return gone;
 }
-async function tvSearch(title){
+async function tvSearch(title,n){
   const r=await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(title)}`);
   if(!r.ok)return [];
   const j=await r.json();
-  return (j||[]).slice(0,3).map(x=>x.show).filter(Boolean);
+  return (j||[]).slice(0,n||3).map(x=>x.show).filter(Boolean);
+}
+// FILMS. AniList only knows anime and TVMaze only knows television, so a film that
+// is not anime had no database behind it at all. Cinemeta is the open catalogue
+// Stremio publishes for its add-ons: no key, answers a browser directly, and
+// carries an IMDb id, a poster, the year, runtime, genres and a rating.
+const CINEMETA='https://v3-cinemeta.strem.io';
+async function movieSearch(title){
+  const r=await fetch(`${CINEMETA}/catalog/movie/top/search=${encodeURIComponent(title)}.json`);
+  if(!r.ok)return [];
+  const j=await r.json();
+  return ((j&&j.metas)||[]).filter(m=>m&&m.id&&m.name);
+}
+function moviePoster(id){return `https://images.metahub.space/poster/medium/${encodeURIComponent(id)}/img`;}
+async function lookupMovieById(id){
+  const r=await fetch(`${CINEMETA}/meta/movie/${encodeURIComponent(id)}.json`);
+  if(!r.ok)return null;
+  const m=((await r.json())||{}).meta; if(!m)return null;
+  const year=String(m.year||m.releaseInfo||'').slice(0,4);
+  const mins=parseInt(m.runtime)||0;
+  const genres=(m.genres||m.genre||[]).slice(0,3);
+  return {
+    eps:'1 film',
+    time:mins?(mins>=90?`~${Math.round(mins/6)/10} hrs`:`${mins} min`):'',
+    genre:genres.join(', '),
+    notes:['Film',m.imdbRating?`\u2605 ${m.imdbRating} on IMDb`:'',year].filter(Boolean).join(' \u00b7 '),
+    img:moviePoster(id),
+    live:{imdb:id,fmt:'movie',year:year?+year:0,banner:m.background||'',bannerTried:true},
+  };
 }
 let pickCands=[];
 // One base name per show: CUT the title at the first season/part marker (subtitle
@@ -29562,7 +29788,14 @@ async function aiAutofill(){
   try{
     // Keep the list short and grouped: a few best anime, then a couple of live-action.
     // AniList/TVMaze already return best-match-first, so the top few are the ones that matter.
-    if(curKind==='read'){
+    if(curLive){
+      const [tv,mv]=await Promise.all([tvSearch(title,5).catch(()=>[]),movieSearch(title).catch(()=>[])]);
+      mv.slice(0,5).forEach(m=>cands.push({group:'Movies',title:m.name,
+        sub:['Film',m.releaseInfo||''].filter(Boolean).join(' \u00b7 '),img:m.poster||'',mvId:m.id,kind:'watch'}));
+      tv.forEach(x=>cands.push({group:'TV shows',title:x.name,
+        sub:[(x.premiered||'').slice(0,4),((x.network||x.webChannel||{}).name)||''].filter(Boolean).join(' \u00b7 '),
+        img:x.image?(x.image.medium||x.image.original||''):'',tvId:x.id,kind:'watch'}));
+    }else if(curKind==='read'){
       searchHits(await aniSearch(title,'MANGA'),8).forEach(m=>cands.push({group:'Manga',
         title:m.title.english||m.title.romaji,
         sub:[aniLabel(m),m.startDate&&m.startDate.year,m.chapters?m.chapters+' ch':''].filter(Boolean).join(' · '),
@@ -29612,7 +29845,7 @@ function renderPicker(){
   };
   // group into sections in a stable order, but keep each row's ORIGINAL index so
   // applyCandidate(i) still points at the right candidate.
-  const order=['Anime','Manga','Live action'];
+  const order=['Anime','Manga','Live action','Movies','TV shows'];
   const groups=[...new Set(pickCands.map(c=>c.group||'Result'))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
   el.innerHTML=groups.map(g=>{
     const rows=pickCands.map((c,i)=>({c,i})).filter(x=>(x.c.group||'Result')===g);
@@ -29627,6 +29860,10 @@ async function applyCandidate(i){
   let data=c.data;
   if(!data&&c.tvId){ // live-action pick — pull its season/episode detail from TVMaze
     try{data=await lookupShowById(c.tvId);}catch{}
+    if(data)data.live={tvId:c.tvId,fmt:'tv',year:+(String(c.sub||'').slice(0,4))||0};
+  }
+  if(!data&&c.mvId){
+    try{data=await lookupMovieById(c.mvId);}catch{}
   }
   if(!data){toast('Could not load that one');return;}
   const t=document.getElementById('fTitle');if(t&&c.title)t.value=c.title;
@@ -29636,6 +29873,10 @@ async function applyCandidate(i){
   if(data.notes)document.getElementById('fNotes').value=data.notes;
   if(data.img)setCoverPreview(data.img);
   pendingAni=data.aniId?{aniId:data.aniId,aniColor:data.aniColor||'',banner:data.banner||''}:null;
+  // A film or a live-action series goes to its own section whichever tab it was found from.
+  pendingLive=data.live||null;
+  if(pendingLive&&!curLive)setKind('screen');
+  if(data.aniId&&curLive)setKind('watch');
   formKindLabels();
   toast('Filled in');
   // Watch order is the one thing only MyAnimeList's relation graph knows. It's
@@ -30253,10 +30494,14 @@ function _updBusy(){
 // bury the first. Highlights only, newest release, six or seven at most; the
 // full history lives in git where it belongs.
 const RELEASE={
-  v:'2026-12-08.107',
-  title:'Your keys and settings stay saved',
-  push:'Your keys and settings stay saved when storage is full, and Watch opens the episode you tap.',
+  v:'2026-12-09.108',
+  title:'Movies and TV get their own tab',
+  push:'Movies and TV shows that are not anime have their own tab, and your Letterboxd films come over in one go.',
   notes:[
+    '<b>Movies and TV</b> is a third tab, next to Anime and Manga. Films and shows that are not anime live there, with their own search for posters, runtimes and seasons.',
+    'Your <b>Letterboxd</b> films come over in one go: Settings, Import / Export, choose the export. Ratings, dates, reviews and the watchlist come with them.',
+    'A <b>Diary</b> in Settings lists what you finished, by date.',
+    '<b>Read</b> is back on the web version. It opens the link you pinned for the series.',
     'Your <b>keys and settings stay saved</b>. When a list grew past what the small on-device store holds, everything else quietly stopped saving: the admin key, your sources, your settings, all gone on the next launch. The list now moves to the larger store when it has to, and the small one is kept for the things that have nowhere else to go.',
     '<b>Watch opens the episode you tap</b>. Tapping an older episode of a show you have finished no longer opens the last one.',
     'Renaming a show changes <b>what your list calls it</b> and nothing else. The link Watch builds keeps using the show\u2019s real name.',
@@ -30396,7 +30641,7 @@ function _restoreUpd(){
   try{const j=sessionStorage.getItem('justUpdated'); if(!j)return;
     sessionStorage.removeItem('justUpdated');
     const s=(j==='1')?{}:(JSON.parse(j)||{}); _updSnap=s;   // '1' = legacy flag, no position
-    if(s.k==='watch'||s.k==='read')viewKind=s.k;
+    if(s.k==='watch'||s.k==='read'||s.k==='screen')viewKind=s.k;
     if(s.f)filterStatus=s.f;
     if(s.s)sortMode=s.s;
   }catch(e){_updSnap=null;}

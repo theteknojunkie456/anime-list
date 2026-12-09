@@ -4259,6 +4259,7 @@ body.call-full{overflow:hidden;}
 .pk-card.spinning .pk-cover{filter:blur(1.5px) saturate(.85);transform:scale(.97);}
 .pk-card.spinning .pk-name{opacity:.75;}
 .pk-cover,.pk-name{transition:filter .18s ease,transform .18s ease,opacity .18s ease;}
+.pk-ph{display:flex;align-items:center;justify-content:center;font-family:var(--fd);font-size:34px;font-weight:800;color:var(--t3);}
 .pk-card.landed{animation:pkLand .52s cubic-bezier(.16,1,.3,1);}
 @keyframes pkLand{
   0%{transform:scale(.965);border-color:var(--a);box-shadow:0 0 0 3px var(--ag),0 24px 60px -30px rgba(0,0,0,.8);}
@@ -16471,6 +16472,15 @@ async function loadChapters(aniId,forId,title){
     }
     const hidden=n-cells.length;
     const deep=readHasChapter(it);
+    // The web version keeps your place and does not open chapters, so its chapter
+    // buttons are hidden. That left this section as a heading over nothing, with
+    // a paragraph about pointing a reader at a chapter. There it says the one
+    // thing it knows: how far out the series is against where you are.
+    if(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC){
+      el.innerHTML=`<div class="dt-label" style="margin-top:16px">${icon('book')} Chapters<span class="dt-eps-tag">${n} out</span></div>
+        <p class="ai-desc" style="margin-top:8px;font-size:12px">${cur>=n?'You are caught up.':`You are on ${cur} of ${n}.`}</p>`;
+      return;
+    }
     el.innerHTML=`<div class="dt-label" style="margin-top:16px">${icon('book')} Chapters<span class="dt-eps-tag">${n} out</span></div>
       <div class="dt-chs">${cells.join('')}</div>`
       +(hidden>0?`<button class="dt-pin-toggle" onclick="_chAll['${forId}']=1;loadChapters(${aniId},'${forId}')">${icon('layers')} Show all ${n} chapters</button>`:'')
@@ -21310,7 +21320,10 @@ function pkHours(a){const m=(a.epTotal||0)*(a.dur||24);return m?(m>=90?Math.roun
 // kept suggesting things you'd never picked up while ignoring the show you were
 // four episodes into.
 function pkCandidates(mood){
-  const pool=pkPool(), watching=pool.filter(a=>a.status==='watching'), plan=pool.filter(a=>a.status==='plan');
+  // A show with every episode watched is not something to watch tonight, whatever
+  // its status still says. It was being offered as "24 of 24 in — 0 left" with a
+  // Start button under it.
+  const pool=pkPool().filter(a=>!(a.epTotal&&(a.ep||0)>=a.epTotal)), watching=pool.filter(a=>a.status==='watching'), plan=pool.filter(a=>a.status==='plan');
   if(mood==='short')return [...watching,...plan].filter(a=>a.epTotal&&a.epTotal<=26);
   if(mood==='almost')return watching.filter(a=>a.epTotal&&(a.ep||0)>0&&(a.ep||0)<a.epTotal&&prog(a)>=50);
   if(mood==='new')return plan;
@@ -21454,7 +21467,7 @@ function paintPickCard(a,quiet){
   const el=document.getElementById('pkCard'); if(!el)return;
   el.className='pk-card'+(el.classList.contains('spinning')?' spinning':'');
   el.innerHTML=`
-    ${a.img?`<img loading="lazy" class="pk-cover" src="${escH(safeImg(a.img))}" alt="">`:'<div class="pk-cover"></div>'}
+    ${a.img?`<img class="pk-cover" decoding="async" src="${escH(safeImg(a.img))}" alt="" onerror="artFallback(this,${JSON.stringify(String(a.title||'?')).replace(/"/g,'&quot;')},'pk-cover pk-ph');coverBroke('${jsq(a.id)}')">`:`<div class="pk-cover pk-ph">${escH((String(a.title||'?').trim()[0]||'?').toUpperCase())}</div>`}
     <div class="pk-body">
       <div class="pk-name">${escH(a.title)}</div>
       <div class="pk-meta">${escH([score,eps,hrs].filter(Boolean).join(' · '))}</div>

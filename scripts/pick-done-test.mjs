@@ -49,13 +49,20 @@ await ev(`anime=[{id:'v1',title:'Vinland Saga',status:'watching',kind:'watch',ep
 t('a fully watched show is not offered', await ev(`pkCandidates('any').map(a=>a.id).sort().join()`), 'b1,o1,p1');
 t('nor under Short', await ev(`pkCandidates('short').some(a=>a.id==='v1')`), false);
 t('a show with no known total is still offered', await ev(`pkCandidates('any').some(a=>a.id==='o1')`), true);
-// the web version: the chapter section says where you are, with no empty strip and no reader advice
+// the web version: Read is there, and it opens the link pasted for the series in its own page
 await cmd('Page.navigate',{url:'http://wl-public.test:'+PORT+'/index.html?cb='+Math.random()});
 await boot();
-await ev(`window.fetch=(u)=>String(u).indexOf('/chapters')>=0?Promise.resolve(new Response(JSON.stringify({latest:64}),{headers:{'Content-Type':'application/json'}})):Promise.reject(new Error('offline'));anime=[{id:'m1',title:'Some Manhwa',status:'watching',kind:'read',ep:1,aniId:170000}];listUntrusted=false;save();render();openDetail('m1');1`);
+await ev(`window.fetch=(u)=>String(u).indexOf('/chapters')>=0?Promise.resolve(new Response(JSON.stringify({latest:64}),{headers:{'Content-Type':'application/json'}})):Promise.reject(new Error('offline'));window.__out=[];openExternal=(u)=>{window.__out.push(u);};anime=[{id:'m1',title:'Some Manhwa',status:'watching',kind:'read',ep:1,aniId:170000,srcUrl:'https://reader.test/series/some-manhwa/chapter-{ch}'},{id:'m2',title:'No Link Yet',status:'watching',kind:'read',ep:0}];listUntrusted=false;save();render();openDetail('m1');1`);
 t('this is the web version', await ev(`V1_PUBLIC`), true);
-t('chapters say where you are', await until(`/You are on 1 of 64/.test((document.getElementById('dtChapters')||{}).textContent||'')`,80), true);
-t('with no hidden buttons and no reader advice', await ev(`!document.querySelector('#dtChapters .dt-ch')&&!/series page|Sources/.test(document.getElementById('dtChapters').textContent)`), true);
+t('the Read button shows', await until(`(()=>{const b=document.querySelector('.dt-watch[onclick*="readManga"]');return !!b&&getComputedStyle(b).display!=='none'&&b.getBoundingClientRect().height>20;})()`,60), true);
+t('the chapters are listed', await until(`document.querySelectorAll('#dtChapters .dt-ch').length>=8&&getComputedStyle(document.querySelector('#dtChapters .dt-ch')).display!=='none'`,80), true);
+await ev(`document.querySelectorAll('#dtChapters .dt-ch')[4].click();1`);
+t('tapping chapter 5 opens chapter 5 of the pinned link', await until(`window.__out.some(u=>/reader\\.test\\/series\\/some-manhwa\\/chapter-5$/.test(u))`,60), true);
+t('in its own page, not framed inside the app', await ev(`!document.getElementById('playerView').classList.contains('on')`), true);
+await ev(`window.__out=[];openDetail('m2');1`);
+await until(`detailId==='m2'&&!!document.querySelector('.dt-watch[onclick*="readManga"]')`,60);
+await ev(`document.querySelector('.dt-watch[onclick*="readManga"]').click();1`);
+t('with no link it opens the place to paste one', await until(`(document.getElementById('dtPin')||{style:{}}).style.display==='block'&&window.__out.length===0`,60), true);
 console.log(`\n${pass} passed, ${fail} failed`);
 try{ws.close();}catch(e){}try{srv.kill();}catch(e){}try{ch.kill();}catch(e){}
 process.exit(fail?1:0);

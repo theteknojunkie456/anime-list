@@ -51,7 +51,7 @@ async function withBrowser(name,fn){
     await fn({ev,until,go});
     try{ws.close();}catch(e){}
   }catch(e){t(name,false,e.message);}
-  finally{try{ch.kill();}catch(e){}try{srv.kill();}catch(e){}await wait(600);try{rmSync(PROFILE,{recursive:true,force:true});}catch(e){}}
+  finally{try{ch.kill();}catch(e){}try{srv.kill();}catch(e){}for(let i=0;i<40&&ch.exitCode===null&&ch.signalCode===null;i++)await wait(50);try{rmSync(PROFILE,{recursive:true,force:true});}catch(e){}}
 }
 
 // Writes `value` under `key` in the app's own database, and waits for the write to land.

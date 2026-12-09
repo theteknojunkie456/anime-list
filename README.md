@@ -24,8 +24,8 @@ home screen and it behaves like an app, offline included.
 - **Notifications** — a new episode or chapter lands, your phone tells you.
   Nothing else: no promotions, no digests.
 - **For You** — picks that aren't on your list yet, from what you already rate.
-- **Where to watch** — every title links out to the services that actually carry
-  it, official ones first, free ones after. Tap a service once and it remembers.
+- **Where to watch** — every title links out to the official services that carry
+  it (Crunchyroll, Netflix, Hulu and so on). Tap a service once and it remembers.
 - **Import what you already have** — from AniList, MyAnimeList, or a list you paste.
 - **Sync, without an account** — a sync code links your devices. Lock it with a
   password and keep the recovery key; nobody else can read it, including us.

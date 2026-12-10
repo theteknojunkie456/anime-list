@@ -15,7 +15,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { spawnSync, spawn } from 'node:child_process';
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 const PORT = 8973;
 
 const list = [
@@ -128,7 +128,7 @@ const server = spawn('python3', ['-m', 'http.server', String(PORT)], { stdio: 'i
 await new Promise(r => setTimeout(r, 900));
 let dom = '';
 try {
-  dom = spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=12000',
+  dom = spawnSync(CHROME, [ '--disable-gpu', '--no-sandbox', '--virtual-time-budget=12000',
     '--window-size=1200,900', '--dump-dom', `http://127.0.0.1:${PORT}/.preview/smoke.html`],
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout || '';
 } finally {

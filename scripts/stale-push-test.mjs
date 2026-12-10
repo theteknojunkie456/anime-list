@@ -13,9 +13,9 @@
 import {spawn} from 'node:child_process';
 const PORT=8794, DIR=process.cwd();
 const srv=spawn('python3',['-m','http.server',String(PORT)],{cwd:DIR,stdio:'ignore'});
-const CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME=(process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 const prof=(process.env.TMPDIR||'/tmp')+'/wl-stale-push-profile';
-const ch=spawn(CHROME,['--headless=new','--remote-debugging-port=9583',`--user-data-dir=${prof}`,
+const ch=spawn(CHROME,['--remote-debugging-port=9583',`--user-data-dir=${prof}`,
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--no-first-run',
   '--disable-background-timer-throttling','about:blank'],{stdio:'ignore'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawnSync, spawn } from 'node:child_process';
-const CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME=(process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 let src=readFileSync('index.html','utf8').replace(/const NETWORK_GATE\s*=\s*[^;]+;/,'const NETWORK_GATE=false;');
 const list=[];for(let i=0;i<24;i++)list.push({id:'p'+i,kind:'watch',status:['watching','plan','finished','dropped'][i%4],title:'Title '+i,ep:i%25,epTotal:25,dur:24,genre:'Action',upd:999-i});
 const seed={wl_net_status:'approved',seen_release:(src.match(/const RELEASE=\{\s*v:'([^']+)'/)||[,'9'])[1],seen_msg:'1',
@@ -75,7 +75,7 @@ await new Promise(r=>setTimeout(r,900));
 // The rules apply at every width, but this only ever looked at a phone -- so the widest layouts, which are
 // the ones that have room to go wrong (a labelled rail, a two-pane split), were never measured at all.
 const SIZE = process.argv[2] || '430,900';
-let dom='';try{dom=spawnSync(CHROME,['--headless=new','--disable-gpu','--no-sandbox','--hide-scrollbars','--virtual-time-budget=20000',`--window-size=${SIZE}`,'--dump-dom','http://127.0.0.1:8985/.preview/audit.html'],{encoding:'utf8',maxBuffer:1<<28}).stdout||''}finally{process.kill(-srv.pid)}
+let dom='';try{dom=spawnSync(CHROME,['--disable-gpu','--no-sandbox','--hide-scrollbars','--virtual-time-budget=20000',`--window-size=${SIZE}`,'--dump-dom','http://127.0.0.1:8985/.preview/audit.html'],{encoding:'utf8',maxBuffer:1<<28}).stdout||''}finally{process.kill(-srv.pid)}
 const m=/<pre id="A">([\s\S]*?)<\/pre>/.exec(dom);
 if(!m){console.log('no result');process.exit(2)}
 const dec=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&quot;/g,'"');

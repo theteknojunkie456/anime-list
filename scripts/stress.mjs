@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawnSync, spawn } from 'node:child_process';
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 const QUICK = process.argv.includes('--quick');
 const PORT = 8973;
 // Chrome clamps a headless window to 500px, so anything narrower is rendered
@@ -380,7 +380,7 @@ const server = spawn('python3', ['-m', 'http.server', String(PORT)], { stdio: 'i
 await new Promise(r => setTimeout(r, 900));
 let dom = '';
 try {
-  const out = spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
+  const out = spawnSync(CHROME, [ '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
     '--virtual-time-budget=45000', `--window-size=${FRAMED ? WIDTH + 40 : WIDTH},940`, '--dump-dom',
     `http://127.0.0.1:${PORT}/.preview/${FRAMED ? 'stress-frame.html' : 'stress.html'}`], { encoding: 'utf8', maxBuffer: 1 << 28 });
   dom = out.stdout || '';

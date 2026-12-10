@@ -22,7 +22,7 @@ import { spawnSync, spawn } from 'node:child_process';
 
 const [size = '1400x880', out = 'preview.png', after = ''] = process.argv.slice(2);
 const [w, h] = size.split('x').map(Number);
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 
 const SHOWS = [
   ['Attack on Titan', 'watching', 18, 25, 'Action, Drama'],
@@ -91,7 +91,7 @@ const win = framed ? `${w + 40},${h + 40}` : `${w},${h}`;
 const server = spawn('python3', ['-m', 'http.server', '8971'], { stdio: 'ignore', detached: true });
 await new Promise(r => setTimeout(r, 900));
 try {
-  spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
+  spawnSync(CHROME, [ '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
     '--virtual-time-budget=9000', `--window-size=${win}`, `--screenshot=${out}`,
     `http://127.0.0.1:8971/.preview/${target}`], { stdio: 'ignore' });
 } finally { process.kill(-server.pid); }

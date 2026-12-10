@@ -13,12 +13,12 @@ const t=(n,g,e)=>{const ok=JSON.stringify(g)===JSON.stringify(e);ok?pass++:fail+
 
 async function run(ua,port,dbg,profile){
   const srv=spawn('python3',['-m','http.server',String(port)],{cwd:process.cwd(),stdio:'ignore'});
-  const args=['--headless=new','--remote-debugging-port='+dbg,
+  const args=['--remote-debugging-port='+dbg,
     `--user-data-dir=${(process.env.TMPDIR||'/tmp')}/${profile}`,
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--no-first-run'];
   if(ua)args.push('--user-agent='+ua);
   args.push('about:blank');
-  const ch=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args,{stdio:'ignore'});
+  const ch=spawn((process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell'),args,{stdio:'ignore'});
     // Poll for the debugger rather than guessing how long Chrome needs to come
   // up. A fixed sleep is why this reported ECONNREFUSED on a loaded machine —
   // a failure about the harness, wearing the clothes of a failure about the

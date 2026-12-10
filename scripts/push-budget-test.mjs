@@ -12,14 +12,14 @@ import {spawn} from 'node:child_process';
 // the suite uses, and 8790/8792 are now reserved so nothing of ours can take them back.
 const PORT=9651, DIR=process.cwd();   // run from the repo root: node scripts/push-budget-test.mjs
 const srv=spawn('python3',['-m','http.server',String(PORT)],{cwd:DIR,stdio:'ignore'});
-const CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME=(process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 const prof=(process.env.TMPDIR||'/tmp')+'/wl-push-budget-profile';
 // 9334 was already taken on this machine — by an ssh tunnel belonging to another
 // project. The CDP handshake connected to that instead of to this test's own
 // browser, so every command drove something that could not see the local server;
 // the page sat on a Chrome error screen and the run reported "2 passed, 10
 // failed" with not one of the failures about the app. Moved clear of it.
-const ch=spawn(CHROME,['--headless=new','--remote-debugging-port=9581',`--user-data-dir=${prof}`,
+const ch=spawn(CHROME,['--remote-debugging-port=9581',`--user-data-dir=${prof}`,
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--no-first-run',
   '--disable-background-timer-throttling','about:blank'],{stdio:'ignore'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));

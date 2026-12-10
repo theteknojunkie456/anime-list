@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawnSync, spawn } from 'node:child_process';
-const CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME=(process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 let src=readFileSync('index.html','utf8').replace(/const NETWORK_GATE\s*=\s*[^;]+;/,'const NETWORK_GATE=false;');
 const seed={wl_net_status:'approved',seen_release:(src.match(/const RELEASE=\{\s*v:'([^']+)'/)||[,'9'])[1],seen_msg:'1',
   animelist_v4:JSON.stringify([{id:'a',kind:'watch',status:'watching',title:'Test',ep:3,epTotal:12,dur:24,genre:'Action'}]),
@@ -82,7 +82,7 @@ src=src.slice(0,i)+`<script>addEventListener('load',()=>setTimeout(()=>{try{(${s
 mkdirSync('.preview',{recursive:true});writeFileSync('.preview/contrast.html',src.replace('<script',inject+'<script'));
 const srv=spawn('python3',['-m','http.server','8975'],{stdio:'ignore',detached:true});
 await new Promise(r=>setTimeout(r,900));
-let dom='';try{dom=spawnSync(CHROME,['--headless=new','--disable-gpu','--no-sandbox','--hide-scrollbars','--virtual-time-budget=25000','--window-size=430,900','--dump-dom','http://127.0.0.1:8975/.preview/contrast.html'],{encoding:'utf8',maxBuffer:1<<28}).stdout||''}finally{process.kill(-srv.pid)}
+let dom='';try{dom=spawnSync(CHROME,['--disable-gpu','--no-sandbox','--hide-scrollbars','--virtual-time-budget=25000','--window-size=430,900','--dump-dom','http://127.0.0.1:8975/.preview/contrast.html'],{encoding:'utf8',maxBuffer:1<<28}).stdout||''}finally{process.kill(-srv.pid)}
 const m=/<pre id="C">([\s\S]*?)<\/pre>/.exec(dom);
 if(!m){console.log('no result');process.exit(2)}
 const dec=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&quot;/g,'"');

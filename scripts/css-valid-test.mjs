@@ -17,7 +17,7 @@
 // those three and nothing else.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawnSync, spawn } from 'node:child_process';
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = (process.env.CHS||process.env.HOME+'/Apps/chrome-headless-shell/chrome-headless-shell/mac_arm-158.0.8127.88/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 const PORT = 8977;
 
 const src = readFileSync('index.html', 'utf8');
@@ -57,7 +57,7 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { stdio: 'igno
 await new Promise(r => setTimeout(r, 900));
 let dom = '';
 try {
-  dom = spawnSync(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=20000',
+  dom = spawnSync(CHROME, [ '--disable-gpu', '--no-sandbox', '--virtual-time-budget=20000',
     '--dump-dom', `http://127.0.0.1:${PORT}/.preview/cssvalid.html`], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
 } finally { try { process.kill(-srv.pid); } catch (e) {} }
 

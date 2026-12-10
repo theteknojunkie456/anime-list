@@ -2890,6 +2890,8 @@ body.first-paint .pfill,body.content-in .pfill{animation:barGrow .62s cubic-bezi
 .lock-ico svg{width:30px;height:30px;stroke-width:2;}
 .lock-title{font-size:21px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;color:var(--t1);}
 .lock-sub{font-size:13px;color:var(--t2);margin-bottom:20px;}
+.join-trailer{margin:0 0 16px;text-align:center;}
+.join-trailer video{display:block;margin:0 auto 8px;width:auto;max-width:100%;max-height:38vh;aspect-ratio:390/844;border-radius:14px;background:var(--bg3);box-shadow:var(--elev-float);}
 .lock-in{width:100%;padding:12px 16px;border-radius:14px;border:1px solid var(--b2);background:var(--bg2);color:var(--t1);font-size:17px;text-align:center;outline:none;box-sizing:border-box;}
 .lock-in+.lock-in,#joinFields .lock-in{margin-top:8px;}
 .join-hint{font-size:12px;color:var(--t3);margin:6px 2px 0;}
@@ -6002,6 +6004,7 @@ body.recsel .pcard{position:relative;}
     <div class="lock-ico" id="joinIco"><i data-ic="users"></i></div>
     <div class="lock-title" id="joinTitle">Join WatchList</div>
     <div class="lock-sub" id="joinSub">Everything you’ve watched, are watching, and still mean to — in one place that stays yours. It’s invite-only, so leave your name and you’ll be let in.</div>
+    <div id="joinTrailer" class="join-trailer" hidden></div>
     <div id="joinFields">
       <input id="joinName" class="lock-in" type="text" placeholder="Your name" autocomplete="name" required maxlength="40" enterkeyhint="send" onkeydown="if(event.key==='Enter'){event.preventDefault();requestJoin();}">
       <div class="join-hint">So we know it’s you. You can change it later.</div>
@@ -7580,8 +7583,19 @@ async function ownerUnlock(){
       : ('Unlock failed: '+(m||'unknown error'));
   }
 }
+// THE WAITING ROOM SHOWS WHAT IS ON THE OTHER SIDE. A request can sit for a
+// while, so while it does the page plays the tour of the app. Nothing is fetched
+// until it is pressed (preload none), and the official app, which has no copy of
+// the file, never offers it.
+function joinTrailer(on){
+  const h=document.getElementById('joinTrailer');if(!h)return;
+  if(!on||(typeof IS_NATIVE!=='undefined'&&IS_NATIVE)){h.hidden=true;h.innerHTML='';return;}
+  if(!h.firstChild)h.innerHTML='<video controls playsinline preload="none" poster="trailer/poster.jpg" aria-label="A tour of WatchList"><source src="trailer/watchlist-trailer.mp4" type="video/mp4"></video><div class="join-hint">A five-minute look at what you can do in WatchList.</div>';
+  h.hidden=false;
+}
 function showJoinGate(st){
   const el=document.getElementById('joinScreen');if(!el)return;
+  try{joinTrailer(st==='pending');}catch(e){}
   const t=document.getElementById('joinTitle'),s=document.getElementById('joinSub'),b=document.getElementById('joinBtn'),r=document.getElementById('joinRetry'),ic=document.getElementById('joinIco');
   const f=document.getElementById('joinFields'),setIco=n=>{if(ic)ic.innerHTML=icon(n);};
   // THE FIRST THING ANYBODY SEES. It stays invite-only -- that is the app's, not
@@ -30732,7 +30746,7 @@ function _updBusy(){
 // bury the first. Highlights only, newest release, six or seven at most; the
 // full history lives in git where it belongs.
 const RELEASE={
-  v:'2026-12-10.117',
+  v:'2026-12-10.118',
   title:'Movies and TV, behind a filter',
   push:'Movies and TV shows that are not anime sit behind a filter on your list, and your Letterboxd films come over in one go.',
   notes:[

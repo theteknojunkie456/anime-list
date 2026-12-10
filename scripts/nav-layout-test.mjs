@@ -118,7 +118,7 @@ t('the filter row holds its height before it has segments',
   held.rowEmpty===held.rowFull, true);
 // The reservation is worth nothing if it is not the size the control ends up.
 t('and the sizes held are the real ones',
-  held.segFull===138 && held.rowFull===42, true);
+  held.segFull===94 && held.rowFull===42, true);
 
 console.log('\n'+pass+' passed, '+fail+' failed');
 ws.close();ch.kill();srv.kill();process.exit(fail?1:0);

@@ -4970,7 +4970,7 @@ body.recsel .pcard{position:relative;}
    filled by script, and the search pill beside it is flex:1 — so without the
    reservation the pill is drawn 94px too wide, then snaps narrower the moment
    the buttons land. Holding the space costs nothing and the row never twitches. */
-.kind-seg{display:flex;gap:2px;flex-shrink:0;min-width:138px;padding:3px;border-radius:14px;background:var(--bg3);border:1px solid var(--bn);}
+.kind-seg{display:flex;gap:2px;flex-shrink:0;min-width:94px;padding:3px;border-radius:14px;background:var(--bg3);border:1px solid var(--bn);}
 .kseg{
   position:relative;width:42px;height:40px;border-radius:10px;
   display:flex;align-items:center;justify-content:center;
@@ -6278,10 +6278,18 @@ body.recsel .pcard{position:relative;}
 </div>
 
 <!-- AUTOFILL PICKER -->
+<div class="sheet" id="jfSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="film"></i> Jellyfin</div>
+    <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
+  </div>
+  <div id="jfBody"></div>
+</div>
 <div class="sheet" id="diarySheet">
   <div class="sheet-handle"></div>
   <div class="sheet-header">
-    <div class="sheet-title"><i data-ic="calendar"></i> Diary</div>
+    <div class="sheet-title"><i data-ic="calendar"></i> When did I watch it?</div>
     <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
   </div>
   <div id="diaryBody"></div>
@@ -6578,7 +6586,7 @@ body.recsel .pcard{position:relative;}
   <p class="ai-desc" id="accHint" style="font-size:12px;margin-top:7px">Your list must be <b>public</b>. Both your watch and reading lists come over.</p>
 
   <div class="imp-divider"><span>or bring Letterboxd over</span></div>
-  <p class="ai-desc">On Letterboxd, open <b>Settings</b>, then <b>Data</b>, then <b>Export your data</b>. Choose the zip it gives you. Films you logged, your ratings, reviews and watchlist land in <b>Movies and TV</b>.</p>
+  <p class="ai-desc">On Letterboxd, open <b>Settings</b>, then <b>Data</b>, then <b>Export your data</b>. Choose the zip it gives you. Films you logged, your ratings, reviews and watchlist land behind the <b>Movies &amp; TV</b> filter on your list.</p>
   <input type="file" id="lbxFile" accept=".zip,.csv,application/zip,text/csv" multiple hidden onchange="lbxPicked(this)">
   <button class="ai-run-btn" id="lbxBtn" style="margin-top:9px" onclick="document.getElementById('lbxFile').click()">Choose the export</button>
 
@@ -9948,6 +9956,12 @@ function renderLockUI(){
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2);}
 function touch(a){
   a.upd=Date.now();
+  // When you last moved forward in it, which is not the same as when you last
+  // edited it: a rating or a rename is not picking a show back up.
+  // epN is seeded for every title on render, so the first edit of an old entry
+  // is not mistaken for watching it.
+  if(a.epN!==undefined&&(a.ep||0)!==a.epN)a.epAt=a.upd;
+  a.epN=a.ep||0;
   // Every mutation in the app comes through here, which makes it the one place
   // that sees a show start or finish however it happened — the card's +1, the
   // stepper, a bulk status change, the player's auto-mark. For anything a friend
@@ -14516,11 +14530,20 @@ function renderNow(){
 }
 function renderKindSeg(){
   const el=document.getElementById('kindSeg');if(!el)return;
-  const opts=[['watch','play','Anime'],['read','book','Manga and comics'],['screen','film','Movies and TV']];
+  const opts=[['watch','play','Anime'],['read','book','Manga and comics']];
   el.innerHTML=opts.map(([k,ic,lbl])=>
-    `<button class="kseg${viewKind===k?' on':''}" onclick="setViewKind('${k}')" title="${lbl}" aria-label="${lbl}" aria-pressed="${viewKind===k}">${icon(ic)}</button>`).join('');
+    `<button class="kseg${(viewKind===k||(k==='watch'&&viewKind==='screen'))?' on':''}" onclick="setViewKind('${k}')" title="${lbl}" aria-label="${lbl}" aria-pressed="${viewKind===k||(k==='watch'&&viewKind==='screen')}">${icon(ic)}</button>`).join('');
+}
+// WATCHLIST IS AN ANIME APP FIRST (he said so, 2026-12-09). Movies and TV that are
+// not anime are not a tab: they are a filter on the anime list, off unless you
+// turn it on, so scrolling your list you never meet them by accident. The chip
+// only exists once you have at least one such title.
+function toggleScreenFilter(){
+  viewKind=(viewKind==='screen')?'watch':'screen';filterStatus='all';
+  render();document.getElementById('pageEl').scrollTo({top:0,behavior:_scrollBehavior()});
 }
 function setViewKind(k){
+  if(k==='watch'&&viewKind==='screen')k='watch';
   if(viewKind===k)return;
   viewKind=k;filterStatus='all';
   const s=document.getElementById('searchIn');if(s)s.value='';
@@ -14627,6 +14650,7 @@ function airingInfo(a){
 // animations re-run on every tap.
 let _lastCounts={};
 function renderFiltRow(){
+  for(const x of anime)if(x&&x.epN===undefined)x.epN=x.ep||0;
   const items=anime.filter(a=>secOf(a)===viewKind);
   const counts={all:items.length,watching:0,plan:0,finished:0,dropped:0};
   items.forEach(a=>counts[a.status]!==undefined&&counts[a.status]++);
@@ -14643,6 +14667,8 @@ function renderFiltRow(){
     _lastCounts[f]=n;
     return`<button class="fchip${cls?' '+cls:''}" onclick="setFilter('${f}')">${l}<span class="fn${moved?' bumped':''}">${n}</span></button>`;
   }).join('')
+  +((viewKind==='screen'||(viewKind==='watch'&&anime.some(isLive)))
+    ?`<button class="fchip${viewKind==='screen'?' on':''}" id="screenChip" aria-pressed="${viewKind==='screen'}" onclick="toggleScreenFilter()">Movies &amp; TV<span class="fn">${anime.filter(isLive).length}</span></button>`:'')
   // Sits with the Plan chip because that's the pile you stare at without choosing.
   ;   // "Decide" used to sit here, crowding the filter row it had nothing to do with — it lives under "Not sure what to watch?" now.
 }
@@ -16392,6 +16418,10 @@ function renderDetail(){
         else if(a.epTotal&&done>0)rows.push(['Remaining',`<b>${fmtWatch(Math.round(tw*left/a.epTotal))}</b> <em>· ${left} eps</em>`]);
         else rows.push(['Remaining',`<b>${fmtWatch(tw)}</b> <em>· all ${a.epTotal||'?'} eps</em>`]);
       }
+      // WHEN DID I WATCH THIS. The answer belongs on the title, where the
+      // question gets asked: the day you finished it, or how long since you
+      // last picked it up.
+      { const w=whenLine(a); if(w)rows.push(w); }
       if(a.dur)rows.push(['Episode',`${a.dur} min`]);
       const air=airingInfo(a);
       if(air)rows.push(['Airs',`<b>Ep ${air.ep}</b> <em>· ${air.out?(air.sub?'aired, subs soon':'out now'):air.when}</em>`]);
@@ -20919,7 +20949,7 @@ const _iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigat
 // opens the same thing), so "did I ever turn backup on?" has an answer.
 const ONB=[
   {ic:'layers',oc:'#c084fc',title:'Everything you\'re watching, in one place',
-   body:'Anime, manga, movies and TV: what you\'ve finished, what you dropped, and exactly where you left off.',
+   body:'Anime and manga, what you\'ve finished, what you dropped, and exactly where you left off.',
    art:'grid'},
   {ic:'clock',oc:'#4dabf7',title:'Know what you\'re in for',
    body:'Every series carries the time it takes to finish — and what\'s left of it once you\'ve started.',
@@ -21159,7 +21189,8 @@ function renderSettings(){
     {grp:'Privacy and alerts'},
     {ic:'lock',     h:'Password',            p:encEnabled()?'On — your list is encrypted':'Off', go:"openSheet('securitySheet')"},
     {ic:'bell',     h:'Notifications',       p:notifyOn()?'On — you\'ll be told when an episode airs':'Off', go:'openNotifySheet()'},
-    {ic:'calendar', h:'Diary',               p:diaryLine(), go:'openDiary()'},
+    {ic:'calendar', h:'When did I watch it?', p:diaryLine(), go:'openDiary()'},
+    {ic:'film',     h:'Jellyfin',            p:jfLine(), go:'openJellyfin()'},
     {grp:'Accounts you connect'},
     {ic:'refresh',  h:'AniList sync',        p:alConnected()?'On — '+alUser()+' · progress syncs both ways':'Off — connect to sync progress everywhere', go:"openSheet('anilistSheet')"},
     {ic:'sparkles', h:'AI & chat key',       p:getKey()?'On — '+(keyProvider(getKey())||'key')+' connected':(aiBorrowed()?'On — using the key you were lent':'Off — add a free key to unlock chat'), go:"openAIChat()"},
@@ -23248,7 +23279,12 @@ async function routeFree(a,epArg){
   // your own site or a pin on the title, and with neither it opens the box where
   // the link goes.
   if(isLive(a)){
-    const ep0=(epArg>0)?epArg:(watchEpisode(a)||1), mine=effectiveSource(a);
+    const ep0=(epArg>0)?epArg:(watchEpisode(a)||1);
+    // A link pinned on the title is the most specific thing said about it, so it
+    // wins. After that, your own Jellyfin server, if one is connected.
+    const pin=(a.srcUrl&&String(a.srcUrl).trim())||'';
+    if(!pin&&jfGet()){ autoOpen(a,'Jellyfin',jfURL(a),ep0); return; }
+    const mine=effectiveSource(a);
     if(mine&&!noSourceMode()&&!/\{(anilistid|malid)\}/i.test(mine)){
       const u=SRC_TOKEN_RE.test(mine)?fillSourceTokens(mine,a,ep0):mine;
       let nm='your site'; try{nm=new URL(mine.replace(/\{[^}]+\}/g,'x')).hostname.replace(/^www\./,'');}catch(e){}
@@ -29251,20 +29287,124 @@ async function runLinkAudit(btn){
   }
   try{render();}catch(e){}
 }
-// ── DIARY ───────────────────────────────────────────────────────────────────
+// ── JELLYFIN ────────────────────────────────────────────────────────────────
+// Jellyfin is a media server you run yourself, for files you own. Connected, it
+// is where Watch goes for everything in Movies and TV: straight to the title's
+// page on your server when it has been matched there, a search for it otherwise.
+// The address and the sign-in stay on this device.
+const JF_KEY='jf_server';
+function jfGet(){try{const j=JSON.parse(localStorage.getItem(JF_KEY)||'null');return j&&j.url?j:null;}catch(e){return null;}}
+function jfLine(){const j=jfGet();return j?('On \u2014 '+(j.name||j.url.replace(/^https?:\/\//,''))+(j.token?'':' \u00b7 by link only')):'Off \u2014 Watch opens movies and TV on your own server';}
+function jfURL(a){
+  const j=jfGet(); if(!j)return '';
+  if(a&&a.jfId&&a.jfSrv===j.url)return `${j.url}/web/#/details?id=${encodeURIComponent(a.jfId)}`+(j.sid?`&serverId=${encodeURIComponent(j.sid)}`:'');
+  return `${j.url}/web/#/search.html?query=${encodeURIComponent((a&&a.title)||'')}`;
+}
+function jfAuthHeader(tok){
+  let dev='';try{dev=localStorage.getItem('jf_dev')||'';if(!dev){dev=uid();localStorage.setItem('jf_dev',dev);}}catch(e){dev='watchlist';}
+  return `MediaBrowser Client="Watchlist", Device="Browser", DeviceId="${dev}", Version="1"`+(tok?`, Token="${tok}"`:'');
+}
+function openJellyfin(msg){
+  const el=document.getElementById('jfBody');if(!el)return;
+  const j=jfGet();
+  el.innerHTML=j
+    ?`<p class="ai-desc">Connected to <b>${schEsc(j.name||j.url)}</b>${j.user?' as <b>'+schEsc(j.user)+'</b>':''}. Watch on anything in <b>Movies and TV</b> opens it there.${j.token?` ${anime.filter(a=>isLive(a)&&a.jfId&&a.jfSrv===j.url).length} of your ${anime.filter(isLive).length} titles were found on it.`:' It opens a search for the title, because the server could not be signed in to from here.'}</p>
+      <button class="ai-run-btn" style="margin-top:9px" onclick="jfDisconnect()">Disconnect</button>`
+    :`<p class="ai-desc">Jellyfin is a media server you run yourself, for your own films and shows. Connect yours and Watch on anything in <b>Movies and TV</b> opens it there.</p>
+      <input class="ai-prompt-in" id="jfUrl" style="margin-top:9px;width:100%" placeholder="Server address, e.g. https://jellyfin.example.com" autocomplete="off" autocapitalize="none" autocorrect="off" inputmode="url">
+      <input class="ai-prompt-in" id="jfUser" style="margin-top:9px;width:100%" placeholder="Username" autocomplete="off" autocapitalize="none" autocorrect="off">
+      <input class="ai-prompt-in" id="jfPass" type="password" style="margin-top:9px;width:100%" placeholder="Password" autocomplete="off">
+      <button class="ai-run-btn" id="jfBtn" style="margin-top:9px" onclick="jfConnect()">Connect</button>
+      <p class="ai-desc" style="margin-top:9px;font-size:12px">The address and sign-in are kept on this device and sent only to your server.</p>`;
+  if(msg)el.insertAdjacentHTML('beforeend',`<p class="ai-desc" style="margin-top:9px">${msg}</p>`);
+  openSheet('jfSheet');
+}
+async function jfConnect(){
+  const v=id=>((document.getElementById(id)||{}).value||'').trim();
+  let url=v('jfUrl').replace(/\/+$/,'').replace(/\/web(\/.*)?$/,''); const user=v('jfUser'),pass=(document.getElementById('jfPass')||{}).value||'';
+  if(url&&!/^https?:\/\//i.test(url))url='http://'+url;
+  try{new URL(url);}catch(e){toast('That doesn\u2019t look like a server address');return;}
+  const btn=document.getElementById('jfBtn'); if(btn)btn.textContent='Connecting\u2026';
+  let rec={url},msg='';
+  try{
+    const r=await fetch(url+'/Users/AuthenticateByName',{method:'POST',headers:{'Content-Type':'application/json','Authorization':jfAuthHeader()},body:JSON.stringify({Username:user,Pw:pass})});
+    if(r.status===401||r.status===403){ if(btn)btn.textContent='Connect'; toast('The server did not accept that username and password'); return; }
+    if(!r.ok)throw new Error('http '+r.status);
+    const d=await r.json();
+    rec={url,token:d.AccessToken||'',uid:(d.User&&d.User.Id)||'',sid:d.ServerId||'',user:(d.User&&d.User.Name)||user};
+    try{const i=await (await fetch(url+'/System/Info/Public')).json();rec.name=i.ServerName||'';if(!rec.sid)rec.sid=i.Id||'';}catch(e){}
+  }catch(e){
+    // A secure page may not talk to a plain http address, and a server can be
+    // out of reach from here. The link still works: opening a page is allowed.
+    msg=(location.protocol==='https:'&&/^http:/i.test(url))
+      ?'This page is secure and that address is not, so the two cannot talk. Watch will open a search on your server. Use its https address to open titles directly.'
+      :'The server could not be reached from here. Watch will open a search on it.';
+  }
+  try{localStorage.setItem(JF_KEY,JSON.stringify(rec));}catch(e){}
+  renderSettings&&renderSettings(); openJellyfin(msg);
+  if(rec.token)jfMatchAll().then(()=>{ if(document.getElementById('jfSheet').classList.contains('on'))openJellyfin(msg); });
+}
+function jfDisconnect(){
+  try{localStorage.removeItem(JF_KEY);}catch(e){}
+  anime.forEach(a=>{if(a.jfId){delete a.jfId;delete a.jfSrv;}}); save();
+  try{renderSettings();}catch(e){} openJellyfin();
+}
+// Find each film and series on the server once, so Watch can open its page.
+let _jfMatching=false;
+async function jfMatchAll(){
+  const j=jfGet(); if(!j||!j.token||_jfMatching)return; _jfMatching=true;
+  try{
+    let n=0;
+    for(const a of anime.filter(x=>isLive(x)&&!(x.jfId&&x.jfSrv===j.url))){
+      try{
+        const r=await fetch(`${j.url}/Items?searchTerm=${encodeURIComponent(a.title)}&IncludeItemTypes=Movie,Series&Recursive=true&Limit=6&Fields=ProductionYear`+(j.uid?`&userId=${encodeURIComponent(j.uid)}`:''),{headers:{'Authorization':jfAuthHeader(j.token)}});
+        if(r.status===401){break;}
+        if(!r.ok)continue;
+        const items=((await r.json())||{}).Items||[], t=normTitle(a.title);
+        const m=items.find(i=>normTitle(i.Name)===t&&(!a.year||!i.ProductionYear||i.ProductionYear===a.year));
+        if(m){a.jfId=m.Id;a.jfSrv=j.url;n++;}
+      }catch(e){break;}
+    }
+    if(n)save();
+  }finally{_jfMatching=false;}
+}
+// ── WHEN DID I WATCH IT ─────────────────────────────────────────────────────
+function agoWords(t){
+  const d=Math.floor((Date.now()-t)/86400000);
+  if(d<=0)return 'today'; if(d===1)return 'yesterday'; if(d<14)return d+' days ago';
+  if(d<60)return Math.round(d/7)+' weeks ago'; if(d<365)return Math.round(d/30)+' months ago';
+  const y=Math.floor(d/365); return y===1?'over a year ago':`over ${y} years ago`;
+}
+function lastMoved(a){return (a&&(a.ep||0)>0&&a.status!=='finished')?(a.epAt||0):0;}
+function whenLine(a){
+  const read=kindOf(a)==='read';
+  if(a.status==='finished'&&a.finAt)
+    return ['Finished',`<b>${new Date(a.finAt).toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'})}</b> <em>\u00b7 ${agoWords(a.finAt)}</em>`];
+  const t=lastMoved(a);
+  if(t)return [read?'Last read':'Last watched',`<b>${agoWords(t)}</b> <em>\u00b7 ${read?'chapter':(a.fmt==='movie'?'part':'episode')} ${a.ep}</em>`];
+  return null;
+}
 // What you finished and when, newest first, across all three sections. The date
 // is finAt, which finishing a title has always stamped; the note under a row is
 // the note you wrote on the title, which is where a review lives.
 function diaryRows(){return anime.filter(a=>a&&a.status==='finished'&&a.finAt).sort((x,y)=>y.finAt-x.finAt);}
 function diaryLine(){
   const n=diaryRows().length;
-  return n?`${n} finished title${n===1?'':'s'}, by date`:'Fills in as you finish things';
+  return n?`The day you finished each of ${n} title${n===1?'':'s'}`:'Fills in as you finish things';
 }
 function openDiary(){
   const el=document.getElementById('diaryBody');if(!el)return;
   const rows=diaryRows(), undated=anime.filter(a=>a&&a.status==='finished'&&!a.finAt).length;
   let last='';
-  const html=rows.map(a=>{
+  // Things you were in the middle of and have not touched for two weeks or more.
+  const idle=anime.filter(a=>a.status==='watching'&&lastMoved(a)&&Date.now()-lastMoved(a)>=14*86400000).sort((x,y)=>lastMoved(x)-lastMoved(y)).slice(0,6);
+  const idleHTML=idle.length?`<div class="pick-group">Not picked up in a while</div>`+idle.map(a=>{
+    const ch=((a.title||'?').charAt(0)||'?').replace(/[^A-Za-z0-9]/g,'')||'?';
+    const cover=a.img?`<img class="pick-img" src="${escH(a.img)}" alt="" loading="lazy">`:`<div class="pick-ph">${ch}</div>`;
+    return `<button class="pick-row" data-idle="1" onclick="closeAll();openDetail('${a.id}')">${cover}
+      <div class="pick-txt"><div class="pick-t">${schEsc(a.title)}</div><div class="pick-s">Last ${kindOf(a)==='read'?'read':'watched'} ${agoWords(lastMoved(a))} \u00b7 ${kindOf(a)==='read'?'chapter':'episode'} ${a.ep}${a.epTotal?' of '+a.epTotal:''}</div></div></button>`;
+  }).join(''):'';
+  const html=idleHTML+rows.map(a=>{
     const d=new Date(a.finAt);
     const month=d.toLocaleDateString([],{month:'long',year:'numeric'});
     const head=month!==last?`<div class="pick-group">${month}</div>`:''; last=month;
@@ -29276,7 +29416,7 @@ function openDiary(){
     return head+`<button class="pick-row" onclick="closeAll();openDetail('${a.id}')">${cover}
       <div class="pick-txt"><div class="pick-t">${schEsc(a.title)}</div><div class="pick-s">${sub}</div>${note&&a.lbxNote?`<div class="diary-note">${schEsc(note)}</div>`:''}</div></button>`;
   }).join('');
-  el.innerHTML=(html||`<p class="ai-desc">Nothing here yet. Finish a title and it is written down with the day.</p>`)
+  el.innerHTML=(html||`<p class="ai-desc">Nothing here yet. Finish a title and the day is kept.</p>`)
     +(undated?`<p class="ai-desc" style="margin-top:16px;font-size:12px">${undated} finished title${undated===1?' has':'s have'} no date and ${undated===1?'is':'are'} left out.</p>`:'');
   openSheet('diarySheet');
 }
@@ -29401,6 +29541,7 @@ async function fetchLiveArt(){
 }
 async function fetchCovers(){
   try{fetchLiveArt();}catch(e){}
+  try{jfMatchAll();}catch(e){}
   if(coverRunning)return;coverRunning=true;
   let netFails=0,adultRemoved=0,batchSize=25;
   try{
@@ -30500,12 +30641,13 @@ function _updBusy(){
 // full history lives in git where it belongs.
 const RELEASE={
   v:'2026-12-09.108',
-  title:'Movies and TV get their own tab',
-  push:'Movies and TV shows that are not anime have their own tab, and your Letterboxd films come over in one go.',
+  title:'Movies and TV, behind a filter',
+  push:'Movies and TV shows that are not anime sit behind a filter on your list, and your Letterboxd films come over in one go.',
   notes:[
-    '<b>Movies and TV</b> is a third tab, next to Anime and Manga. Films and shows that are not anime live there, with their own search for posters, runtimes and seasons.',
+    'Films and shows that are <b>not anime</b> have a place: add one and a <b>Movies & TV</b> filter appears on your anime list. They stay out of the way until you turn it on.',
     'Your <b>Letterboxd</b> films come over in one go: Settings, Import / Export, choose the export. Ratings, dates, reviews and the watchlist come with them.',
-    'A <b>Diary</b> in Settings lists what you finished, by date.',
+    'Every title says <b>when you watched it</b>: the day you finished, or how long since you last picked it up. Settings has the whole list under <b>When did I watch it?</b>',
+    'Run your own <b>Jellyfin</b> server? Connect it in Settings and Watch on a movie or show opens it there.',
     '<b>Read</b> is back on the web version. It opens the link you pinned for the series.',
     'Your <b>keys and settings stay saved</b>. When a list grew past what the small on-device store holds, everything else quietly stopped saving: the admin key, your sources, your settings, all gone on the next launch. The list now moves to the larger store when it has to, and the small one is kept for the things that have nowhere else to go.',
     '<b>Watch opens the episode you tap</b>. Tapping an older episode of a show you have finished no longer opens the last one.',

@@ -13,10 +13,14 @@ home screen and it behaves like an app, offline included.
 
 - **One list for everything** — anime, shows, movies, manga, manhwa and webtoons,
   each marked Plan, Watching, Done or Dropped, with the episode or chapter you're on.
-- **Three tabs** — Anime, Manga and comics, and Movies and TV for everything
-  that is not anime. A Letterboxd export imports straight into the third
-  (Settings → Import / Export), with ratings, dates, reviews and the watchlist.
-- **A diary** — what you finished, by date (Settings → Diary).
+- **Anime first** — two tabs, Anime and Manga. Films and shows that are not anime
+  sit behind a Movies & TV filter on the anime list, off unless you turn it on.
+  A Letterboxd export imports there (Settings → Import / Export), with ratings,
+  dates, reviews and the watchlist.
+- **When did I watch it?** — every title shows the day you finished it, or how
+  long since you last picked it up; the full list is in Settings.
+- **Your own Jellyfin server** — connect it (Settings → Jellyfin) and Watch on a
+  movie or show opens that title on your server.
 - **It fills itself in** — type a title and it finds the cover art, the episode
   count and the air dates (AniList, TVMaze, Cinemeta and Open Library).
 - **Airing times and a weekly schedule** — what's out today, what's coming, and

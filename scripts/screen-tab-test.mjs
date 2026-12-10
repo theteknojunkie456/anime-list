@@ -48,14 +48,18 @@ await ev(`window.__asked=[];window.fetch=(u,o)=>{u=String(u);window.__asked.push
   return Promise.reject(new Error('offline'));};1`);
 await ev(`anime=[{id:'a1',title:'Frieren',status:'watching',kind:'watch',ep:3,epTotal:28,aniId:154587,img:'x.jpg'},{id:'m1',title:'Some Manhwa',status:'watching',kind:'read',ep:1},{id:'s1',title:'Severance',status:'watching',kind:'watch',live:1,noLink:1,fmt:'tv',ep:2,epTotal:19,img:'s.jpg'}];listUntrusted=false;save();render();1`);
 
-t('three tabs', await ev(`[...document.querySelectorAll('#kindSeg .kseg')].map(b=>b.getAttribute('aria-label'))`), ['Anime','Manga and comics','Movies and TV']);
+t('two tabs: it is an anime app first', await ev(`[...document.querySelectorAll('#kindSeg .kseg')].map(b=>b.getAttribute('aria-label'))`), ['Anime','Manga and comics']);
+await until(`!!document.getElementById('screenChip')`,60);
+t('the filter is offered once there is a film or show, and is off', await ev(`(()=>{const c=document.getElementById('screenChip');return !!c&&c.getAttribute('aria-pressed')+'|'+viewKind;})()`), 'false|watch');
 t('the anime tab does not show the live-action series', await ev(`anime.filter(a=>secOf(a)===viewKind).map(a=>a.id).join()`), 'a1');
-await ev(`setViewKind('screen');1`);
-t('the third tab shows only it', await ev(`viewKind+':'+anime.filter(a=>secOf(a)===viewKind).map(a=>a.id).join()`), 'screen:s1');
+await ev(`document.getElementById('screenChip').click();1`);
+t('turned on, the list shows only those', await ev(`viewKind+':'+anime.filter(a=>secOf(a)===viewKind).map(a=>a.id).join()`), 'screen:s1');
 t('it is still something you watch', await ev(`kindOf(anime.find(a=>a.id==='s1'))`), 'watch');
 t('AniList is not asked about it', await ev(`coverNeedy().some(a=>a.id==='s1')`), false);
 
-// adding a film from the third tab
+await until(`(document.getElementById('screenChip')||{getAttribute(){}}).getAttribute('aria-pressed')==='true'`,60);
+t('the Anime tab stays lit, and the filter says it is on', await ev(`document.querySelector('#kindSeg .kseg').classList.contains('on')+'|'+document.getElementById('screenChip').getAttribute('aria-pressed')`), 'true|true');
+// adding a film with the filter on
 await ev(`openSheet_add();document.getElementById('fTitle').value='Inception';aiAutofill();1`);
 t('the film is found and filled in', await until(`document.getElementById('fEps').value==='1 film'&&document.getElementById('fGenre').value==='Action, Sci-Fi'`,80), true);
 t('the search went to the film and TV databases, not AniList', await ev(`window.__asked.some(u=>u.indexOf('cinemeta')>=0)&&window.__asked.some(u=>u.indexOf('tvmaze')>=0)&&!window.__asked.some(u=>u.indexOf('anilist')>=0&&/inception/i.test(u))`), true);
@@ -68,6 +72,18 @@ t('Watch with no link asks for one instead of opening an anime site', await unti
 await ev(`(()=>{const f=anime.find(x=>x.title==='Inception');f.srcUrl='https://films.test/watch/inception';window.__out=[];routeFree(f,1);})();1`);
 t('with a pinned link it opens that link', await until(`window.__out.join()==='https://films.test/watch/inception'`,60), true);
 
+// Jellyfin: your own server is where Watch goes for these
+await ev(`(()=>{const f=anime.find(x=>x.title==='Inception');delete f.srcUrl;localStorage.setItem('jf_server',JSON.stringify({url:'https://jf.test',token:'tok',uid:'u1',sid:'s1',name:'Home'}));
+  const of=window.fetch;window.fetch=(u,o)=>{u=String(u);if(u.indexOf('jf.test/Items')>=0){window.__jfAuth=(o&&o.headers&&o.headers.Authorization)||'';return Promise.resolve(new Response(JSON.stringify({Items:/Inception/i.test(u)?[{Id:'abc123',Name:'Inception',ProductionYear:2010}]:[]}),{headers:{'Content-Type':'application/json'}}));}return of(u,o);};
+  window.__out=[];routeFree(f,1);})();1`);
+t('before it is matched, Watch opens a search on your server', await until(`window.__out.join()==='https://jf.test/web/#/search.html?query=Inception'`,60), true);
+await ev(`jfMatchAll().then(()=>{window.__out=[];routeFree(anime.find(x=>x.title==='Inception'),1);});1`);
+t('once matched, Watch opens the title page there', await until(`window.__out.join()==='https://jf.test/web/#/details?id=abc123&serverId=s1'`,60), true);
+t('the sign-in goes in the header, to your server only', await ev(`/Token="tok"/.test(window.__jfAuth)&&!window.__asked.some(u=>/tok/.test(u))`), true);
+await ev(`(()=>{const f=anime.find(x=>x.title==='Inception');f.srcUrl='https://films.test/watch/inception';window.__out=[];routeFree(f,1);})();1`);
+t('a link pinned on the title still wins', await until(`window.__out.join()==='https://films.test/watch/inception'`,60), true);
+await ev(`jfDisconnect();closeAll();1`);
+t('disconnecting forgets the server and the matches', await ev(`String(localStorage.getItem('jf_server'))+'|'+anime.some(a=>a.jfId)`), 'null|false');
 // Letterboxd
 await ev(`closeAll();window.__r=lbxMerge({
  'watched.csv':'Date,Name,Year,Letterboxd URI\\n2024-01-05,Parasite,2019,https://boxd.it/a\\n2024-02-01,"Crouching Tiger, Hidden Dragon",2000,https://boxd.it/b\\n2024-03-01,Inception,2010,https://boxd.it/c\\n',
@@ -102,9 +118,14 @@ t('the zip is read on the device', await ev(`(async()=>{
   const r=lbxMerge(await zipTexts(buf));const a=anime.find(x=>x.title==='Heat');
   return r.added+'|'+(a&&a.rating);})()`), '1|10');
 
-// diary
+// when did I watch it
+await ev(`(()=>{const a=anime.find(x=>x.id==='a1');a.ep=4;touch(a);})();1`);
+t('moving forward stamps when; a rename does not', await ev(`(()=>{const a=anime.find(x=>x.id==='a1');const t0=a.epAt;a.epAt=t0-20*86400000;a.title='Frieren!';touch(a);return (t0>0)+'|'+(a.epAt===t0-20*86400000);})()`), 'true|true');
+t('the title says how long since you picked it up', await ev(`whenLine(anime.find(x=>x.id==='a1')).join(' ').replace(/<[^>]+>/g,'')`), 'Last watched 3 weeks ago \u00b7 episode 4');
+t('a finished title says the day', await ev(`whenLine(anime.find(x=>x.title==='Parasite')).join(' ').replace(/<[^>]+>/g,'').indexOf('Finished 3 Jan 2024')===0||whenLine(anime.find(x=>x.title==='Parasite')).join(' ').replace(/<[^>]+>/g,'').indexOf('Finished Jan 3, 2024')===0`), true);
 await ev(`openDiary();1`);
-t('the diary lists what was finished, newest first, under its month', await ev(`[...document.querySelectorAll('#diaryBody .pick-t')].map(e=>e.textContent).slice(0,4).join('>')+'|'+document.querySelectorAll('#diaryBody .pick-group').length`), 'Crouching Tiger, Hidden Dragon>Parasite>Heat|2');
+t('things left for two weeks are listed first', await ev(`[...document.querySelectorAll('#diaryBody [data-idle] .pick-t')].map(e=>e.textContent).join()`), 'Frieren!');
+t('the diary lists what was finished, newest first, under its month', await ev(`[...document.querySelectorAll('#diaryBody .pick-row:not([data-idle]) .pick-t')].map(e=>e.textContent).slice(0,4).join('>')+'|'+document.querySelectorAll('#diaryBody .pick-group').length`), 'Crouching Tiger, Hidden Dragon>Parasite>Heat|3');
 t('with the imported review under its film', await ev(`(document.querySelector('#diaryBody .diary-note')||{}).textContent`), 'Stairs, again. "Wow."');
 t('a film already on the list keeps the status it had', await ev(`anime.find(a=>a.title==='Inception').status`), 'plan');
 console.log(`\n${pass} passed, ${fail} failed`);

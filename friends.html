@@ -2457,6 +2457,16 @@ img[data-fd="in"]{opacity:1;transition:opacity var(--dur-move) ease-out;}
   font-size:34px;font-weight:800;color:var(--t3);letter-spacing:-.045em;
 }
 .pcard-wrap{position:relative;}
+/* UNDER THE COVER, A PLATE. A cover that had not arrived left a sized but empty
+   frame, so a shelf still loading was a row of dark rectangles. The title's
+   initial on the surface colour sits beneath the picture, which is drawn over it
+   when it comes; it is the same plate a title with no cover gets. */
+.pcard-wrap::before{content:attr(data-ph);position:absolute;left:0;top:0;
+  width:var(--card-w,104px);height:calc(var(--card-w,104px) * 1.42);border-radius:6px;
+  background:var(--bg3);display:flex;align-items:center;justify-content:center;
+  font-family:var(--fd);font-size:34px;font-weight:800;color:var(--t3);letter-spacing:-.045em;}
+.pcard-wrap>.pcard-img,.pcard-wrap>.pcard-ph{position:relative;}
+.pcard-wrap>.pcard-img{background:transparent;}
 /* Back to where it started, which is where it belonged: hard into the card's
    top-left corner, its own corner mitred to match the card's. Two detours to get
    here — a glyph that had to be learned, then a floating pill that sat off the
@@ -15492,7 +15502,7 @@ function posterCard(a,nSeas){
   // rebuilding the grid around it.
   return`<div class="pcard${recSel&&recSel.has(a.id)?' sel':''}${bulkSel&&bulkSel.has(a.id)?' bulk':''}" data-gid="${escH(a.id)}" onclick="pcTap('${a.id}',event)"
     oncontextmenu="pcMenu('${a.id}',event)" ontouchstart="pcHoldStart('${a.id}',event)" ontouchmove="pcHoldMove(event)" ontouchend="pcHoldEnd()" ontouchcancel="pcHoldEnd()">
-    <div class="pcard-wrap">
+    <div class="pcard-wrap" data-ph="${((title||'?').trim()[0]||'?').toUpperCase().replace(/['"<&]/g,'?')}">
       ${img}
       <span class="pcard-badge b-${a.status}">${statusTag(a)}</span>
       ${(()=>{
@@ -16340,6 +16350,10 @@ function renderDetail(){
   // and one <picture> lets the browser fetch only the shape it is showing.
   const _kv=safeImg(keyVisual(a));
   const _wide=art||_kv, _tall=_kv||art;
+  // The header class follows what is DRAWN, not what is stored. A title with a
+  // cover and no wide banner still gets the picture header (from the cover), and
+  // it used to be laid out as if it had none: title, meta and Favorite sat at
+  // the top of the page, underneath the picture, where nobody could see them.
   const bannerHTML=_wide?`<div class="dt-banner" style="${accentVars(a)}"><picture class="hero-art">${(_tall&&_tall!==_wide)?`<source media="(orientation:portrait) and (max-width:759px)" srcset="${escH(_tall)}">`:''}<img class="dt-banner-img" decoding="async" src="${escH(_wide)}" loading="lazy" alt="" onerror="this.closest('.dt-banner').remove()"></picture><div class="hero-grade"></div><div class="dt-banner-scrim"></div><div class="hero-grain"></div></div>`:'';
   // Watch/Plan/Done/Drop reads wrong on a manga. Same four states, said the way
   // that kind of thing is actually talked about.
@@ -16454,7 +16468,7 @@ function renderDetail(){
   body.setAttribute('style',accentVars(a));
   try{setTimeout(tuneBackdrops,140);}catch(e){}
   body.innerHTML=`
-    <div class="dt-top${art?' has-banner':''}">
+    <div class="dt-top${_wide?' has-banner':''}">
       ${bannerHTML}
       ${cover}
       <div class="dt-info">
@@ -16893,6 +16907,7 @@ const FRANCHISE_RELS=new Set(['SEQUEL','PREQUEL','SIDE_STORY','PARENT','ALTERNAT
 // three, and the sleep only happens between LEVELS rather than between nodes.
 const GRAPH_FIELDS='id idMal isAdult genres format status episodes seasonYear startDate{year month} title{romaji english} coverImage{large} nextAiringEpisode{airingAt episode} relations{edges{relationType node{id type isAdult genres}}}';
 async function aniGraph(seedId){
+  aniGraph.failed=false;
   const nodes={},seen=new Set([seedId]);
   let level=[seedId],depth=0;
   while(level.length&&depth<4&&Object.keys(nodes).length<40){
@@ -16908,7 +16923,7 @@ async function aniGraph(seedId){
       const body=await r.json().catch(()=>null);
       data=body&&body.data;
     }catch(e){}
-    if(!data)break;
+    if(!data){aniGraph.failed=true;break;}   // the walk stopped short: what it has is not the franchise
     const next=[];
     Object.keys(data).forEach(k=>{
       const m=data[k];
@@ -16965,7 +16980,15 @@ async function fetchFranchise(a,onPartial){
   const key=a.aniId?('id:'+a.aniId):('mal:'+(a.malId||0)+'|t:'+base);
   if(franchiseCache[key])return franchiseCache[key];
   const onDisk=franDiskGet(key);
-  if(onDisk&&onDisk.length){ franchiseCache[key]=onDisk; return onDisk; }
+  // A LOOKUP THAT FAILED IS NOT AN ANSWER. Offline or rate-limited, the walk
+  // returns nothing and the list falls back to the title on its own. That one
+  // row used to be kept, in memory and on the device, so a show stayed "Season
+  // 2" alone for good. A single saved row cannot be told apart from one of
+  // those (the walk also stopped after its first step), so a one-row answer
+  // from the device is checked again once per launch; a show that really does
+  // stand alone costs one request for that.
+  const _stub=l=>l.length===1;
+  if(onDisk&&onDisk.length&&!_stub(onDisk)){ franchiseCache[key]=onDisk; return onDisk; }
   // merge everything into one list, deduped by AniList id and MAL id
   const list=[],byAni=new Map(),byMal=new Map();
   const merge=s=>{
@@ -16985,9 +17008,10 @@ async function fetchFranchise(a,onPartial){
     if(s.malId)byMal.set(s.malId,s);
   };
   // 1) AniList graph (+ discover the seed's MAL id for the MAL walk)
-  let seedMal=a.malId||0;
+  let seedMal=a.malId||0, _short=false;
   if(a.aniId){
     const g=await aniGraph(a.aniId);
+    _short=aniGraph.failed||!g.length;
     g.forEach(m=>{if(m.id===a.aniId&&m.idMal)seedMal=seedMal||m.idMal;merge(aniSeason(m));});
   }
   // 2) AniList title search (cheap third net; also seeds MAL id if graph gave none)
@@ -17029,6 +17053,7 @@ async function fetchFranchise(a,onPartial){
     });
     return out;
   })();
+  if(_short)return seasons;                    // shown for now, asked again next time
   franchiseCache[key]=seasons;
   try{if(seasons.length)franDiskPut(key,seasons);}catch(e){}
   return seasons;
@@ -30707,7 +30732,7 @@ function _updBusy(){
 // bury the first. Highlights only, newest release, six or seven at most; the
 // full history lives in git where it belongs.
 const RELEASE={
-  v:'2026-12-10.115',
+  v:'2026-12-10.116',
   title:'Movies and TV, behind a filter',
   push:'Movies and TV shows that are not anime sit behind a filter on your list, and your Letterboxd films come over in one go.',
   notes:[

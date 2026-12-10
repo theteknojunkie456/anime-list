@@ -16292,7 +16292,9 @@ function renderDetail(){
   // says what's left and this row is plainly a counter — a label above it was
   // the third thing on screen naming the same fact. The resume note went too:
   // the Continue button underneath already says "Resume Ep 5 at 12:04".
-  const progHTML=`<div class="prog-row">
+  // A film is watched or it is not: no counter, no episode list, no seasons.
+  const _film=a.fmt==='movie'&&isLive(a);
+  const progHTML=_film?'':`<div class="prog-row">
       <button class="prog-btn" onpointerdown="epHoldStart(-1,event)" onclick="event.preventDefault()" aria-label="One fewer episode">−</button>
       <div class="prog-mid">
         <div class="prog-num">${a.ep||0}${a.epTotal?` <span>/ ${a.epTotal}</span>`:''}</div>
@@ -16416,7 +16418,7 @@ function renderDetail(){
         // what is LEFT — so derive it from where you actually are.
         if(a.epTotal&&done>=a.epTotal)rows.push(['Remaining',`<em>Finished · ${fmtWatch(tw)} watched</em>`]);
         else if(a.epTotal&&done>0)rows.push(['Remaining',`<b>${fmtWatch(Math.round(tw*left/a.epTotal))}</b> <em>· ${left} eps</em>`]);
-        else rows.push(['Remaining',`<b>${fmtWatch(tw)}</b> <em>· all ${a.epTotal||'?'} eps</em>`]);
+        else rows.push(['Remaining',`<b>${fmtWatch(tw)}</b>${a.fmt==='movie'?'':` <em>· all ${a.epTotal||'?'} eps</em>`}`]);
       }
       // WHEN DID I WATCH THIS. The answer belongs on the title, where the
       // question gets asked: the day you finished it, or how long since you
@@ -16446,7 +16448,7 @@ function renderDetail(){
     ${(kindOf(a)==='watch')?`
     ${notOutYet(a)
       ? `<button class="dt-watch" disabled aria-disabled="true">${icon('calendar')} ${(()=>{const air=airingInfo(a);return air&&air.when?`Episode 1 airs ${schEsc(air.when)}`:'Not out yet';})()}</button>`
-      : `<button class="dt-watch" onclick="watchAnime('${a.id}')">${icon('play')} ${(_res&&canResumeHere(a))?`Resume Ep ${a.posEp} at ${fmtPos(_res)}`:(((a.epTotal&&(a.ep||0)>=a.epTotal)||a.status==='finished')?'Rewatch'
+      : `<button class="dt-watch" onclick="watchAnime('${a.id}')">${icon('play')} ${_film?(a.status==='finished'?'Watch again':'Watch'):(_res&&canResumeHere(a))?`Resume Ep ${a.posEp} at ${fmtPos(_res)}`:(((a.epTotal&&(a.ep||0)>=a.epTotal)||a.status==='finished')?'Rewatch'
       :((a.ep||0)>0?'Continue Watching':'Start Watching'))}</button>`}
     ${kindOf(a)==='watch'?`<button class="dt-together" onclick="watchTogether('${a.id}')">${icon('users')} ${partyActive()?'Watch this in the party':'Watch together'}</button>`:''}
     ${progHTML}
@@ -16497,13 +16499,15 @@ function renderDetail(){
   // Requiring the id here meant every unmatched title — and there are plenty —
   // silently had no franchise, including ones whose seasons were sitting on the
   // list right next to them.
-  if(kindOf(a)==='watch'){
+  // Seasons come from AniList, by title when there is no id: a film or live-action
+  // series asked that way gets an anime's seasons hung on it.
+  if(kindOf(a)==='watch'&&!isLive(a)){
     if(curFranchiseFor===a.id&&curFranchise.length)paintFranchise();
     else loadFranchise(a.id,a.aniId);
   }
   if(kindOf(a)==='watch'&&a.aniId)loadRichDetail(a.aniId,a.id);
   // A show AniList has never been asked about still has episodes to list.
-  else if(kindOf(a)==='watch'&&(a.epTotal||a.airEp)){ try{const el=document.getElementById('dtRich'); if(el){_richLast={d:{_stub:true,episodes:a.epTotal||0},forId:a.id}; el.innerHTML=richDetailHTML(_richLast.d,a.id);} }catch(e){} }
+  else if(kindOf(a)==='watch'&&!_film&&(a.epTotal||a.airEp)){ try{const el=document.getElementById('dtRich'); if(el){_richLast={d:{_stub:true,episodes:a.epTotal||0},forId:a.id}; el.innerHTML=richDetailHTML(_richLast.d,a.id);} }catch(e){} }
   if(read)loadChapters(a.aniId||0,a.id,a.title);
   try{cdTick();}catch(e){}   // (re)arm any countdown this paint put on screen
 }

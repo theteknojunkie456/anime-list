@@ -72,6 +72,13 @@ t('Watch with no link asks for one instead of opening an anime site', await unti
 await ev(`(()=>{const f=anime.find(x=>x.title==='Inception');f.srcUrl='https://films.test/watch/inception';window.__out=[];routeFree(f,1);})();1`);
 t('with a pinned link it opens that link', await until(`window.__out.join()==='https://films.test/watch/inception'`,60), true);
 
+// a film's page is worded as a film
+await ev(`closeAll();openDetail(anime.find(x=>x.title==='Inception').id);1`);
+t('a film has no episode counter or episode list', await until(`detailId===anime.find(x=>x.title==='Inception').id&&!document.querySelector('#detailSheet .prog-row, .prog-row')&&!/Episode 1/.test((document.getElementById('dtRich')||{}).textContent||'')`,60), true);
+t('and its button says Watch', await ev(`(document.querySelector('.dt-watch[onclick*="watchAnime"]')||{}).textContent.trim()`), 'Watch');
+await ev(`openDetail('a1');1`);
+t('an anime still has its counter', await until(`!!document.querySelector('.prog-row')`,60), true);
+await ev(`closeAll();1`);
 // Jellyfin: your own server is where Watch goes for these
 await ev(`(()=>{const f=anime.find(x=>x.title==='Inception');delete f.srcUrl;localStorage.setItem('jf_server',JSON.stringify({url:'https://jf.test',token:'tok',uid:'u1',sid:'s1',name:'Home'}));
   const of=window.fetch;window.fetch=(u,o)=>{u=String(u);if(u.indexOf('jf.test/Items')>=0){window.__jfAuth=(o&&o.headers&&o.headers.Authorization)||'';return Promise.resolve(new Response(JSON.stringify({Items:/Inception/i.test(u)?[{Id:'abc123',Name:'Inception',ProductionYear:2010}]:[]}),{headers:{'Content-Type':'application/json'}}));}return of(u,o);};

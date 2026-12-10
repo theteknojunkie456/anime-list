@@ -42,7 +42,15 @@ let measured = 0;
 for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
   const sel = rule[1].trim().replace(/\s+/g, ' ');
   for (const decl of rule[2].matchAll(/transition(?:-duration)?\s*:([^;]+)/g)) {
-    for (const d of decl[1].matchAll(/(\d*\.?\d+)(ms|s)\b/g)) {
+    // Most transitions name a token now (--dur-press / --dur-move / --dur-sheet).
+    // Each use counts as measured, at the token's own value.
+    for (const v of decl[1].matchAll(/var\(--(dur-[a-z]+)\)/g)) {
+      const def = css.match(new RegExp('--' + v[1] + ':\\s*(\\d*\\.?\\d+)(ms|s)'));
+      const ms = def ? +def[1] * (def[2] === 'ms' ? 1 : 1000) : Infinity;
+      measured++;
+      if (ms > CEILING) offenders.push([ms, sel.slice(0, 64), v[0]]);
+    }
+    for (const d of decl[1].replace(/var\([^)]*\)/g, ' ').matchAll(/(\d*\.?\d+)(ms|s)\b/g)) {
       const ms = +d[1] * (d[2] === 'ms' ? 1 : 1000);
       measured++;
       if (ms <= CEILING) continue;

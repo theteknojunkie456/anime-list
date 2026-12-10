@@ -1550,7 +1550,7 @@ body.bright .hdr-title,body.bright .row-title,body.bright .row-count,body.bright
 .search-wrap{position:relative;flex:1;min-width:0;}
 .search-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:13px;opacity:0.5;}
 .search-in{
-  width:100%;padding:11px 14px 11px 38px;border-radius:14px;font-size:15px;
+  width:100%;padding:11px 14px 11px 38px;border-radius:14px;font-size:16px;   /* 16: under it iOS zooms the page on focus */
   background:var(--bg3);border:1px solid var(--bn);color:var(--t1);outline:none;font-family:inherit;
   transition:border-color .16s,box-shadow .16s,background .16s;box-shadow:var(--elev1);
 }
@@ -3641,6 +3641,13 @@ html.rotating .pv-frame:fullscreen,html.rotating .pv-frame:-webkit-full-screen{o
 .pv-nav-mark:active{transform:scale(.98);}
 .pv-nav-mark:disabled{opacity:.5;pointer-events:none;}
 .dt-actions{display:flex;gap:8px;margin-top:10px;}
+.dt-actions .dact{padding:0 6px;gap:5px;}
+.dt-actions .dact.danger{flex:0 0 46px;}
+/* The bar is fixed to the bottom, so on a phone it rode up on top of the keyboard
+   and sat across the middle of the screen while you typed in search. */
+@media (pointer:coarse){ body:has(#searchIn:focus) .nav{display:none;} }
+/* One long word ("MARRIAGETOXIN") has nowhere to break and ran into the next card. */
+.pcard-title{overflow-wrap:anywhere;}
 /* These had no horizontal padding and were not flex, so the space between an
    icon and its label was a collapsed text space — tight enough to touch the
    letters on the busiest button. A row with a real gap, real side padding, and
@@ -10248,6 +10255,12 @@ function flushPush(){
 try{
   addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPush();});
   addEventListener('pagehide',flushPush);
+  // Back in front: send what was pending, and retry a backup that failed, rather
+  // than waiting for the next edit to try again.
+  addEventListener('visibilitychange',()=>{
+    if(document.visibilityState!=='visible')return;
+    try{ if(syncCode()&&(_pushPending||pushState().n))setTimeout(()=>{try{_pushPending=false;_pushSince=0;syncPush();}catch(e){}},1500); }catch(e){}
+  });
 }catch(e){}
 // What the cloud already holds, as a cheap fingerprint of the PLAINTEXT — not of
 // the payload we send. An encrypted envelope carries a fresh random IV every
@@ -10737,7 +10750,8 @@ async function _syncPushInner(code){
   // instead of the list they chose, which is the button not doing what it says.
   if(!_reconciling&&!_adoptStamp){
     let far=null,asked=false;
-    try{ far=await syncPull(); asked=true; }catch(e){ far=null; }
+    let _pullErr='';
+    try{ far=await syncPull(); asked=true; }catch(e){ far=null; _pullErr=String((e&&e.message)||e||'').slice(0,60); }
     // A LOOK THAT FAILED IS NOT PERMISSION TO REPLACE.
     //
     // This used to fall straight through to the write when the pull threw. On a
@@ -10748,7 +10762,14 @@ async function _syncPushInner(code){
     // overwrite it, not the weakest. It counts as a push failure, so the
     // existing backoff retries it rather than the device going quiet for good.
     if(!asked){
-      try{logProblem('sync','did not publish \u2014 could not read the cloud copy first','');}catch(e){}
+      // LEAVING THE APP IS NOT A FAILED BACKUP. The push that runs as the app is
+      // put away starts with this read, and iOS cuts a request off the moment the
+      // app is in the background. Each time the app was closed with something
+      // pending that counted as a failure, and three of those raised "the last 3
+      // backups failed" over a backup that was simply interrupted. It is kept as
+      // pending instead and sent when the app is next in front.
+      if(document.hidden){ _pushPending=true; if(!_pushSince)_pushSince=Date.now(); return; }
+      try{logProblem('sync','did not publish \u2014 could not read the cloud copy first',_pullErr+(navigator.onLine===false?' \u00b7 offline':''));}catch(e){}
       notePushFail('could not read the cloud copy first');
       return;
     }
@@ -11053,7 +11074,7 @@ let _cloudN=0;
 async function syncPull(){
   const code=syncCode();if(!code||!SYNC_URL)return null;
   const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'pull',code})});
-  const j=await r.json();
+  let j; try{ j=await r.json(); }catch(e){ throw new Error('the cloud answered '+r.status+' with something unreadable'); }
   try{_cloudN=+(j&&j.n)||0;}catch(e){}
   return j;
 }
@@ -16463,7 +16484,7 @@ function renderDetail(){
       </div>
       <div id="dtPinOut" style="display:none;margin-top:8px;padding:9px 11px;border-radius:10px;background:var(--bg2);color:var(--t2);font:12px/1.45 ui-monospace,Menlo,monospace;word-break:break-all;white-space:pre-wrap"></div>
       <p class="ai-desc" style="margin-top:8px;font-size:12px">Set once for this show, then Watch goes straight here. Put <code>{ep}</code> where the episode number goes; Next/Prev then auto-advance.</p>
-    </div></details>`:progHTML}
+    </div></details>`:`<button class="dt-watch" onclick="readManga('${a.id}')">${icon('book')} ${(a.ep||0)>0?'Continue Reading':'Start Reading'}</button>`+progHTML}
     <div class="dt-status">${statusBtns}</div>
     </div>
     <div id="dtRich" class="dt-rich"></div>
@@ -16474,7 +16495,7 @@ function renderDetail(){
     ${orderHTML}
     ${notesHTML}
     <div id="ai-box-detail" style="margin-top:18px"></div>
-    ${kindOf(a)==='read'?`<button class="dt-watch" onclick="readManga('${a.id}')">${icon('book')} ${(a.ep||0)>0?'Continue Reading':'Start Reading'}</button>
+    ${kindOf(a)==='read'?`
     <button class="dt-pin-toggle" onclick="togglePin()">${icon('external')} ${a.srcUrl?'Direct link pinned — edit':'Pin a direct link for this title'}</button>
     <div id="dtPin" style="display:none">
       <textarea class="ai-prompt-in urlin" rows="2" id="dtPinIn" placeholder="https://reader.com/manga/{slug}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" onkeydown="if(event.key==='Enter')event.preventDefault();">${escH(a.srcUrl||'')}</textarea>
@@ -30644,7 +30665,7 @@ function _updBusy(){
 // bury the first. Highlights only, newest release, six or seven at most; the
 // full history lives in git where it belongs.
 const RELEASE={
-  v:'2026-12-09.108',
+  v:'2026-12-09.109',
   title:'Movies and TV, behind a filter',
   push:'Movies and TV shows that are not anime sit behind a filter on your list, and your Letterboxd films come over in one go.',
   notes:[

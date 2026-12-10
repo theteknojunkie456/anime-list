@@ -94,8 +94,9 @@ t('the title is escaped, not interpolated',
 // the hand-off must not wait for it
 t('the send-off runs after the hand-off, never before it',
   await ev(`(()=>{const src=watchAnime.toString();
-    const i=src.indexOf('openExternal(launchURL(a,ep0))'), j=src.indexOf('launchFX(a,ep0',i);
-    return i>0&&j>i;})()`), true);
+    // every send-off in watchAnime, however the URL is built, has its hand-off just above it
+    const at=[];for(let k=src.indexOf('launchFX(');k>=0;k=src.indexOf('launchFX(',k+1))at.push(k);
+    return at.length>0&&at.every(k=>src.slice(Math.max(0,k-400),k).includes('openExternal('));})()`), true);
 
 await RM('reduce');
 t('nothing moves for anybody who asked for less motion',

@@ -1551,7 +1551,7 @@ body.bright .hdr-title,body.bright .row-title,body.bright .row-count,body.bright
 .topbar .ctrl-row::after{display:none;}          /* the panel already draws the edge */
 .topbar .search-in{background:transparent;border-color:transparent;box-shadow:none;padding-top:8px;padding-bottom:8px;}
 .topbar .search-in:focus{background:color-mix(in srgb,var(--bg2) 60%,transparent);border-color:color-mix(in srgb,var(--a) 55%,transparent);box-shadow:0 0 0 3px var(--ag);}
-.topbar .filt-row{background:rgba(255,255,255,.045);border-color:transparent;box-shadow:none;}
+.topbar .filt-row{background:transparent;border-color:transparent;box-shadow:none;}
 .topbar .sort-btn{background:rgba(255,255,255,.045);}
 .topbar .kind-seg{background:rgba(255,255,255,.045);border-color:transparent;}
 .search-row{padding:8px 16px 0;display:flex;align-items:center;gap:8px;}
@@ -1633,8 +1633,10 @@ body.bright .hdr-title,body.bright .row-title,body.bright .row-count,body.bright
      8px tall and everything below it drops 34px when the segments arrive. That
      jump is the whole page re-seating itself under your thumb. */
   display:flex;gap:0;width:auto;max-width:100%;min-width:0;min-height:44px;padding:4px;border-radius:99px;
-  background:var(--bg2);
-  border:1px solid var(--b1);
+  /* The bar it sits in is already an outlined panel. A tinted, outlined track
+     inside that was a second box around the same thing; the size is kept. */
+  background:transparent;
+  border:1px solid transparent;
 }
 /* What read as cheap: a pill inside a pill inside a pill. The count wore its own
    little capsule, inside a chip, inside a track — three nested rounded shapes at
@@ -2558,8 +2560,8 @@ body.first-paint .pfill,body.content-in .pfill{animation:barGrow .62s cubic-bezi
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 12px;padding:16px 20px;}
 .grid .pcard{flex:none;width:100%;}
 .grid .pcard-img,.grid .pcard-ph{width:100%;height:auto;aspect-ratio:104/148;}
-.empty{text-align:center;padding:64px 32px;color:var(--t2);animation:fadeUp .4s ease both;}
-.empty-icon{font-size:52px;margin-bottom:16px;opacity:0.9;filter:drop-shadow(0 6px 16px var(--glow));}
+.empty{text-align:center;padding:52px 24px;color:var(--t2);animation:fadeUp .4s ease both;}
+.empty-icon{font-size:46px;margin-bottom:12px;opacity:0.9;filter:drop-shadow(0 6px 16px var(--glow));}
 .empty p{font-size:15px;line-height:1.5;}
 .empty .hero-cta{margin-top:20px;background:var(--a);color:var(--aFg);}
 /* Secondary to Import, not a rival to it: quiet until you need it, which is
@@ -5303,6 +5305,7 @@ body.recsel .pcard{position:relative;}
 .beg-dismiss:active{transform:scale(.97);}
 .beg-dismiss svg{width:15px;height:15px;}
 .pop-loading svg{width:16px;height:16px;animation:spin 1s linear infinite;}
+.pop-failed{grid-column:span 3;white-space:nowrap;}
 .sched-spin .ico{width:1em;height:1em;}
 .sched-bell .ico{width:1em;height:1em;vertical-align:-0.12em;}
 /* FOR YOU (recommendations) */
@@ -14765,6 +14768,8 @@ function needsFix(kind){
     mistitled:items.filter(a=>canonTitle(a)),
   };
 }
+// Set by Home each time it draws: true while a backup banner is up.
+let _nudgeUp=false;
 function renderFixBar(){
   const bar=document.getElementById('fixBar'); if(!bar)return;
   // The swipe leaves transform:translateX(-110%) and opacity:0 on the element as
@@ -14778,6 +14783,9 @@ function renderFixBar(){
   const {unmatched,mistitled}=needsFix(viewKind);
   const n=unmatched.length+mistitled.length;
   if(!n){bar.className='fixbar';bar.innerHTML='';return;}
+  // ONE BANNER ABOVE THE FIRST SHELF. While Home is showing a backup banner,
+  // this waits its turn.
+  if(_nudgeUp){bar.className='fixbar';bar.innerHTML='';return;}
   // Name both kinds — "6 unmatched" while a dozen titles look mangled reads as
   // the app miscounting.
   const bits=[];
@@ -16029,7 +16037,11 @@ function renderHome(){
   // the only thing standing between a silently broken backup and someone finding
   // out when their device is gone, and it had never once been shown. Ask the
   // function, then fall back.
+  // ...and at most one thing above the first shelf. Anything about the backup
+  // comes first, because it goes away once dealt with; the fix bar, which stays
+  // for as long as a title is unlinked, waits behind it.
   const topBanner=nudge;
+  _nudgeUp=!!nudge; try{renderFixBar();}catch(e){}
   // A brand-new user who's started adding still sees the beginner shelf (up top) so
   // they can keep stacking titles — it rides above their small list until dismissed.
   const beg=beginnerShelfActive(isRead);
@@ -18351,7 +18363,10 @@ async function loadPopularShelf(){
         <div class="pop-cover" style="background-image:url('${img}')"></div>
         <div class="pop-name">${escH(m.title.english||m.title.romaji||'')}</div></button>`;
     }).join('');
-  }catch(e){box.innerHTML='';}
+  }catch(e){
+    // It used to go blank here, under a line that says "tap the ones you know".
+    box.innerHTML=`<div class="pop-loading pop-failed">Suggestions did not load. <button class="inline-link" onclick="this.parentNode.innerHTML=icon('loader')+' Loading\u2026';loadPopularShelf()">Try again</button></div>`;
+  }
 }
 // Beginner discovery shelf. A brand-new user (empty list at load) gets a "Popular
 // right now" bar and can tap several titles straight in. The bar is gated on a
@@ -30682,7 +30697,7 @@ function _updBusy(){
 // bury the first. Highlights only, newest release, six or seven at most; the
 // full history lives in git where it belongs.
 const RELEASE={
-  v:'2026-12-10.112',
+  v:'2026-12-10.113',
   title:'Movies and TV, behind a filter',
   push:'Movies and TV shows that are not anime sit behind a filter on your list, and your Letterboxd films come over in one go.',
   notes:[

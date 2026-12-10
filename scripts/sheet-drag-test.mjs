@@ -71,6 +71,10 @@ t('the grip owns every axis, so scrolling does not fight the drag',
 const drag=(dy,steps,gapMs)=>`(async()=>{
   const s=${SHEET}, g=s.querySelector('.sheet-handle');
   const r=g.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+  // Let it finish arriving first. The page starts a drag from where the sheet IS,
+  // which is right, so a grab during the last half pixel of the open animation
+  // read 120.478 here: the test was early, not the page wrong.
+  for(let i=0;i<60&&Math.abs(new DOMMatrix(getComputedStyle(s).transform).m42)>0.01;i++) await new Promise(r=>setTimeout(r,25));
   const P=(type,cy)=>g.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:cy,bubbles:true,pointerId:1}));
   P('pointerdown',y);
   const seen=[];

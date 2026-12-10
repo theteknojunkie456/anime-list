@@ -2725,7 +2725,8 @@ body.first-paint .pfill,body.content-in .pfill{animation:barGrow .62s cubic-bezi
 /* ── SHEETS ── */
 .overlay{
   position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:70;
-  opacity:0;pointer-events:none;transition:opacity var(--dur-move);
+  /* Same clock as the sheet it sits behind, so the two arrive together. */
+  opacity:0;pointer-events:none;transition:opacity var(--dur-sheet) var(--ease-out);
 }
 .overlay.on{opacity:1;pointer-events:auto;}
 /* new-user onboarding: full-screen swipeable cards (setup sheets open on top) */
@@ -2772,12 +2773,13 @@ body.first-paint .pfill,body.content-in .pfill{animation:barGrow .62s cubic-bezi
 .oa-card{display:flex;flex-direction:column;gap:6px;}
 .oa-poster{position:relative;display:block;height:var(--h,58px);border-radius:10px;
   background:linear-gradient(150deg,color-mix(in srgb,var(--oc) 34%,var(--bg4)),var(--bg4));}
-.oa-badge{position:absolute;left:5px;top:5px;width:6px;height:6px;border-radius:50%;}
+.oa-badge{position:absolute;left:6px;top:6px;width:6px;height:6px;border-radius:50%;}
 .oa-badge.w{background:var(--wat);} .oa-badge.f{background:var(--fin);} .oa-badge.p{background:var(--pln);}
 .oa-line{display:block;height:6px;border-radius:99px;background:var(--bg5);width:78%;}
-.oa-bar{display:block;height:4px;border-radius:99px;background:var(--bg5);overflow:hidden;}
-.oa-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),var(--a2));}
-.oa-bar.big{height:6px;margin-top:8px;}
+/* Drawn like the real card's bar: a flat two-pixel line, not a rounded gradient pill. */
+.oa-bar{display:block;height:2px;border-radius:0;background:var(--bg5);overflow:hidden;}
+.oa-bar i{display:block;height:100%;background:var(--a);}
+.oa-bar.big{height:2px;margin-top:8px;}
 .oa-time .oa-row{display:flex;gap:12px;align-items:flex-start;}
 .oa-time .oa-poster{width:52px;flex:0 0 auto;}
 .oa-meta{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;}
@@ -3011,7 +3013,7 @@ body.first-paint .pfill,body.content-in .pfill{animation:barGrow .62s cubic-bezi
 .prog-btn:active{background:var(--ag);border-color:var(--a);transform:scale(0.92);}
 /* Holding a stepper must not select the label or open a long-press menu. */
 .prog-btn{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
-.prog-mid{flex:1;text-align:center;}
+.prog-mid{flex:1;text-align:center;font-variant-numeric:tabular-nums;}
 .prog-num{font-size:17px;font-weight:800;}
 /* A nudge in the direction you pressed. Short enough that holding the button
    reads as a counter running, not as forty animations fighting. */
@@ -30705,7 +30707,7 @@ function _updBusy(){
 // bury the first. Highlights only, newest release, six or seven at most; the
 // full history lives in git where it belongs.
 const RELEASE={
-  v:'2026-12-10.114',
+  v:'2026-12-10.115',
   title:'Movies and TV, behind a filter',
   push:'Movies and TV shows that are not anime sit behind a filter on your list, and your Letterboxd films come over in one go.',
   notes:[

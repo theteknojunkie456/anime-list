@@ -100,7 +100,7 @@ t('healthy backup -> no nudge at all',
 
 // ── home opens on progress, not on a suggestion ───────────────────────────
 // There used to be a "Pick up where you left off" card above every band. It
-// said what Continue Watching says one row lower, and to say it the billboard
+// said what Continue watching says one row lower, and to say it the billboard
 // had to skip whatever the card had taken — so his own progress was pulled out
 // of the picture to make a tip about it. It also never stayed dismissed: the
 // key was showId:episodesBehind held in memory, so it reset on every open and

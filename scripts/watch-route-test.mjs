@@ -197,7 +197,7 @@ t('"Ask me each time" still wins the mark when it is on',
     return [...document.querySelectorAll('#sourceBody .src-choice.on .src-name')].map(x=>x.textContent);})()`),
   ['Ask me each time']);
 
-// HIS SCREEN RECORDING, 2026-12-07. Start Watching on Blue Box Season 2 opened
+// HIS SCREEN RECORDING, 2026-12-07. Start watching on Blue Box Season 2 opened
 // the in-app browser and left it black for the whole four seconds, with nothing
 // but a Done button. The saved source was anineko.to, which stopped answering —
 // it hangs rather than refusing, so there is no error to show and no page to

@@ -170,7 +170,7 @@ t('a learned template then works for any title',
      return customServiceURL({name:'s',url:t}, {title:'Frieren', id:'z'}).indexOf('Frieren')>=0;})()`), true);
 
 // A TITLE SOMEBODY TYPED, with no AniList id behind it. Measured on the live
-// build by walking the whole journey: type "Dandadan" into Add, tap Add to List
+// build by walking the whole journey: type "Dandadan" into Add, tap Add to list
 // without running the database lookup, press Watch -- and nothing happened,
 // because Watch refused anything without an id and said "Watch is for anime
 // only" about an anime. Every route Watch has works from the title.

@@ -69,7 +69,7 @@ const cmd=(m,p={})=>new Promise(r=>{const i=++id;
     return {out:window.__sent.some(m=>m.type==='openurl'||m.type==='window.open'),
             framed:!!(f&&f.src&&f.src!=='about:blank'),
             playerOpen:document.getElementById('playerView').classList.contains('on')};})()`);
-  // HIS SCREENSHOT, 2026-12-07. Start Watching on a show with no site of his
+  // HIS SCREENSHOT, 2026-12-07. Start watching on a show with no site of his
   // own put up the launch card -- "Blue Box Season 2 / Episode 1 -> Miruro" --
   // over a toast reading "That link can't be opened". He had picked Miruro from
   // the chips, so the app knew where it was going and said so; but findUrl()

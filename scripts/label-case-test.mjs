@@ -9,5 +9,12 @@ const BAD=['Continue Watching','Continue Reading','Start Watching','Start Readin
 const hits=[];
 s.forEach((l,i)=>{const t=l.trimStart();if(/^(\/\/|\/\*|\*|<!--)/.test(t)||l.includes('Rank my')||i>=30700)return;
   const code=l.split(' // ')[0];BAD.forEach(b=>{if(code.includes(b))hits.push(`line ${i+1}: ${b}`);});});
+// The small captions under Stats numbers and on the title page are read, not
+// stamped: sentence case, 12px, no tracking.
+const css=s.join('\n');
+const CAPS=['.sv-mini span','.sv-ring-l','.dt-fk','.dt-eps-tag','.dt-next-k'];
+const upper=CAPS.filter(sel=>{const i=css.indexOf('\n'+sel+'{');if(i<0)return true;const body=css.slice(i,css.indexOf('}',i));return /text-transform:\s*uppercase/.test(body)||!/font-size:12px/.test(body);});
+console.log(upper.length?'FAIL  still stamped in capitals or under 12px: '+upper.join(', '):'ok    Stats and title-page captions are sentence case at 12px');
+const bad=hits.length+upper.length;
 console.log(hits.length?'FAIL  Title Case labels: '+hits.slice(0,8).join('; '):'ok    no Title Case labels in the UI text');
-console.log(`\n${hits.length?0:1} passed, ${hits.length?1:0} failed`);process.exit(hits.length?1:0);
+console.log(`\n${2-(hits.length?1:0)-(upper.length?1:0)} passed, ${(hits.length?1:0)+(upper.length?1:0)} failed`);process.exit(bad?1:0);

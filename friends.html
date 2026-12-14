@@ -1463,7 +1463,7 @@ body.bright .hdr-title,body.bright .row-title,body.bright .row-count,body.bright
    was round. It is a small square now — the same crisp corner the covers, the
    keys and the mark itself carry, so the logo belongs to the app rather than
    sitting next to it. */
-.hdr-title::after{content:'';width:6px;height:6px;border-radius:1px;background:var(--a);margin-left:6px;align-self:center;}
+.hdr-title::after{content:'';width:6px;height:6px;border-radius:2px;background:var(--a);margin-left:6px;align-self:center;}
 /* 36px buttons six pixels apart, five in a row, is under the 44px a fingertip
    actually needs — which reads as the bar being unreliable rather than small.
    The button stays compact (the header has a title to fit next to it) and grows
@@ -5645,7 +5645,7 @@ body.recsel .pcard{position:relative;}
 @media (min-width:1100px) and (min-height:380px){
   .nav .nbtn.rail-fold{display:flex;}
   :root:not(.rail-folded) .nav, :root:not(.rail-folded).two-pane .nav{
-    grid-template-columns:1fr;justify-items:stretch;padding:12px;border-radius:22px;}
+    grid-template-columns:1fr;justify-items:stretch;padding:12px;border-radius:26px;}
   :root:not(.rail-folded) .nav .nbtn{
     flex-direction:row;justify-content:flex-start;gap:12px;
     width:100%;min-width:188px;max-width:none;border-radius:14px;
@@ -5661,7 +5661,7 @@ body.recsel .pcard{position:relative;}
   :root:not(.rail-folded) .nav .nbtn.rail-fold>span::before{width:calc(100% - 10px);}
   :root:not(.rail-folded) .nav .nbtn.add{
     width:100%;height:44px;min-width:0;margin:4px 0;border-radius:14px;
-    justify-content:flex-start;gap:12px;padding-left:12px;font-size:19px;}
+    justify-content:flex-start;gap:12px;padding-left:12px;font-size:17px;}
   :root:not(.rail-folded) #app{padding-left:232px;}
 }
 @media (min-width:820px) and (min-height:380px) and (hover:hover){
@@ -17905,7 +17905,7 @@ function coverFileChosen_go(f){
     // The crop is silent by design, so the toast is the only place it can be
     // mentioned — and a source that was smaller than the target is the one case
     // where the result will actually look worse than the file they picked.
-    if(img.width<480||img.height<680)toast(`Cover added. It may look soft — ${img.width}\u00d7${img.height}, under 480\u00d7680`);
+    if(img.width<480||img.height<680)toast(`Cover added. It may look soft: ${img.width}\u00d7${img.height}, under 480\u00d7680`);
     else toast('Cover added');
   };
   img.onerror=()=>{URL.revokeObjectURL(img.src);toast('Could not read that image');};
@@ -18180,14 +18180,14 @@ function undoLast(){
   // time something fails.
   if(!_applyStep(e,'undo')){_undo.push(e);return;}
   if(e.redo)_redo.push(e);
-  toast('Undone — '+e.label);
+  toast('Undone: '+e.label);
 }
 function redoLast(){
   const e=_redo.pop();
   if(!e){toast('Nothing to redo');return;}
   if(!_applyStep(e,'redo')){_redo.push(e);return;}
   _undo.push(e);
-  toast('Redone — '+e.label);
+  toast('Redone: '+e.label);
 }
 function doDelete(){
   if(!deleteId)return;
@@ -19847,7 +19847,7 @@ function attachShareStream(stream){
   }
   // Say it once, where it does not interrupt, and redraw the panel so the button
   // that opens it is there when you look.
-  try{toast('Someone is sharing their screen — open the party to watch');}catch(e){}
+  try{toast('Someone is sharing their screen. Open the party to watch.');}catch(e){}
   try{renderParty();}catch(e){}
   // Already watching the overlay when a new stream arrives (the host re-shared, or
   // reconnected)? Then keep it on screen rather than dropping you out of it.
@@ -21226,10 +21226,10 @@ async function sendFeedback(){
     sent=!!(d&&d.ok);
   }catch(e){}
   if(btn){btn.disabled=false;btn.textContent='Send';}
-  if(sent){ if(el)el.value=''; closeAll(); toast('Sent — thank you'); }
+  if(sent){ if(el)el.value=''; closeAll(); toast('Sent. Thank you.'); }
   // Keeps what they wrote. Losing somebody's paragraph because the network
   // blinked is a worse bug than the one they were writing about.
-  else toast('Could not send that. Your note is still here — try again in a moment.');
+  else toast('Could not send that. Your note is still here. Try again in a moment.');
 }
 function logProblem(kind,msg,extra){
   try{
@@ -22361,7 +22361,7 @@ function pvSetFromURL(){
       .replace(/^./,c=>c.toUpperCase());
     a.titleAlt=a.title;                      // keep what it was, so it can be put back
     a.title=nice;
-    toast(`Renamed to “${nice}” — what the site calls it`);
+    toast(`Renamed to “${nice}”, what the site calls it`);
   }
   // If the page's shape differs from the current template, adopt the new shape
   // too — that's the same recognizer the one-paste setup uses.
@@ -24722,7 +24722,7 @@ function logTypeAhead(){
   const mine=anime.filter(a=>kindOf(a)==='watch'&&titleKey(a.title).indexOf(key)>=0).slice(0,4);
   logPicks=mine.map(a=>({title:a.title,img:a.img,eps:a.epTotal||0,item:a,
     sub:[a.epTotal?a.epTotal+' eps':'',a.ep?'you’re on Ep '+a.ep:'not started'].filter(Boolean).join(' · ')}));
-  el.innerHTML=(mine.length?`<div class="dt-label" style="margin-top:12px">On your list</div>`+logPicks.map(logRow).join(''):'')
+  el.innerHTML=(mine.length?`<div class="dt-label" style="margin-top:12px">On your list</div>`+logPicks.map(c=>logRow(c)).join(''):'')
     +`<div id="logFound"></div>`;
 }
 async function logFind(){
@@ -24745,7 +24745,7 @@ async function logFind(){
   // and a cover can be filled in later.
   found.innerHTML=(fresh.length?`<div class="dt-label" style="margin-top:12px">Found</div>`
       +fresh.map((c,i)=>logRow(c,base+i)).join('')
-    :`<p class="ai-desc" style="margin-top:12px">No match in the database — that’s fine.</p>`)
+    :`<p class="ai-desc" style="margin-top:12px">No match in the database. That’s fine.</p>`)
     +`<button class="wt-nudge" onclick="logAsTyped()">${icon('plus')} Add “${escH(q)}” as I typed it</button>`;
 }
 function logRow(c,i){
@@ -28091,13 +28091,13 @@ async function drawShareCard(){
 function safeImgRaw(u){const s=safeImg(u);return String(s||'').replace(/^['"]|['"]$/g,'');}
 let _cardBlob=null;
 async function openShareCard(){
-  if(!anime.length){toast('Add something first — the card is your list');return;}
+  if(!anime.length){toast('Add something first. The card is your list.');return;}
   const sheet=document.getElementById('shareSheet'), box=document.getElementById('shareBody');
   if(!box)return;
   const _t=document.querySelector('#shareSheet .sheet-title');
   if(_t)_t.innerHTML=`<i data-ic="share-2"></i> My list`;
   try{hydrateIcons(document.getElementById('shareSheet'));}catch(e){}
-  box.innerHTML=`<p class="ai-desc">A picture of where you’re up to — yours to post anywhere.</p><div class="share-wait">${icon('loader')} Drawing it…</div>`;
+  box.innerHTML=`<p class="ai-desc">A picture of where you’re up to, yours to post anywhere.</p><div class="share-wait">${icon('loader')} Drawing it…</div>`;
   try{document.body.classList.add('share-open');}catch(e){}
   openSheet('shareSheet');
   let cv=null;
@@ -30746,7 +30746,7 @@ function _updBusy(){
 // bury the first. Highlights only, newest release, six or seven at most; the
 // full history lives in git where it belongs.
 const RELEASE={
-  v:'2026-12-11.120',
+  v:'2026-12-13.121',
   title:'Movies and TV, behind a filter',
   push:'Movies and TV shows that are not anime sit behind a filter on your list, and your Letterboxd films come over in one go.',
   notes:[

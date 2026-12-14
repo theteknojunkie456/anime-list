@@ -221,7 +221,8 @@ try {
 // same job, and this fails the moment a seventh appears.
 {
   const src2 = readFileSync('index.html', 'utf8');
-  const SIZES = new Set(['10', '12', '13', '15', '17', '21', '24', '26', '27', '30', '34', '40', '46', '52', '120']);
+  // 16 is the floor for a text field on iOS: under it the page zooms on focus.
+  const SIZES = new Set(['10', '12', '13', '15', '16', '17', '21', '24', '26', '27', '30', '34', '40', '46', '52', '120']);
   const RADII = new Set(['2', '6', '10', '14', '18', '26', '99']);
   const offSize = [...new Set([...src2.matchAll(/font-size:([0-9.]+)px/g)].map(m => m[1]).filter(v => !SIZES.has(v)))];
   const offRad = [...new Set([...src2.matchAll(/border-radius:([0-9]+)px/g)].map(m => m[1]).filter(v => !RADII.has(v)))];

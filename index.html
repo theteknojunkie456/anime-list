@@ -3123,6 +3123,13 @@ body.first-paint .pfill,body.content-in .pfill{animation:barGrow .62s cubic-bezi
 .dt-note{cursor:text;transition:border-color var(--dur-move) ease,color var(--dur-move) ease;}
 .dt-note:focus-visible{border-color:color-mix(in srgb,var(--a) 40%,var(--b1));}@media (hover:hover) and (pointer:fine){.dt-note:hover{border-color:color-mix(in srgb,var(--a) 40%,var(--b1));}}
 .dt-note-add{color:var(--t3);cursor:pointer;}
+.dt-moments{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
+.dt-moment{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;color:var(--t1);}
+.dt-moment-tag{flex:0 0 auto;min-width:92px;font-size:11px;line-height:20px;color:var(--t3);font-variant-numeric:tabular-nums;}
+.dt-moment-txt{flex:1;min-width:0;overflow-wrap:anywhere;}
+.dt-moment-x{flex:0 0 auto;border:0;background:none;color:var(--t3);cursor:pointer;font-size:16px;line-height:20px;padding:0 4px;}
+.dt-moment-add{display:flex;gap:8px;margin-top:10px;}
+.dt-moment-add input{flex:1;min-width:0;}
 @media (hover:hover) and (pointer:fine){.dt-note-add:hover{color:var(--t2);}}
 /* Rich detail (synopsis / meta / trailer / characters / more-like-this) */
 .dt-rich-load{color:var(--t3);font-size:13px;display:flex;align-items:center;gap:8px;padding:12px 0;}
@@ -16261,6 +16268,42 @@ setInterval(()=>{if(watchingNow())return;try{pollAdmin();}catch(e){}},120000);
 // class has to go on before the sheet opens, so the list narrows in the same
 // frame the panel slides in rather than jumping afterwards.
 function twoPaneOK(){try{return matchMedia('(min-width:1200px)').matches;}catch(e){return false;}}
+// Moments: lines you keep from a chapter or episode, each tagged with where you
+// were and when. The note above is one block about the title; these are the
+// things worth finding again, kept in order. They live on the item, so they
+// travel with it through sync and backup.
+function momentsHTML(a){
+  const read=kindOf(a)==='read', unit=read?'Ch ':'Ep ';
+  const list=Array.isArray(a.hl)?a.hl:[];
+  const rows=list.map(m=>{
+    const d=new Date(m.at||0), when=isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    const tag=(m.ch>0?unit+m.ch+' · ':'')+when;
+    return `<div class="dt-moment"><span class="dt-moment-tag">${schEsc(tag)}</span><span class="dt-moment-txt">${schEsc(m.t)}</span>`
+      +`<button class="dt-moment-x" aria-label="Remove this moment" onclick="delMoment('${a.id}','${m.id}')">\u00d7</button></div>`;
+  }).join('');
+  return `<div class="dt-label">Moments</div>
+    ${rows?`<div class="dt-moments">${rows}</div>`:''}
+    <div class="dt-moment-add">
+      <input class="ai-prompt-in" id="dtMomentIn" maxlength="280" placeholder="${read?'A line worth keeping from this chapter':'A moment worth keeping from this episode'}"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();addMoment('${a.id}');}">
+      <button class="parse-btn" style="flex:0 0 auto;width:auto;padding-left:16px;padding-right:16px" onclick="addMoment('${a.id}')">Save</button>
+    </div>`;
+}
+function addMoment(id){
+  const a=anime.find(x=>x.id===id); if(!a)return;
+  const el=document.getElementById('dtMomentIn'); if(!el)return;
+  const t=el.value.trim().slice(0,280); if(!t)return;
+  if(!Array.isArray(a.hl))a.hl=[];
+  a.hl.push({id:uid(),t,ch:Math.max(0,+a.ep||0),at:Date.now()});
+  a.upd=Date.now();
+  save(); openDetail(id);
+  toast('Moment saved');
+}
+function delMoment(id,mid){
+  const a=anime.find(x=>x.id===id); if(!a||!Array.isArray(a.hl))return;
+  a.hl=a.hl.filter(m=>m.id!==mid); a.upd=Date.now();
+  save(); openDetail(id);
+}
 // Write a note without leaving the card you thought of it on.
 function editNote(id){
   const a=anime.find(x=>x.id===id); if(!a)return;
@@ -16461,7 +16504,8 @@ function renderDetail(){
         <button class="parse-btn" style="flex:1" onclick="saveNote('${a.id}')">Save note</button>
         <button class="parse-btn" style="flex:0 0 auto;width:auto;padding-left:16px;padding-right:16px" onclick="cancelNote()">Cancel</button>
       </div>
-    </div>`;
+    </div>
+    ${momentsHTML(a)}`;
   // Seasons/parts. For watch items with an AniList id we show the WHOLE franchise
   // (every season, even ones not on your list), filled async by loadFranchise().
   // Everything else falls back to just the seasons already on your list.

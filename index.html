@@ -6659,6 +6659,7 @@ body.recsel .pcard{position:relative;}
   </div>
   <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--b1);">
     <button class="parse-btn" style="margin-top:0" onclick="exportList()"><i data-ic="upload"></i> Copy my list to clipboard</button>
+    <button class="parse-btn" onclick="exportMoments()"><i data-ic="upload"></i> Copy my moments to clipboard</button>
     <button class="parse-btn" onclick="runLinkAudit(this)"><i data-ic="check"></i> Check my database matches</button>
     <p class="ai-desc" style="margin-top:8px">Confirms every show on your list points at the right database entry. Anything that looks wrong is marked, and searching <b>weak</b> lists them.</p>
   </div>
@@ -21054,6 +21055,23 @@ function exportList(){
   const done=()=>toast('List copied. Paste it anywhere');
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(lines).then(done).catch(()=>fallbackCopy(lines,done));}
   else fallbackCopy(lines,done);
+}
+// Every Moment across the list as plain text, one title at a time, in the order
+// you saved them: the title, then each line with where you were.
+function exportMoments(){
+  const have=anime.filter(a=>Array.isArray(a.hl)&&a.hl.length);
+  if(!have.length){toast('No moments saved yet');return;}
+  const text=have.map(a=>{
+    const unit=kindOf(a)==='read'?'Ch ':'Ep ';
+    const rows=[...a.hl].sort((x,y)=>(x.at||0)-(y.at||0)).map(m=>{
+      const d=new Date(m.at||0), when=isNaN(d)?'':d.toISOString().slice(0,10);
+      return '- '+[m.ch>0?unit+m.ch:'',when].filter(Boolean).join(', ')+': '+m.t;
+    });
+    return a.title+'\n'+rows.join('\n');
+  }).join('\n\n');
+  const done=()=>toast('Moments copied. Paste them anywhere');
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));}
+  else fallbackCopy(text,done);
 }
 function fallbackCopy(text,done){
   const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';

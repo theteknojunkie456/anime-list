@@ -23,6 +23,9 @@ home screen and it behaves like an app, offline included.
   movie or show opens that title on your server.
 - **It fills itself in** — type a title and it finds the cover art, the episode
   count and the air dates (AniList, TVMaze, Cinemeta and Open Library).
+- **Moments** — keep a line from a chapter or episode. Each one is tagged with
+  where you were and the day you saved it, lives on the title, and syncs with it.
+  Settings → Import / Export copies all of them as plain text.
 - **Airing times and a weekly schedule** — what's out today, what's coming, and
   how long until the next episode.
 - **Notifications** — a new episode or chapter lands, your phone tells you.

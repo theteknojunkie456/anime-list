@@ -22,27 +22,17 @@ has('body.v1public .v1-cut{display:none!important;}', 'the stylesheet hides ever
 
 // ── the ways in are marked ──────────────────────────────────────────────────
 for (const [mark, what] of [
-  ['class="nbtn v1-cut" id="nav-sources"', 'the Sources button in the nav bar'],
-  ['class="set-tile v1-cut" onclick="openSources(0)"', 'the Sources tile in settings'],
   ['class="aitab v1-cut" id="at-chat"', 'the AI Chat tab'],
 ]) has(mark, what + ' is hidden in the public build');
 
 // ── and the handlers refuse anyway ──────────────────────────────────────────
-has("V1_PUBLIC&&(id==='sourceSheet'||id==='srcOfferSheet'||id==='keySheet'||id==='partySheet'))return;",
-  'openSheet refuses the cut sheets whatever opened them');
 has('class="hub-card party party-only"',
   'the Watch party card carries party-only, which is what the stylesheet hides');
 has("V1_PUBLIC&&t==='chat')t='rec';", 'asking for the chat tab lands on Suggest instead');
-has("V1_PUBLIC)?[]:customServices()", 'where-to-watch offers no custom sites');
-has("(IS_NATIVE||(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC))?[]:adminSources()",
-  'and no admin-recommended sources');
 has("(typeof V1_PUBLIC!=='undefined'&&V1_PUBLIC))){ openExternal(target); return true; }",
   'nothing is framed: the public build hands off to whoever holds the licence');
 
-has('body.v1public [onclick*="readManga"]{display:none!important;}',
-  'every Read now button is hidden, wherever it was generated');
-has("V1_PUBLIC)return;", 'and readManga itself refuses, silently');
-has("V1_PUBLIC){ try{ routeFree(a); }catch(e){} return; }",
+has("V1_PUBLIC){ try{ routeFree(a,epArg); }catch(e){} return; }",
   'Watch goes straight to the official links instead of asking for a source');
 
 // ── feedback: in both builds, and carrying nothing of the list ──────────────

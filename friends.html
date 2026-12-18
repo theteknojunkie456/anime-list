@@ -16755,7 +16755,7 @@ async function loadRichDetail(aniId,forId){
   if(fresh)return;
   try{
     const q=`query($id:Int){Media(id:$id,type:ANIME){description(asHtml:false) averageScore episodes duration format status season seasonYear source genres externalLinks{site url type} studios(isMain:true){nodes{name}} trailer{id site} streamingEpisodes{title thumbnail url site} characters(sort:ROLE,perPage:12){edges{role node{name{full} image{medium}}}} recommendations(sort:RATING_DESC,perPage:12){nodes{mediaRecommendation{id isAdult genres title{romaji english} coverImage{large} episodes}}}}}`;
-    const ask=()=>fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,variables:{id:aniId}})});
+    const ask=()=>fetchT('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,variables:{id:aniId}})},10000);
     let r=await ask();
     if(r.status===429){ await pause(2500); r=await ask(); }
     if(!r.ok)throw 0;

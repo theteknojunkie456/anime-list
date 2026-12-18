@@ -16965,6 +16965,13 @@ const FRANCHISE_RELS=new Set(['SEQUEL','PREQUEL','SIDE_STORY','PARENT','ALTERNAT
 // request — so a franchise that took twenty-odd round trips now takes two or
 // three, and the sleep only happens between LEVELS rather than between nodes.
 const GRAPH_FIELDS='id idMal isAdult genres format status episodes seasonYear startDate{year month} title{romaji english} coverImage{large} nextAiringEpisode{airingAt episode} relations{edges{relationType node{id type isAdult genres}}}';
+// A request that never answers is worse than one that fails: the seasons list
+// sat on "Looking up..." for as long as the network cared to hold the socket.
+// Every lookup below gets a deadline, and a timeout is a failure like any other.
+function fetchT(url,opts,ms){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||8000);
+  return fetch(url,Object.assign({},opts||{},{signal:c.signal})).finally(()=>clearTimeout(t));
+}
 async function aniGraph(seedId){
   aniGraph.failed=false;
   const nodes={},seen=new Set([seedId]);
@@ -16975,9 +16982,10 @@ async function aniGraph(seedId){
     const q='{'+batch.map((id,i)=>`n${i}:Media(id:${id}){${GRAPH_FIELDS}}`).join(' ')+'}';
     let data=null;
     try{
-      let r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q})});
+      const _o={method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q})};
+      let r=await fetchT('https://graphql.anilist.co',_o,9000);
       if(r.status===429){ await pause(1200);
-        r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q})}); }
+        r=await fetchT('https://graphql.anilist.co',_o,9000); }
       // A batch answers per field: one dead id does not have to cost the rest.
       const body=await r.json().catch(()=>null);
       data=body&&body.data;
@@ -17008,10 +17016,10 @@ async function aniGraph(seedId){
 }
 // Same walk on MyAnimeList (Jikan). Follows Sequel/Prequel relations.
 async function malGraph(seedMal){
-  const nodes={},want=[seedMal],seen=new Set([seedMal]);let hops=0;
-  while(want.length&&hops<12){
+  const nodes={},want=[seedMal],seen=new Set([seedMal]);let hops=0;const t0=Date.now();
+  while(want.length&&hops<12&&Date.now()-t0<12000){
     hops++;const id=want.shift();
-    let d;try{const r=await fetch(`https://api.jikan.moe/v4/anime/${id}/full`);if(r.status===429){await pause(1400);want.unshift(id);hops--;continue;}if(!r.ok)continue;d=(await r.json()).data;}catch{continue;}
+    let d;try{const r=await fetchT(`https://api.jikan.moe/v4/anime/${id}/full`,null,5000);if(r.status===429){await pause(1400);want.unshift(id);hops--;continue;}if(!r.ok)continue;d=(await r.json()).data;}catch{break;}   // unreachable or timed out: stop, do not retry every id
     if(!d)continue;
     if(isAdultMedia({rating:d.rating,genres:d.genres,explicit_genres:d.explicit_genres}))continue;   // drop it AND its branches
     nodes[d.mal_id]=d;
@@ -17022,7 +17030,7 @@ async function malGraph(seedMal){
 }
 async function aniSearchSeasons(base){
   const q=`query($s:String){Page(perPage:30){media(search:$s,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id idMal format status episodes seasonYear startDate{year month} title{romaji english} coverImage{large} nextAiringEpisode{airingAt episode}}}}`;
-  try{const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,variables:{s:base}})});
+  try{const r=await fetchT('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,variables:{s:base}})},8000);
     if(!r.ok)return[];const media=(((await r.json()).data||{}).Page||{}).media||[];
     // The graph nets are relations — they are facts. This one is a name match,
     // and a name match on a single short word is a guess: search "hunter" and
@@ -17504,7 +17512,13 @@ function openSeasonsDrawer(id){
     return;
   }
   renderSeasonsDrawer(true);
-  fetchFranchise(a).then(list=>{
+  fetchFranchise(a,partial=>{
+    // AniList answers first; show it while the second source is still walking.
+    if(_sdFor!==id)return;
+    const shown=partial.filter(x=>SEASON_FMT.has(x.format)||EXTRA_FMT.has(x.format))
+      .sort((x,y)=>(x.year||9999)-(y.year||9999)||(x.month||0)-(y.month||0));
+    if(shown.length){_sdList=shown;renderSeasonsDrawer(false);}
+  }).then(list=>{
     if(_sdFor!==id)return;                       // opened something else meanwhile
     _sdList=Array.isArray(list)?list:[];
     renderSeasonsDrawer(false);

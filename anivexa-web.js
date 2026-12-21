@@ -333,16 +333,23 @@
     '.avx-pl.emb{display:flex;flex-direction:column;background:var(--bg,#000)}',
     '.avx-pl.emb .avx-top{order:1}.avx-pl.emb .avx-stage{order:2}.avx-pl.emb .avx-bot{order:3}',
     '.avx-pl.emb .avx-top{position:relative;flex:none;background:var(--bg,#000);padding-top:max(10px,env(safe-area-inset-top));opacity:1!important;pointer-events:auto!important}',
-    '.avx-pl.emb .avx-stage{position:relative;flex:none;width:100%;aspect-ratio:16/9;background:#000}',
-    '.avx-pl.emb .avx-prov{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}',
+    // The provider draws its own title across the top of its picture; ours is already in the bar. The frame is
+    // pushed up by --avx-crop inside a clipped box, so that row falls outside. Its controls (bottom) stay put.
+    '.avx-pl.emb{--avx-crop:44px}',
+    '.avx-pl.emb .avx-stage{position:relative;flex:none;width:100%;height:max(180px,min(calc(100vw * 9 / 16 - var(--avx-crop)),calc(100vh - 340px)));overflow:hidden;background:#000}',
+    '.avx-pl.emb .avx-prov{position:absolute;left:0;top:calc(-1 * var(--avx-crop));width:100%;height:calc(100% + var(--avx-crop));border:0;background:#000}',
     '.avx-pl.emb .avx-bot{position:relative;flex:none;justify-content:center;gap:12px;padding:16px 14px;background:var(--bg,#000);opacity:1!important;pointer-events:auto!important}',
     '.avx-pl.emb .avx-seek,.avx-pl.emb .avx-bot [data-a="pp"],.avx-pl.emb .avx-bot [data-a="mute"],.avx-pl.emb .avx-vol,.avx-pl.emb .avx-bot [data-a="cc"],.avx-pl.emb .avx-sp{display:none}',
     '.avx-pl.emb .avx-bot .avx-b{min-width:48px;height:46px}',
-    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-stage{flex:1;aspect-ratio:auto;min-height:0}.avx-pl.emb .avx-top,.avx-pl.emb .avx-bot{padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-bot .avx-b{height:36px}}',
+    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-eps{display:none}.avx-pl.emb .avx-stage{flex:1;height:auto;min-height:0}.avx-pl.emb .avx-top,.avx-pl.emb .avx-bot{padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-bot .avx-b{height:36px}}',
     '.avx-pl.emb .avx-note{top:auto;bottom:max(24px,env(safe-area-inset-bottom))}.avx-pl.emb.full .avx-note{display:none!important}',
+    '.avx-eps{display:none}',
+    '.avx-pl.emb .avx-eps{display:grid;order:4;flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px;align-content:start;padding:4px 14px max(16px,env(safe-area-inset-bottom));background:var(--bg,#000)}',
+    '.avx-eps .avx-b{min-width:0;height:42px;padding:0}',
+    '.avx-pl.emb.full .avx-eps{display:none}',
     '.avx-exit{display:none;position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:6}',
     '.avx-pl.emb.full .avx-top,.avx-pl.emb.full .avx-bot{display:none}',
-    '.avx-pl.emb.full .avx-stage{position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;z-index:1}',
+    '.avx-pl.emb.full .avx-stage{position:fixed;inset:0;width:100%;height:100%;z-index:1}',
     '.avx-pl.emb.full .avx-exit{display:inline-flex}'
   ].join('\n');
   var I = {
@@ -396,13 +403,35 @@
         '<span class="avx-sp"></span>' +
         '<button class="avx-b" data-a="auto" aria-label="Autoplay next episode">Autoplay</button>' +
         '<button class="avx-b" data-a="cc" aria-label="Subtitles">' + I.cc + '</button>' +
-        '<button class="avx-b" data-a="fs" aria-label="Fullscreen">' + I.full + '</button></div>';
+        '<button class="avx-b" data-a="fs" aria-label="Fullscreen">' + I.full + '</button></div>' +
+        '<div class="avx-eps" role="list" aria-label="Episodes"></div>';
       doc.body.appendChild(root);
       S = {a: a, ep: ep, lang: src.lang, src: src, root: root, vid: null, hls: null, marked: false, lastSave: 0, timers: {}, taps: {t: 0, z: ''}, prevFocus: doc.activeElement, closed: false, subIdx: -1};
       wire(); attach(src, core.posFor(a.aniId, ep)); chrome();
       return S;
     }
 
+    // Episode stepping. The backend's episode list drives it when there is one; an embed source without a
+    // backend list steps by number, bounded by the show's known episode count (the provider reports a missing one).
+    function epTotal(){
+      var d = core.peek(S.a.aniId), it = null; try{ it = E.find(S.a.id); }catch(e){}
+      return Math.max((d && d.total) | 0, (it && it.epTotal) | 0);
+    }
+    function stepEp(dir){
+      var r = core.step(S.a.aniId, S.ep, dir); if(r) return r;
+      if(S.src && S.src.kind === 'embed'){ var n = S.ep + dir, tot = epTotal(); if(n >= 1 && (!tot || n <= tot)) return {ep: n, lang: S.lang}; }
+      return null;
+    }
+    function renderEps(){
+      var box = q('.avx-eps'); if(!box) return; var tot = Math.min(epTotal(), 600);
+      if(box.getAttribute('data-n') !== String(tot)){
+        box.setAttribute('data-n', tot); var h = '';
+        for(var i = 1; i <= tot; i++) h += '<button class="avx-b" data-e="' + i + '" aria-label="Episode ' + i + '">' + i + '</button>';
+        box.innerHTML = h;
+      }
+      var cur = null; [].forEach.call(box.children, function(b){ var on = Number(b.getAttribute('data-e')) === S.ep; b.classList.toggle('on', on); if(on) cur = b; });
+      if(cur){ var top = cur.offsetTop - box.offsetTop; if(top < box.scrollTop || top > box.scrollTop + box.clientHeight - 48) box.scrollTop = Math.max(0, top - 8); }
+    }
     function chrome(){
       if(!S) return;
       var d = core.peek(S.a.aniId), e = d && d.eps && d.eps[S.ep], l = core.lang(S.a.aniId, S.ep);
@@ -411,8 +440,9 @@
         var b = q('[data-l="' + k + '"]'); b.classList.toggle('on', S.lang === k);
         b.disabled = !l.has[k] && S.lang !== k; b.title = l.has[k] ? '' : (k === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode';
       });
-      q('[data-a="prev"]').disabled = !core.step(S.a.aniId, S.ep, -1);
-      q('[data-a="nextep"]').disabled = !core.step(S.a.aniId, S.ep, 1);
+      q('[data-a="prev"]').disabled = !stepEp(-1);
+      q('[data-a="nextep"]').disabled = !stepEp(1);
+      renderEps();
       q('[data-a="auto"]').classList.toggle('on', core.autoplay());
       q('[data-a="auto"]').textContent = 'Autoplay ' + (core.autoplay() ? 'on' : 'off');
       if(S.src.lang && core.pref() !== S.lang && !S.noted){ S.noted = 1; note((core.pref() === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode \u2014 playing ' + (S.lang === 'dub' ? 'Dub' : 'Sub')); }
@@ -549,7 +579,7 @@
       }, function(){ fail('Could not look up this episode.'); });
     }
     function finish(){
-      if(!S) return; var nx = core.step(S.a.aniId, S.ep, 1);
+      if(!S) return; var nx = stepEp(1);
       if(core.autoplay() && nx){ note('Next: episode ' + nx.ep + (nx.fellBack ? ' (' + (nx.lang === 'dub' ? 'Dub' : 'Sub') + ')' : ''), 2500); go(nx.ep, nx.lang, 0); }
       else { S.root.classList.remove('idle'); note(nx ? 'Episode finished.' : 'That was the last episode.', 5000); }
     }
@@ -565,7 +595,7 @@
     function wire(){
       var r = S.root;
       r.addEventListener('click', function(e){
-        var b = e.target.closest && e.target.closest('[data-a],[data-l],[data-s]'); if(!b){ return; }
+        var b = e.target.closest && e.target.closest('[data-a],[data-l],[data-s],[data-e]'); if(!b){ return; }
         poke();
         if(b.dataset.s != null){
           var i = Number(b.dataset.s); S.subIdx = i;
@@ -578,11 +608,12 @@
           if(!av[L]){ note((L === 'dub' ? 'Dub' : 'Sub') + ' is not available for episode ' + S.ep); return; }
           core.setPref(L); go(S.ep, L, S.vid ? S.vid.currentTime : 0); return;
         }
+        if(b.dataset.e){ var en = Number(b.dataset.e); if(en && en !== S.ep) go(en, S.lang, 0); return; }
         var a = b.dataset.a;
         if(a === 'close') close();
         else if(a === 'pp') toggle();
-        else if(a === 'prev'){ var p = core.step(S.a.aniId, S.ep, -1); if(p) go(p.ep, p.lang, 0); }
-        else if(a === 'nextep'){ var n = core.step(S.a.aniId, S.ep, 1); if(n) go(n.ep, n.lang, 0); }
+        else if(a === 'prev'){ var p = stepEp(-1); if(p) go(p.ep, p.lang, 0); }
+        else if(a === 'nextep'){ var n = stepEp(1); if(n) go(n.ep, n.lang, 0); }
         else if(a === 'mute'){ if(S.vid){ S.vid.muted = !S.vid.muted; b.innerHTML = S.vid.muted ? I.mute : I.vol; } }
         else if(a === 'auto'){ core.setAutoplay(!core.autoplay()); chrome(); }
         else if(a === 'cc') menuSubs();
@@ -620,8 +651,8 @@
         else if(k === 'ArrowRight'){ e.preventDefault(); seekBy(10); hint('r'); }
         else if(k === 'f'){ fullscreen(); }
         else if(k === 'm'){ if(S.vid) S.vid.muted = !S.vid.muted; }
-        else if(k === 'n'){ var n = core.step(S.a.aniId, S.ep, 1); if(n) go(n.ep, n.lang, 0); }
-        else if(k === 'p'){ var p = core.step(S.a.aniId, S.ep, -1); if(p) go(p.ep, p.lang, 0); }
+        else if(k === 'n'){ var n = stepEp(1); if(n) go(n.ep, n.lang, 0); }
+        else if(k === 'p'){ var p = stepEp(-1); if(p) go(p.ep, p.lang, 0); }
         poke();
       };
       S.fsc = function(){ if(S && !doc.fullscreenElement && S.root.classList.contains('full') && S.fsNative){ S.root.classList.remove('full'); } S && (S.fsNative = !!doc.fullscreenElement); };

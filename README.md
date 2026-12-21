@@ -65,5 +65,5 @@ Tell us what's confusing, what's missing, and whether you'd mention it to a frie
 ---
 
 Building it, or looking for the official app's extra features? See
-[OFFICIAL-APP.md](OFFICIAL-APP.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
-[V1_PLAN.md](V1_PLAN.md).
+[OFFICIAL-APP.md](docs/OFFICIAL-APP.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md) and
+[V1_PLAN.md](docs/V1_PLAN.md).

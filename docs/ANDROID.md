@@ -5,7 +5,7 @@ install *and* Web Push, so new-episode alerts actually arrive. The iOS app is a
 WKWebView, and WebViews never receive web push — which is why alerts can't reach
 it. Nothing here needs the Play Store.
 
-Two ways in, both pointed at from **[android.html](android.html)**:
+Two ways in, both pointed at from **[android.html](../android.html)**:
 
 1. **Install from Chrome** (recommended) — Chrome offers *Install app*, or
    ⋮ → *Add to Home screen*. Own icon, full screen, offline, and it updates

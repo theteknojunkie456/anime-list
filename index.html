@@ -2571,6 +2571,9 @@ body.first-paint .pfill,body.content-in .pfill{animation:barGrow .62s cubic-bezi
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 12px;padding:16px 20px;}
 .grid .pcard{flex:none;width:100%;}
 .grid .pcard-img,.grid .pcard-ph{width:100%;height:auto;aspect-ratio:104/148;}
+/* The plate under a cover that has not arrived is sized like the cover, in the grid too; at the
+   shelf width it sat as a narrow tile beside full-width posters. */
+.grid .pcard-wrap::before{width:100%;height:auto;aspect-ratio:104/148;}
 .empty{text-align:center;padding:52px 24px;color:var(--t2);animation:fadeUp .4s ease both;}
 .empty-icon{font-size:46px;margin-bottom:12px;opacity:0.9;filter:drop-shadow(0 6px 16px var(--glow));}
 .empty p{font-size:15px;line-height:1.5;}
@@ -5149,6 +5152,7 @@ body.recsel .pcard{position:relative;}
   }
   .row-scroll .pcard{flex:none;width:100%;}
   .row-scroll .pcard-img,.row-scroll .pcard-ph{width:100%;height:auto;aspect-ratio:104/148;}
+  .row-scroll .pcard-wrap::before{width:100%;height:auto;aspect-ratio:104/148;}
   /* Search-results grid gets roomier columns too */
   .grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));}
   /* Hero: shorter-profile widescreen backdrop; text kept to a legible column */
@@ -6196,7 +6200,7 @@ body.recsel .pcard{position:relative;}
       <button class="dact danger" type="button" id="coverRemoveBtn" onclick="clearCover()" style="display:none;padding:8px 12px">Remove</button>
       <input type="file" id="coverFile" accept="image/*" style="display:none" onchange="coverFileChosen(this)">
     </div>
-    <div class="field-hint"><b>Tall 2:3 — 480&times;680 or larger.</b> Any picture works though: anything else is centred and cut to that shape, so the number is for when you want to prepare one, not a requirement.</div>
+    <div class="field-hint"><b>Tall 2:3, 480&times;680 or larger.</b> Any other shape is centred and cropped to fit.</div>
   </div>
   <div class="fgroup" id="bgPrev">
     <label class="flabel">Background photo</label>
@@ -6206,7 +6210,7 @@ body.recsel .pcard{position:relative;}
       <button class="dact danger" type="button" id="bgRemoveBtn" onclick="clearBg()" style="display:none;padding:8px 12px">Remove</button>
       <input type="file" id="bgFile" accept="image/*" style="display:none" onchange="bgFileChosen(this)">
     </div>
-    <div class="field-hint">Backdrop for the hero and detail view — overrides the auto banner, and the colours tint from it. <b>Landscape, at least 1600&times;900.</b> It isn't cropped, because it's shown very wide on a desktop and squarer on a phone — so keep the subject near the middle and it survives both.</div>
+    <div class="field-hint">Replaces the auto banner on Home and the title page, and the colours tint from it. <b>Landscape, at least 1600&times;900,</b> with the subject near the middle: it shows wide on a desktop and squarer on a phone.</div>
   </div>
   <div class="fgroup">
     <label class="flabel">Status</label>
@@ -27221,6 +27225,9 @@ function linkPreviewHTML(){
   else if(off&&off.url===url&&off.exact){ what='The exact episode, as published by the service'; tone='good'; }
   else if(off&&off.url===url){ what='This show\u2019s own page. No episode address is published for it'; tone='ok'; }
   else if(SRC_TOKEN_RE.test(src)){ what='Built from your template'; tone='ok'; }
+  // No source of your own: Watch opened the built-in default, whose address carries the episode.
+  // This fell through to the red warning below, which is about a source YOU typed in.
+  else if(!src&&url&&(()=>{try{return url.indexOf(new URL(DEFAULT_SRC.url.replace(/\{[^}]*\}/g,'x')).hostname)>=0;}catch(e){return false;}})()){ what='The default source, built for this episode'; tone='ok'; }
   else { what='Your source has no episode in it, so Watch can only open the site itself'; tone='bad'; }
   const col=tone==='good'?'var(--fin)':(tone==='bad'?'#ff6b6b':'var(--wat)');
   return `

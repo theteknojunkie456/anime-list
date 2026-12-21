@@ -25164,6 +25164,18 @@ function renderWatch(){
   const streams=a.streams||[];
   const prio=s=>{const k=s.site.toLowerCase();return subHas(k)?0:(s.free?1:2);};
   const avail=streams.slice().sort((x,y)=>prio(x)-prio(y)).map(s=>{const k=s.site.toLowerCase();return {label:s.site,url:s.url,site:k,kind:subHas(k)?'mine':(s.free?'free':'sub'),exact:true};});
+  // THE SERVICE'S OWN ADDRESS FOR THE NEXT EPISODE, when AniList has one. Watch
+  // itself only uses it when that service is the chosen source (it will not
+  // overrule a setting), so without this row the link was known and never shown.
+  // It lists beside the other official links and changes nothing about where
+  // Watch goes.
+  try{
+    const _ep=watchEpisode(a)||((+a.ep||0)+1), _eu=a.epUrl&&a.epUrl[_ep];
+    if(_eu){
+      const _nm=serviceNameFromURL(_eu);
+      if(_nm&&!isHiddenSrc(_nm))avail.unshift({label:_nm+' \u00b7 Ep '+_ep,url:_eu,site:_nm.toLowerCase(),kind:subHas(_nm.toLowerCase())?'mine':'sub',exact:true});
+    }
+  }catch(e){}
   // HIS OWN SITE TRAVELS WITH HIM, on every build. The public v1 used to drop
   // custom sites -- "the official links and the free-to-watch presets are the whole
   // of its where-to-watch" -- and with the presets gone that left the public app,

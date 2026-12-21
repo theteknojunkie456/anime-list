@@ -245,6 +245,7 @@
       return r.t;
     }
     function hasSources(){ return adapters.length > 0; }
+    function unregisterSource(id){ var n = adapters.length; adapters = adapters.filter(function(x){ return x.id !== id; }); return adapters.length < n; }
 
     // ── Playback sources ──────────────────────────────────────────────────────
     // Which adapters may supply video is decided here, not by whatever a backend
@@ -274,7 +275,7 @@
       return next();
     }
 
-    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, resolveSource: resolveSource,
+    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, unregisterSource: unregisterSource, resolveSource: resolveSource,
             enabled: enabled, base: base, peek: peek, resolve: resolve, prime: prime, pending: pending,
             _parseEpisodes: parseEpisodes, _parseMap: parseMap};
   }
@@ -668,7 +669,20 @@
         mark: function(id, ep){ if(typeof autoMarkWatched === 'function') autoMarkWatched(id, ep); },   // the app's own progress + Undo
         fallback: function(a, ep){ if(typeof routeFree === 'function') routeFree(a, ep, true); }
       });
-      try{ if(root.localStorage.getItem('avx_src') === 'anisrc') core.registerSource(anisrcSource({fetch: function(u,o){ return root.fetch(u,o); }})); }catch(e){}
+      // The AniSrc embed is a choice the user makes in Settings (stored as avx_src); it is never on by default.
+      function srcFetch(u,o){ return root.fetch(u,o); }
+      core.source = function(){ try{ return root.localStorage.getItem('avx_src') === 'anisrc' ? 'anisrc' : ''; }catch(e){ return ''; } };
+      core.setSource = function(on){
+        try{ if(on){ root.localStorage.setItem('avx_src', 'anisrc'); core.registerSource(anisrcSource({fetch: srcFetch})); } else { root.localStorage.removeItem('avx_src'); core.unregisterSource('anisrc'); } }catch(e){}
+        return core.source();
+      };
+      core.toggleSource = function(){
+        if(core.source()){ core.setSource(false); return false; }
+        var ok = typeof root.confirm === 'function' ? root.confirm('Play episodes inside WatchList using AniSrc?\n\nAniSrc is a third-party player. Its video, ads and availability are its own, and WatchList cannot verify its content rights. Turn this off any time in Settings.') : false;
+        if(ok) core.setSource(true);
+        return ok;
+      };
+      if(core.source()) core.registerSource(anisrcSource({fetch: srcFetch}));
       core.play = P.play; core.closePlayer = P.close; core.playerActive = P.active;
       root.AVX = core;
     }catch(e){}

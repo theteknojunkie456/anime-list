@@ -225,6 +225,20 @@ t('"Use my usual source" closes the player',await ev(()=>!document.querySelector
 t('...and the app\'s existing Watch routing actually ran (an external source was opened)',await ev(()=>window.__ext.length>0&&/^https:\/\//.test(window.__ext[0])),await ev(()=>window.__ext));
 await ev(()=>{window.__badEp=0;});
 
+// ── Settings switch for the AniSrc embed ──────────────────────────────────────
+let dlg=null; p.on('dialog',d=>{dlg=d.message();d.dismiss();});
+await ev(()=>{renderSettings();});
+t('Settings shows the web-only AniSrc row, off by default',await ev(()=>/Watch inside WatchList \(AniSrc\)/.test(document.getElementById('settingsBody').textContent)&&/Off:/.test(document.getElementById('settingsBody').textContent)&&!localStorage.getItem('avx_src')));
+await ev(()=>AVX.toggleSource());
+t('turning it on shows a notice about third-party content and rights',/third-party/.test(dlg||'')&&/rights/.test(dlg||''),dlg);
+t('declining the notice leaves it off',await ev(()=>!AVX.source()&&!localStorage.getItem('avx_src')));
+p.removeAllListeners('dialog'); p.on('dialog',d=>d.accept());
+await ev(()=>{AVX.toggleSource();renderSettings();});
+t('accepting turns it on and remembers it',await ev(()=>AVX.source()==='anisrc'&&localStorage.getItem('avx_src')==='anisrc'&&/On:/.test(document.getElementById('settingsBody').textContent)));
+await ev(()=>{AVX.toggleSource();renderSettings();});
+t('turning it off removes it again',await ev(()=>!AVX.source()&&!localStorage.getItem('avx_src')&&/Off:/.test(document.getElementById('settingsBody').textContent)));
+p.removeAllListeners('dialog');
+
 // ── the native app (WatchListNative user agent) can never reach any of this ─────
 {
   const nctx=await b.newContext({userAgent:'Mozilla/5.0 (iPhone) WatchListNative/2',viewport:{width:390,height:844}});

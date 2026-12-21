@@ -6,7 +6,7 @@
 // current, but an installed iOS app that has been offline or backgrounded can
 // hold an old bundle for a long time — and "the fix didn't work" has looked
 // exactly like that more than once.
-const CACHE = 'animelist-c4a8660a3f';
+const CACHE = 'animelist-535d164107';
 // The typeface lives on a THIRD-PARTY origin, and the fetch handler below only
 // ever touched same-origin requests — so it was never stored. Two consequences,
 // both real: an installed app that goes offline renders in system fonts, losing

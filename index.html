@@ -10835,7 +10835,12 @@ async function _syncPushInner(code){
       // pending instead and sent when the app is next in front.
       if(document.hidden){ _pushPending=true; if(!_pushSince)_pushSince=Date.now(); return; }
       try{logProblem('sync','did not publish \u2014 could not read the cloud copy first',_pullErr+(navigator.onLine===false?' \u00b7 offline':''));}catch(e){}
-      notePushFail('could not read the cloud copy first');
+      // Say what is actually wrong, because the banner shows this text. A request that
+      // never arrives, or a 200 that is not the worker's JSON, is the network (a content
+      // filter, a VPN, a Wi-Fi sign-in page), not the backup and not the list.
+      notePushFail(/unreadable/.test(_pullErr)?'something on this network answers in place of the cloud'
+        :/Load failed|Failed to fetch|NetworkError|network connection|timed out/i.test(_pullErr)?'this network is not letting the cloud through'
+        :'could not read the cloud copy first');
       return;
     }
     if(far&&far.data){

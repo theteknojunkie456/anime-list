@@ -245,6 +245,18 @@
       return r.t;
     }
     function hasSources(){ return adapters.length > 0; }
+    // What a playback source itself says it has (an adapter may offer has(aniId, ep, lang) -> true|false|null and ready()).
+    // true/false is the source's own answer; null means unknown. This is what lets Sub/Dub work with no backend episode list.
+    function srcHas(aniId, ep, language){
+      var seen = null;
+      for(var i = 0; i < adapters.length; i++){
+        var a = adapters[i]; if(typeof a.has !== 'function') continue;
+        var r = null; try{ r = a.has(aniId, ep, language); }catch(e){}
+        if(r === true) return true; if(r === false) seen = false;
+      }
+      return seen;
+    }
+    function srcReady(){ return Promise.all(adapters.map(function(a){ try{ return typeof a.ready === 'function' ? a.ready() : null; }catch(e){ return null; } })); }
     function unregisterSource(id){ var n = adapters.length; adapters = adapters.filter(function(x){ return x.id !== id; }); return adapters.length < n; }
 
     // ── Playback sources ──────────────────────────────────────────────────────
@@ -261,7 +273,7 @@
     // https anywhere; plain http only for a local development host.
     function okUrl(u){ return typeof u === 'string' && (/^https:\/\//i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u)); }
     function resolveSource(aniId, ep, language){
-      var l = lang(aniId, ep).use || language;
+      var l = srcHas(aniId, ep, language) === true ? language : (lang(aniId, ep).use || language);   // a language the source itself lists wins
       var i = 0;
       function next(){
         if(i >= adapters.length) return Promise.resolve(null);   // nothing authorized: the caller falls back
@@ -269,13 +281,13 @@
         return Promise.resolve().then(function(){ return a.resolve(aniId, ep, l); }).then(function(r){
           var ok = r && /^(hls|mp4|embed)$/.test(r.kind) && okUrl(r.url);
           var subs = ok && Array.isArray(r.subtitles) ? r.subtitles.filter(function(t){ return t && okUrl(t.url); }).slice(0, 12).map(function(t){ return {url: t.url, label: String(t.label || t.lang || 'Subtitles').slice(0, 40), lang: String(t.lang || '').slice(0, 12)}; }) : [];
-          return ok ? {kind: r.kind, url: r.url, subtitles: subs, by: a.id, lang: l, startParam: (typeof r.startParam === 'string' && /^\w{1,20}$/.test(r.startParam)) ? r.startParam : ''} : next();
+          return ok ? {kind: r.kind, url: r.url, subtitles: subs, by: a.id, lang: (r.lang === 'sub' || r.lang === 'dub') ? r.lang : l, startParam: (typeof r.startParam === 'string' && /^\w{1,20}$/.test(r.startParam)) ? r.startParam : ''} : next();
         }, next);
       }
       return next();
     }
 
-    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, unregisterSource: unregisterSource, resolveSource: resolveSource,
+    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, unregisterSource: unregisterSource, srcHas: srcHas, srcReady: srcReady, resolveSource: resolveSource,
             enabled: enabled, base: base, peek: peek, resolve: resolve, prime: prime, pending: pending,
             _parseEpisodes: parseEpisodes, _parseMap: parseMap};
   }
@@ -338,14 +350,16 @@
     '.avx-pl.emb{--avx-crop:44px}',
     '.avx-pl.emb .avx-stage{position:relative;flex:none;width:100%;height:max(180px,min(calc(100vw * 9 / 16 - var(--avx-crop)),calc(100vh - 340px)));overflow:hidden;background:#000}',
     '.avx-pl.emb .avx-prov{position:absolute;left:0;top:calc(-1 * var(--avx-crop));width:100%;height:calc(100% + var(--avx-crop));border:0;background:#000}',
-    '.avx-pl.emb .avx-bot{position:relative;flex:none;justify-content:center;gap:12px;padding:16px 14px;background:var(--bg,#000);opacity:1!important;pointer-events:auto!important}',
-    '.avx-pl.emb .avx-seek,.avx-pl.emb .avx-bot [data-a="pp"],.avx-pl.emb .avx-bot [data-a="mute"],.avx-pl.emb .avx-vol,.avx-pl.emb .avx-bot [data-a="cc"],.avx-pl.emb .avx-sp{display:none}',
+    '.avx-pl.emb .avx-bot{position:relative;flex:none;justify-content:flex-start;gap:10px;padding:14px 14px 8px;background:var(--bg,#000);opacity:1!important;pointer-events:auto!important}',
+    '.avx-pl.emb .avx-seek,.avx-pl.emb .avx-bot [data-a="pp"],.avx-pl.emb .avx-bot [data-a="mute"],.avx-pl.emb .avx-vol,.avx-pl.emb .avx-bot [data-a="cc"]{display:none}',
     '.avx-pl.emb .avx-bot .avx-b{min-width:48px;height:46px}',
     '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-eps{display:none}.avx-pl.emb .avx-stage{flex:1;height:auto;min-height:0}.avx-pl.emb .avx-top,.avx-pl.emb .avx-bot{padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-bot .avx-b{height:36px}}',
     '.avx-pl.emb .avx-note{top:auto;bottom:max(24px,env(safe-area-inset-bottom))}.avx-pl.emb.full .avx-note{display:none!important}',
     '.avx-eps{display:none}',
     '.avx-pl.emb .avx-eps{display:grid;order:4;flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px;align-content:start;padding:4px 14px max(16px,env(safe-area-inset-bottom));background:var(--bg,#000)}',
-    '.avx-eps .avx-b{min-width:0;height:42px;padding:0}',
+    '.avx-eph{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;font-weight:700;font-size:15px;padding:6px 2px 2px}.avx-eph small{font-weight:500;font-size:12px;color:var(--t2,#999)}',
+    '.avx-eps .avx-b[data-e]{min-width:0;height:40px;padding:0;border-color:transparent;background:var(--bg3,rgba(255,255,255,.07));color:var(--t2,#bbb);font-variant-numeric:tabular-nums}',
+    '.avx-eps .avx-b[data-e].on{background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000);font-weight:700}',
     '.avx-pl.emb.full .avx-eps{display:none}',
     '.avx-exit{display:none;position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:6}',
     '.avx-pl.emb.full .avx-top,.avx-pl.emb.full .avx-bot{display:none}',
@@ -406,8 +420,9 @@
         '<button class="avx-b" data-a="fs" aria-label="Fullscreen">' + I.full + '</button></div>' +
         '<div class="avx-eps" role="list" aria-label="Episodes"></div>';
       doc.body.appendChild(root);
-      S = {a: a, ep: ep, lang: src.lang, src: src, root: root, vid: null, hls: null, marked: false, lastSave: 0, timers: {}, taps: {t: 0, z: ''}, prevFocus: doc.activeElement, closed: false, subIdx: -1};
+      var st = S = {a: a, ep: ep, lang: src.lang, src: src, root: root, vid: null, hls: null, marked: false, lastSave: 0, timers: {}, taps: {t: 0, z: ''}, prevFocus: doc.activeElement, closed: false, subIdx: -1};
       wire(); attach(src, core.posFor(a.aniId, ep)); chrome();
+      core.srcReady().then(function(){ if(S === st) chrome(); });
       return S;
     }
 
@@ -425,12 +440,17 @@
     function renderEps(){
       var box = q('.avx-eps'); if(!box) return; var tot = Math.min(epTotal(), 600);
       if(box.getAttribute('data-n') !== String(tot)){
-        box.setAttribute('data-n', tot); var h = '';
+        box.setAttribute('data-n', tot); var h = tot ? '<div class="avx-eph">Episodes <small>' + tot + '</small></div>' : '';
         for(var i = 1; i <= tot; i++) h += '<button class="avx-b" data-e="' + i + '" aria-label="Episode ' + i + '">' + i + '</button>';
         box.innerHTML = h;
       }
       var cur = null; [].forEach.call(box.children, function(b){ var on = Number(b.getAttribute('data-e')) === S.ep; b.classList.toggle('on', on); if(on) cur = b; });
       if(cur){ var top = cur.offsetTop - box.offsetTop; if(top < box.scrollTop || top > box.scrollTop + box.clientHeight - 48) box.scrollTop = Math.max(0, top - 8); }
+    }
+    // Is this language there for this episode? The source's own list wins when it has one; otherwise the backend's.
+    function hasLang(L, ep){
+      var sh = core.srcHas(S.a.aniId, ep, L), b = core.lang(S.a.aniId, ep).has[L];
+      return sh === null ? b : (sh || b);
     }
     function chrome(){
       if(!S) return;
@@ -438,7 +458,7 @@
       var t = q('.avx-ttl'); t.innerHTML = esc(S.a.title) + '<small>Episode ' + S.ep + (e && e.t ? ' \u00b7 ' + esc(e.t) : '') + ' \u00b7 ' + (S.lang === 'dub' ? 'Dub' : 'Sub') + '</small>';
       ['sub', 'dub'].forEach(function(k){
         var b = q('[data-l="' + k + '"]'); b.classList.toggle('on', S.lang === k);
-        b.disabled = !l.has[k] && S.lang !== k; b.title = l.has[k] ? '' : (k === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode';
+        var hk = hasLang(k, S.ep); b.disabled = !hk && S.lang !== k; b.title = hk ? '' : (k === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode';
       });
       q('[data-a="prev"]').disabled = !stepEp(-1);
       q('[data-a="nextep"]').disabled = !stepEp(1);
@@ -470,7 +490,7 @@
         f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); f.setAttribute('referrerpolicy', 'no-referrer');
         f.addEventListener('load', function(){ clearTimeout(S.timers.load); busy(false); });
         stage.appendChild(f); S.vid = null; q('.avx-tap').style.display = 'none';
-        note(src.startParam ? 'Controls come from the video provider.' : 'Controls come from the video provider. Playback position is not saved for this source.', 6000);
+        if(!src.startParam) note('Controls come from the video provider. Playback position is not saved for this source.', 6000);
         return;
       }
       q('.avx-tap').style.display = ''; S.root.classList.remove('full');
@@ -604,9 +624,8 @@
         }
         if(b.dataset.l){
           var L = b.dataset.l; if(L === S.lang) return;
-          var av = core.lang(S.a.aniId, S.ep).has;
-          if(!av[L]){ note((L === 'dub' ? 'Dub' : 'Sub') + ' is not available for episode ' + S.ep); return; }
-          core.setPref(L); go(S.ep, L, S.vid ? S.vid.currentTime : 0); return;
+          if(!hasLang(L, S.ep)){ note((L === 'dub' ? 'Dub' : 'Sub') + ' is not available for episode ' + S.ep); return; }
+          core.setPref(L); go(S.ep, L, S.vid ? S.vid.currentTime : (S.provLast ? S.provLast.t : 0)); return;
         }
         if(b.dataset.e){ var en = Number(b.dataset.e); if(en && en !== S.ep) go(en, S.lang, 0); return; }
         var a = b.dataset.a;
@@ -723,16 +742,24 @@
       }, function(){ loading[name] = null; return null; });
       return loading[name];
     }
+    function has(aniId, ep, language){
+      var set = lists[language === 'dub' ? 'eps_anilist_dub.txt' : 'eps_anilist.txt'];
+      return set ? !!set[Number(aniId) + '_' + Number(ep)] : null;   // null until the list has loaded (or if it could not)
+    }
     return {
       id: 'anisrc', authorized: true,
+      ready: function(){ return Promise.all([load('eps_anilist.txt'), load('eps_anilist_dub.txt')]); },
+      has: has,
       resolve: function(aniId, ep, lang){
         var id = Number(aniId), n = Number(ep);
         if(!(id > 0) || !(n >= 1) || n !== Math.floor(n)) return Promise.resolve(null);
-        var dub = lang === 'dub';
-        return load(dub ? 'eps_anilist_dub.txt' : 'eps_anilist.txt').then(function(set){
-          if(set && !set[id + '_' + n]) return null;           // published as not playable: say unavailable
+        // Both lists decide: the wanted language if it is there, else the other one (the player says so), else unavailable.
+        return Promise.all([load('eps_anilist.txt'), load('eps_anilist_dub.txt')]).then(function(){
+          var want = lang === 'dub' ? 'dub' : 'sub', other = want === 'dub' ? 'sub' : 'dub', use = want;
+          var w = has(id, n, want), o = has(id, n, other);
+          if(w === false){ if(o === true) use = other; else return null; }   // published as not playable: say unavailable
           var th = ''; try{ th = themeForAccent(env.accent && env.accent()); }catch(e){}   // read at play time, so a theme change applies to the next episode
-          return {kind: 'embed', url: BASE + '/embed/anime/' + id + '/' + n + (dub ? '-dub' : '') + '?autonext=0' + (th ? '&theme=' + th : ''), subtitles: [], startParam: 'startAt'};
+          return {kind: 'embed', lang: use, url: BASE + '/embed/anime/' + id + '/' + n + (use === 'dub' ? '-dub' : '') + '?autonext=0' + (th ? '&theme=' + th : ''), subtitles: [], startParam: 'startAt'};
         });
       }
     };

@@ -127,6 +127,31 @@ self.addEventListener('fetch', e => {
     }
     return;
   }
+  // The page itself: network-first so updates show up, but never at the price of a blank
+  // screen. A connection that hangs (a filter that never answers, one bar of signal) would
+  // otherwise hold the app closed until the browser gives up, with a perfectly good copy
+  // sitting in the cache. After 3.5 s the cached copy opens and the request carries on,
+  // refreshing the cache for next time.
+  if (e.request.mode === 'navigate') {
+    const key = cacheKey(e.request);
+    const net = fetch(e.request).then(res => {
+      if (e.request.method === 'GET' && res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(key, copy)).catch(() => {});
+      }
+      return res;
+    });
+    const fallback = () => caches.match(key).then(r => r || caches.match('./index.html'));
+    e.waitUntil(net.catch(() => {}));
+    e.respondWith(new Promise(resolve => {
+      let done = false;
+      const finish = r => { if (!done && r) { done = true; resolve(r); } };
+      const timer = setTimeout(() => { caches.match(key).then(finish); }, 3500);
+      net.then(res => { clearTimeout(timer); finish(res); })
+         .catch(() => { clearTimeout(timer); fallback().then(r => { if (r) finish(r); else if (!done) { done = true; resolve(Response.error()); } }); });
+    }));
+    return;
+  }
   // Network-first so updates show up without clearing Safari data; cache is the offline fallback
   e.respondWith(
     fetch(e.request).then(res => {

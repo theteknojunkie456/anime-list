@@ -210,6 +210,17 @@ t('the episode list disappears in fullscreen',await ev(()=>getComputedStyle(docu
 t('an exit button is shown in fullscreen',await ev(()=>getComputedStyle(document.querySelector('.avx-exit')).display!=='none'));
 await p.click('.avx-exit');
 t('exiting returns to the watch-page layout',await until(()=>ev(()=>!document.querySelector('.avx-pl').classList.contains('full')&&getComputedStyle(document.querySelector('.avx-top')).display!=='none')));
+// iPhone Safari has no element fullscreen: emulate that (no requestFullscreen) on an upright phone
+await ev(()=>{window.__rf=Element.prototype.requestFullscreen;Element.prototype.requestFullscreen=undefined;});
+await p.setViewportSize({width:430,height:900}); await sleep(300);
+await ctl('.avx-bot [data-a="fs"]');
+t('upright phone: fullscreen is turned sideways and still fills the whole screen',await until(()=>ev(()=>{const g=document.querySelector('.avx-stage').getBoundingClientRect();return getComputedStyle(document.querySelector('.avx-stage')).transform!=='none'&&Math.round(g.width)===innerWidth&&Math.round(g.height)===innerHeight&&Math.round(g.left)===0&&Math.round(g.top)===0;})),await ev(()=>{const g=document.querySelector('.avx-stage').getBoundingClientRect();return {g:[g.left,g.top,g.width,g.height],vw:innerWidth,vh:innerHeight};}));
+t('the episode list is hidden there too',await ev(()=>getComputedStyle(document.querySelector('.avx-eps')).display==='none'));
+await p.click('.avx-exit'); await sleep(200);
+await p.setViewportSize({width:900,height:600}); await sleep(300);
+await ev(()=>{Element.prototype.requestFullscreen=window.__rf;});
+t('the iframe gets the permissions the provider documents (incl. encrypted-media) and the default referrer',await ev(()=>{const f=document.querySelector('.avx-prov');return /encrypted-media/.test(f.getAttribute('allow'))&&/autoplay/.test(f.getAttribute('allow'))&&/fullscreen/.test(f.getAttribute('allow'))&&!f.getAttribute('referrerpolicy');}));
+t('an Open-in-tab button exists for embeds',await ev(()=>getComputedStyle(document.querySelector('.avx-bot [data-a="tab"]')).display!=='none'));
 t('the sandboxed iframe is not given popups or top navigation',await ev(()=>!/allow-(popups|top-navigation)/.test(document.querySelector('.avx-prov').getAttribute('sandbox'))));
 const fr=p.frames().find(f=>/\/embed\/777\/3/.test(f.url()));
 t('the provider frame is a real cross-origin window',!!fr);

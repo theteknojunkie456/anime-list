@@ -355,6 +355,7 @@
     '.avx-pl.emb .avx-bot .avx-b{min-width:48px;height:46px}',
     '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-eps{display:none}.avx-pl.emb .avx-stage{flex:1;height:auto;min-height:0}.avx-pl.emb .avx-top,.avx-pl.emb .avx-bot{padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-bot .avx-b{height:36px}}',
     '.avx-pl.emb .avx-note{top:auto;bottom:max(24px,env(safe-area-inset-bottom))}.avx-pl.emb.full .avx-note{display:none!important}',
+    '.avx-tab{display:none}.avx-pl.emb .avx-tab{display:inline-flex}',
     '.avx-eps{display:none}',
     '.avx-pl.emb .avx-eps{display:grid;order:4;flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px;align-content:start;padding:4px 14px max(16px,env(safe-area-inset-bottom));background:var(--bg,#000)}',
     '.avx-eph{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;font-weight:700;font-size:15px;padding:6px 2px 2px}.avx-eph small{font-weight:500;font-size:12px;color:var(--t2,#999)}',
@@ -364,6 +365,9 @@
     '.avx-exit{display:none;position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:6}',
     '.avx-pl.emb.full .avx-top,.avx-pl.emb.full .avx-bot{display:none}',
     '.avx-pl.emb.full .avx-stage{position:fixed;inset:0;width:100%;height:100%;z-index:1}',
+    // Fullscreen is landscape. Where the browser can lock the screen to landscape it does (Android); where it cannot (iPhone
+    // Safari) and the phone is held upright, the player is turned a quarter turn to fill the screen sideways.
+    '@media (orientation:portrait){.avx-pl.emb.full .avx-stage{inset:auto;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}.avx-pl.emb.full .avx-exit{top:0;left:0;right:auto;width:132px;justify-content:center;transform-origin:0 0;transform:translateX(100vw) rotate(90deg) translate(calc(100dvh - 144px),max(12px,env(safe-area-inset-left)))}}',
     '.avx-pl.emb.full .avx-exit{display:inline-flex}'
   ].join('\n');
   var I = {
@@ -417,6 +421,7 @@
         '<span class="avx-sp"></span>' +
         '<button class="avx-b" data-a="auto" aria-label="Autoplay next episode">Autoplay</button>' +
         '<button class="avx-b" data-a="cc" aria-label="Subtitles">' + I.cc + '</button>' +
+        '<button class="avx-b avx-tab" data-a="tab" aria-label="Open the player in a browser tab">Open in tab</button>' +
         '<button class="avx-b" data-a="fs" aria-label="Fullscreen">' + I.full + '</button></div>' +
         '<div class="avx-eps" role="list" aria-label="Episodes"></div>';
       doc.body.appendChild(root);
@@ -486,8 +491,8 @@
       if(src.kind === 'embed'){
         // A provider's own player: its controls are the provider's, and we cannot see its position.
         var u = src.url; if(src.startParam && startAt > 0){ u += (u.indexOf('?') < 0 ? '?' : '&') + src.startParam + '=' + Math.floor(startAt); }
-        var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = u; S.prov = f; f.setAttribute('allow', 'fullscreen; autoplay; picture-in-picture'); f.setAttribute('allowfullscreen', '');
-        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); f.setAttribute('referrerpolicy', 'no-referrer');
+        var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = u; S.prov = f; f.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture; encrypted-media; airplay');   // what the provider's own embed hands its inner player; fewer would starve it f.setAttribute('allowfullscreen', '');
+        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-forms');   // referrer left at the browser default, as in the provider's documented snippet
         f.addEventListener('load', function(){ clearTimeout(S.timers.load); busy(false); });
         stage.appendChild(f); S.vid = null; q('.avx-tap').style.display = 'none';
         if(!src.startParam) note('Controls come from the video provider. Playback position is not saved for this source.', 6000);
@@ -573,7 +578,10 @@
         // A provider's player: make it fill the screen. Real browser fullscreen where it exists (desktop, Android, iPad);
         // iPhone Safari only allows that for <video>, so the filled screen is the fullscreen there.
         var on = !S.root.classList.contains('full'); S.root.classList.toggle('full', on);
-        try{ if(on && el.requestFullscreen) el.requestFullscreen().catch(function(){}); else if(!on && doc.fullscreenElement) doc.exitFullscreen(); }catch(e){}
+        try{
+          if(on && el.requestFullscreen) el.requestFullscreen().then(function(){ try{ win.screen.orientation.lock('landscape').catch(function(){}); }catch(e){} }, function(){});
+          else if(!on){ try{ win.screen.orientation.unlock(); }catch(e){} if(doc.fullscreenElement) doc.exitFullscreen(); }
+        }catch(e){}
         return;
       }
       if(doc.fullscreenElement){ doc.exitFullscreen && doc.exitFullscreen(); }
@@ -637,6 +645,7 @@
         else if(a === 'auto'){ core.setAutoplay(!core.autoplay()); chrome(); }
         else if(a === 'cc') menuSubs();
         else if(a === 'fs' || a === 'fsx') fullscreen();
+        else if(a === 'tab'){ try{ win.open(S.src.url, '_blank', 'noopener'); }catch(e){} }
         else if(a === 'retry'){ go(S.ep, S.lang, S.vid ? S.vid.currentTime : 0); }
         else if(a === 'out'){ var A = S.a, EP = S.ep; close(); try{ E.fallback(A, EP); }catch(e){} }
       });

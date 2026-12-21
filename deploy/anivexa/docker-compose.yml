@@ -1,0 +1,14 @@
+# docker compose -f deploy/anivexa/docker-compose.yml --env-file deploy/anivexa/.env up -d --build
+services:
+  anivexa:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    # Bound to localhost: put an HTTPS reverse proxy (Caddy, nginx, Cloudflare Tunnel) in
+    # front of it. GitHub Pages is https, so the browser will refuse a plain-http backend.
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - anivexa-cache:/app/core/.cache
+volumes:
+  anivexa-cache:

@@ -16638,7 +16638,10 @@ function renderDetail(){
     if(curFranchiseFor===a.id&&curFranchise.length)paintFranchise();
     else loadFranchise(a.id,a.aniId);
   }
-  if(kindOf(a)==='watch'&&a.aniId)loadRichDetail(a.aniId,a.id);
+  if(kindOf(a)==='watch'&&a.aniId){loadRichDetail(a.aniId,a.id);
+    // Web build only (window.AVX exists nowhere else): ask Anivexa for this show's episode list by AniList id, then repaint the strip.
+    try{window.AVX&&AVX.prime(a.aniId,function(){if(detailId!==a.id||!_richLast||_richLast.forId!==a.id)return;var el=document.getElementById('dtRich');if(el)el.innerHTML=richDetailHTML(_richLast.d,a.id);});}catch(e){}
+  }
   // A show AniList has never been asked about still has episodes to list.
   else if(kindOf(a)==='watch'&&!_film&&(a.epTotal||a.airEp)){ try{const el=document.getElementById('dtRich'); if(el){_richLast={d:{_stub:true,episodes:a.epTotal||0},forId:a.id}; el.innerHTML=richDetailHTML(_richLast.d,a.id);} }catch(e){} }
   if(read)loadChapters(a.aniId||0,a.id,a.title);
@@ -16831,7 +16834,9 @@ function richDetailHTML(d,forId){
   // AniList's total, your own tracked total, how far it has aired, or — for a
   // show still running with none of those — the episodes AniList does list.
   // Only a show with no episode information anywhere shows nothing.
-  const epCount=Math.max(epTotalN|0,(_it&&_it.airEp)|0,eps.length|0);
+  // Web build only: Anivexa's episode list for this AniList id, if it has answered. It fills gaps (a count when nothing else knows one, titles AniList lacks); it never overrides a count the app already has.
+  let _avx=null;try{_avx=(window.AVX&&_it&&_it.aniId)?AVX.peek(_it.aniId):null;}catch(e){}
+  const epCount=Math.max(epTotalN|0,(_it&&_it.airEp)|0,eps.length|0,(!epTotalN&&_avx)?(_avx.total|0):0);
   if(epCount>0&&forId){
     // Thumbnails where AniList published them, plain numbers everywhere else, in
     // one continuous list — so ep 12 looks like ep 11 even when only the first
@@ -16845,6 +16850,8 @@ function richDetailHTML(d,forId){
     const cur=(_it&&_it.ep)||0,N=epCount,ALL_CAP=600;
     const art={};
     eps.forEach((e,i)=>{const en=(String(e.title).match(/\d+/)||[])[0];const n=en?+en:(i+1);if(!art[n])art[n]={img:safeImg(e.thumbnail||''),title:e.title};});
+    // Web build only: episode titles from Anivexa fill the numbers AniList has no entry for.
+    if(_avx&&_avx.eps)for(const k in _avx.eps){const t=_avx.eps[k].t;if(t&&!art[k])art[k]={img:'',title:t};}
     // Every cell carries art: AniList's own episode still where it published one,
     // otherwise the show's cover, dimmed with the number over it — so the strip
     // reads as one list instead of photos trailing off into bare boxes.
@@ -16862,7 +16869,8 @@ function richDetailHTML(d,forId){
       const a2=art[n], img=(a2&&a2.img)||fallbackImg;
       cells.push(`<button class="dt-ep${cls}${a2&&a2.img?'':' generic'}" onclick="watchAnime('${forId}',${n})"><div class="dt-ep-img"${img?` style="background-image:url('${img}')"`:''}>${a2&&a2.img?'':`<span class="dt-ep-n">${n}</span>`}</div><div class="dt-ep-t">${a2?schEsc(a2.title):('Episode '+n)}</div></button>`);
     }
-    const tag=_hasSrc?'your source':(epTotalN?`${epTotalN} total`:`${N} so far`);
+    let tag=_hasSrc?'your source':(epTotalN?`${epTotalN} total`:`${N} so far`);
+    try{if(window.AVX&&_it&&AVX.pending(_it.aniId))tag+=' \u00b7 checking\u2026';}catch(e){}   // web build only: loading state
     const hidden=N-cells.length;
     // Only worth offering once the list is long enough that scrolling has failed.
     const jump=N>40?`<input class="dt-ep-jump" type="number" min="1" max="${N}" inputmode="numeric"
@@ -18938,6 +18946,10 @@ if(!IS_NATIVE){try{document.body.classList.add('no-party');}catch(e){}}
 // custom streaming sources and AI chat. Nothing is deleted -- one flag decides.
 const V1_PUBLIC=!IS_NATIVE&&!isPrivateHost(location.hostname);
 if(V1_PUBLIC){try{document.body.classList.add('v1public');}catch(e){}}
+// WEB ONLY: Anivexa metadata/episode resolution lives in its own file. It is requested
+// only when this is the public web build and never inside the native app; the file
+// checks both conditions again itself. See docs/ANIVEXA.md.
+if(V1_PUBLIC&&!IS_NATIVE){try{const s=document.createElement('script');s.src='anivexa-web.js';s.async=true;document.head.appendChild(s);}catch(e){}}
 // The broadcast runs in a separate process with its own storage, so unless it is
 // handed this page's party identity it joins the room as a SECOND member — and
 // then `sharing` comes back as an id this page does not recognise, so the host

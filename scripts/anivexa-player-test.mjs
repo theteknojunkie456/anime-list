@@ -138,7 +138,7 @@ t('previous is enabled on episode 2',await ev(()=>!document.querySelector('[data
 await p.click('[data-a="nextep"]');
 t('next goes to episode 3',await until(()=>ev(()=>/Episode 3/.test(document.querySelector('.avx-ttl').textContent))));
 t('episode 3 has no dub: it plays Sub and says so',await ev(()=>/Sub/.test(document.querySelector('.avx-ttl').textContent)&&/Dub is not available/.test(document.querySelector('.avx-note').textContent)),await ev(()=>document.querySelector('.avx-note').textContent));
-t('Dub button is disabled where unavailable',await ev(()=>document.querySelector('[data-l="dub"]').disabled));
+t('Dub button is dimmed where unavailable',await ev(()=>document.querySelector('[data-l="dub"]').classList.contains('na')));
 await p.click('[data-l="dub"]',{force:true}).catch(()=>{});
 await p.click('[data-a="prev"]'); await p.click('[data-a="prev"]');
 t('previous goes back to episode 1',await until(()=>ev(()=>/Episode 1/.test(document.querySelector('.avx-ttl').textContent))));
@@ -198,7 +198,11 @@ await ev(()=>{window.__av={sub:[1,2,3,4],dub:[]};anime[0].ep=1;anime[0].status='
 await ev(()=>watchAnime('s1',3));
 t('an embed source loads the provider iframe',await until(()=>ev(()=>!!document.querySelector('.avx-pl iframe.avx-prov'))));
 t('the saved position is passed as startAt (resume)',await ev(()=>/\/embed\/777\/3\?autonext=0&startAt=20$/.test(document.querySelector('.avx-prov').getAttribute('src'))),await ev(()=>document.querySelector('.avx-prov').getAttribute('src')));
-t('Dub is disabled when the source has no dub for the episode',await ev(()=>document.querySelector('.avx-top [data-l="dub"]').disabled&&!document.querySelector('.avx-top [data-l="sub"]').disabled));
+t('Dub is dimmed when the source has no dub for the episode',await ev(()=>document.querySelector('.avx-top [data-l="dub"]').classList.contains('na')&&!document.querySelector('.avx-top [data-l="sub"]').classList.contains('na')));
+await ctl('.avx-top [data-l="dub"]');
+t('choosing an unavailable Dub says so and offers a way out',await until(()=>ev(()=>{const e=document.querySelector('.avx-err');return e.classList.contains('na')&&getComputedStyle(e).display!=='none'&&/Dub isn.t available on this source for episode 3/.test(document.querySelector('.avx-errt').textContent)&&/Open in your usual source/.test(e.textContent)&&!/Watch Sub instead/.test(e.textContent)&&/Not now/.test(e.textContent);})),await ev(()=>document.querySelector('.avx-err').textContent));
+await ctl('.avx-nab [data-a="nano"]');
+t('Not now dismisses it and the player keeps playing',await until(()=>ev(()=>getComputedStyle(document.querySelector('.avx-err')).display==='none'&&!!document.querySelector('.avx-prov'))));
 t('the provider box sits below our top bar, and its top row (their title) is cropped away',await ev(()=>{const b=document.querySelector('.avx-top').getBoundingClientRect(),g=document.querySelector('.avx-stage').getBoundingClientRect(),f=document.querySelector('.avx-prov').getBoundingClientRect();return g.top>=b.bottom-1&&b.height>30&&Math.round(g.top-f.top)===44&&getComputedStyle(document.querySelector('.avx-stage')).overflow==='hidden'&&Math.abs(f.bottom-g.bottom)<=1;}),await ev(()=>({bar:document.querySelector('.avx-top').getBoundingClientRect().bottom,frame:document.querySelector('.avx-prov').getBoundingClientRect().top})));
 t('the embed URL carries a theme matched to the app accent (or none)',await ev(()=>/[?&]theme=(orange|sakura|ocean|emerald|sunset|crimson|gold|mint|royal|mono|neon)$/.test(document.querySelector('.avx-prov').getAttribute('src'))||!/theme=/.test(document.querySelector('.avx-prov').getAttribute('src'))));
 t('embed layout: provider box under our bar, our episode buttons below it',await ev(()=>{const g=s=>document.querySelector(s).getBoundingClientRect(),b=g('.avx-top'),f=g('.avx-stage'),k=g('.avx-bot'),pr=g('.avx-prov');return Math.abs(pr.width-f.width)<1&&f.height>=170&&f.top>=b.bottom-1&&k.top>=f.bottom-1&&getComputedStyle(document.querySelector('.avx-bot [data-a="nextep"]')).display!=='none'&&getComputedStyle(document.querySelector('.avx-bot [data-a="pp"]')).display==='none';}),await ev(()=>{const g=s=>document.querySelector(s).getBoundingClientRect();return {bar:g('.avx-top').bottom,f:[g('.avx-prov').top,g('.avx-prov').width,g('.avx-prov').height],bot:g('.avx-bot').top};}));
@@ -260,14 +264,19 @@ t('Reload puts a fresh provider frame in with the resume position',await until((
 await until(()=>p.frames().some(f=>/\/embed\/777\/3/.test(f.url())));
 await ev(()=>{window.__av.dub=[3];});
 await ctl('.avx-bot [data-a="auto"]'); await ctl('.avx-bot [data-a="auto"]');
-t('Dub is enabled when the source itself lists a dub, even though the backend does not',await ev(()=>!document.querySelector('.avx-top [data-l="dub"]').disabled&&AVX.lang(777,3).has.dub===false));
+t('Dub is enabled when the source itself lists a dub, even though the backend does not',await ev(()=>!document.querySelector('.avx-top [data-l="dub"]').classList.contains('na')&&AVX.lang(777,3).has.dub===false));
 await ctl('.avx-top [data-l="dub"]');
 t('choosing Dub asks the source for the Dub',await until(()=>ev(()=>window.__lastLang==='dub'&&document.querySelector('.avx-top [data-l="dub"]').classList.contains('on'))),await ev(()=>window.__lastLang));
 await ev(()=>{AVX.setPref('sub');window.__av=null;});
 await p.click('.avx-eps [data-e="2"]');
 t('tapping an episode in the list switches the player to it',await until(()=>ev(()=>/\/embed\/777\/2\?/.test((document.querySelector('.avx-prov')||{getAttribute(){return ''}}).getAttribute('src'))&&document.querySelector('.avx-eps [data-e="2"]').classList.contains('on')&&!document.querySelector('.avx-eps [data-e="3"]').classList.contains('on'))),await ev(()=>document.querySelector('.avx-prov').getAttribute('src')));
-await ctl('.avx-top [data-a="close"]'); await sleep(200);
-await ev(()=>{window.__embed=false;anime[0].ep=1;});
+await p.click('.avx-eps [data-e="4"]'); await until(()=>ev(()=>/\/embed\/777\/4\?/.test(document.querySelector('.avx-prov').getAttribute('src'))));
+await ev(()=>{window.__av={sub:[1,2,3,4],dub:[]};window.__ext.length=0;}); await ctl('.avx-bot [data-a="auto"]'); await ctl('.avx-bot [data-a="auto"]');
+await ctl('.avx-top [data-l="dub"]');
+await until(()=>ev(()=>document.querySelector('.avx-err').classList.contains('na')));
+await ctl('.avx-nab [data-a="out"]');
+t('"Open in your usual source" hands over to the app\'s existing Watch routing',await until(()=>ev(()=>!document.querySelector('.avx-pl')&&window.__ext.length>0)),await ev(()=>window.__ext));
+await ev(()=>{window.__embed=false;window.__av=null;anime[0].ep=1;});
 
 // ── errors ────────────────────────────────────────────────────────────────────
 await ev(()=>{window.__badEp=3;}); await ev(()=>watchAnime('s1',3));

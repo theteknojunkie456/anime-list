@@ -331,6 +331,8 @@
     '.avx-pl.failed .avx-err{display:block}',
     '.avx-err p{margin:0 0 12px;line-height:1.4}',
     '.avx-err .avx-b{margin:3px}',
+    '.avx-nab{display:none}.avx-err.na .avx-nab{display:flex;flex-direction:column;gap:8px}.avx-err.na>.avx-b{display:none}.avx-nab .avx-b{width:100%;justify-content:center;margin:0}',
+    '.avx-b.na{opacity:.45}',
     '.avx-note{left:50%;top:64px;transform:translateX(-50%);background:rgba(20,20,24,.92);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 14px;font-size:13px;display:none;max-width:90vw;text-align:center}',
     '.avx-hint{top:50%;margin-top:-26px;width:104px;height:52px;border-radius:26px;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;font-weight:700;font-size:15px}',
     '.avx-hint.l{left:12%}.avx-hint.r{right:12%}.avx-hint.on{display:flex}',
@@ -412,7 +414,7 @@
         '<div class="avx-stage"></div><div class="avx-tap"></div><div class="avx-spin"></div>' +
         '<div class="avx-hint l">\u2212 10 s</div><div class="avx-hint r">+ 10 s</div>' +
         '<div class="avx-note"></div>' +
-        '<div class="avx-err"><p class="avx-errt"></p><button class="avx-b" data-a="retry">Try again</button><button class="avx-b" data-a="out">Use my usual source</button><button class="avx-b" data-a="close">Close</button></div>' +
+        '<div class="avx-err"><p class="avx-errt"></p><div class="avx-nab"></div><button class="avx-b" data-a="retry">Try again</button><button class="avx-b" data-a="out">Use my usual source</button><button class="avx-b" data-a="close">Close</button></div>' +
         '<div class="avx-top"><button class="avx-b" data-a="close" aria-label="Back">' + I.back + '</button><div class="avx-ttl"></div>' +
         '<div class="avx-lang" role="group" aria-label="Language"><button class="avx-b" data-l="sub">Sub</button><button class="avx-b" data-l="dub">Dub</button></div></div>' +
         '<button class="avx-b avx-exit" data-a="fsx" aria-label="Exit fullscreen">Exit fullscreen</button><div class="avx-menu" role="menu"></div>' +
@@ -466,7 +468,7 @@
       var t = q('.avx-ttl'); t.innerHTML = esc(S.a.title) + '<small>Episode ' + S.ep + (e && e.t ? ' \u00b7 ' + esc(e.t) : '') + ' \u00b7 ' + (S.lang === 'dub' ? 'Dub' : 'Sub') + '</small>';
       ['sub', 'dub'].forEach(function(k){
         var b = q('[data-l="' + k + '"]'); b.classList.toggle('on', S.lang === k);
-        var hk = hasLang(k, S.ep); b.disabled = !hk && S.lang !== k; b.title = hk ? '' : (k === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode';
+        var hk = hasLang(k, S.ep); b.classList.toggle('na', !hk && S.lang !== k); b.title = hk ? '' : (k === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode';
       });
       q('[data-a="prev"]').disabled = !stepEp(-1);
       q('[data-a="nextep"]').disabled = !stepEp(1);
@@ -497,6 +499,18 @@
     function legacyCopy(t){
       try{ var x = doc.createElement('textarea'); x.value = t; x.setAttribute('readonly', ''); x.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; doc.body.appendChild(x); x.select(); doc.execCommand('copy'); x.remove(); }catch(e){}
     }
+    // "Not available on this source" with a way out: the other language if it is here, and the user's own usual source.
+    function showNA(L, ep){
+      if(!S) return; busy(false); clearTimeout(S.timers.load);
+      var name = 'your usual source'; try{ if(E.sourceName) name = E.sourceName(S.a) || name; }catch(e){}
+      var lbl = {sub: 'Sub', dub: 'Dub'}, other = L === 'dub' ? 'sub' : 'dub', h = '';
+      if(L && other !== S.lang && hasLang(other, ep)) h += '<button class="avx-b on" data-a="nalang" data-l2="' + other + '">Watch ' + lbl[other] + ' instead</button>';
+      h += '<button class="avx-b" data-a="out">Open in ' + esc(name) + '</button><button class="avx-b" data-a="nano">Not now</button>';
+      q('.avx-nab').innerHTML = h;
+      q('.avx-errt').textContent = (L ? lbl[L] + ' isn\u2019t available' : 'This episode isn\u2019t available') + ' on ' + (S.src && S.src.by === 'anisrc' ? 'AniSrc' : 'this source') + ' for episode ' + ep + '.';
+      S.root.classList.add('failed'); q('.avx-err').classList.add('na');
+    }
+    function hideNA(){ if(!S) return; var e = q('.avx-err'); e.classList.remove('na'); if(S.src) S.root.classList.remove('failed'); }
     function note(msg, ms){ var n = q('.avx-note'); if(!n) return; n.textContent = msg; n.style.display = 'block'; clearTimeout(S.timers.note); S.timers.note = setTimeout(function(){ if(n) n.style.display = 'none'; }, ms || 3500); }
     function busy(on){ if(S) S.root.classList.toggle('busy', !!on); }
     function fail(msg){
@@ -506,7 +520,7 @@
     }
 
     function attach(src, startAt){
-      var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); busy(true);
+      var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); q('.avx-err').classList.remove('na'); busy(true);
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
       S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
       clearTimeout(S.timers.load);
@@ -624,10 +638,10 @@
 
     function go(ep, lang, startAt){
       if(!S) return; persist();
-      var a = S.a; S.ep = ep; S.root.classList.remove('failed'); busy(true);
+      var a = S.a; S.ep = ep; S.root.classList.remove('failed'); q('.avx-err').classList.remove('na'); busy(true);
       core.resolveSource(a.aniId, ep, lang).then(function(src){
         if(!S) return;
-        if(!src){ chrome(); fail('No playable source is available for episode ' + ep + '.'); return; }
+        if(!src){ chrome(); if(S.src && S.src.kind === 'embed' || core.srcHas(a.aniId, ep, lang) === false){ showNA(core.srcHas(a.aniId, ep, lang) === false ? lang : null, ep); return; } fail('No playable source is available for episode ' + ep + '.'); return; }
         attach(src, startAt || 0); chrome();
       }, function(){ fail('Could not look up this episode.'); });
     }
@@ -657,7 +671,7 @@
         }
         if(b.dataset.l){
           var L = b.dataset.l; if(L === S.lang) return;
-          if(!hasLang(L, S.ep)){ note((L === 'dub' ? 'Dub' : 'Sub') + ' is not available for episode ' + S.ep); return; }
+          if(!hasLang(L, S.ep)){ showNA(L, S.ep); return; }
           core.setPref(L); go(S.ep, L, S.vid ? S.vid.currentTime : (S.provLast ? S.provLast.t : 0)); return;
         }
         if(b.dataset.e){ var en = Number(b.dataset.e); if(en && en !== S.ep) go(en, S.lang, 0); return; }
@@ -674,6 +688,8 @@
         else if(a === 'reload'){ note('Reloading the player\u2026', 2000); go(S.ep, S.lang, S.provLast ? S.provLast.t : 0); }
         else if(a === 'diag'){ copyText(details()); note('Details copied. Paste them to whoever is helping you.', 3500); }
         else if(a === 'retry'){ go(S.ep, S.lang, S.vid ? S.vid.currentTime : 0); }
+        else if(a === 'nano'){ hideNA(); }
+        else if(a === 'nalang'){ var L2 = b.dataset.l2; hideNA(); core.setPref(L2); go(S.ep, L2, S.provLast ? S.provLast.t : (S.vid ? S.vid.currentTime : 0)); }
         else if(a === 'out'){ var A = S.a, EP = S.ep; close(); try{ E.fallback(A, EP); }catch(e){} }
       });
       // tap layer: single tap toggles the controls; double tap on the left/right third seeks 10 s; double tap in the middle toggles fullscreen
@@ -811,7 +827,11 @@
         document: root.document, window: root,
         find: function(id){ return (typeof anime !== 'undefined') ? anime.find(function(x){ return x.id === id; }) : null; },
         mark: function(id, ep){ if(typeof autoMarkWatched === 'function') autoMarkWatched(id, ep); },   // the app's own progress + Undo
-        fallback: function(a, ep){ if(typeof routeFree === 'function') routeFree(a, ep, true); }
+        fallback: function(a, ep){ if(typeof routeFree === 'function') routeFree(a, ep, true); },
+        sourceName: function(a){   // what the app calls the place Watch opens for this show
+          try{ var cur = (a && a.srcUrl && String(a.srcUrl).trim()) || ''; if(cur){ var hit = (typeof watchServices === 'function' ? watchServices() : []).filter(function(x){ return x.url === cur; })[0]; return hit ? hit.name : 'your pinned link'; } }catch(e){}
+          return 'your usual source';
+        }
       });
       // The AniSrc embed is a choice the user makes in Settings (stored as avx_src); it is never on by default.
       function srcFetch(u,o){ return root.fetch(u,o); }

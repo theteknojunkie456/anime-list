@@ -353,15 +353,18 @@
     '.avx-pl.emb .avx-bot{position:relative;flex:none;justify-content:flex-start;gap:10px;padding:14px 14px 8px;background:var(--bg,#000);opacity:1!important;pointer-events:auto!important}',
     '.avx-pl.emb .avx-seek,.avx-pl.emb .avx-bot [data-a="pp"],.avx-pl.emb .avx-bot [data-a="mute"],.avx-pl.emb .avx-vol,.avx-pl.emb .avx-bot [data-a="cc"]{display:none}',
     '.avx-pl.emb .avx-bot .avx-b{min-width:48px;height:46px}',
-    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-eps{display:none}.avx-pl.emb .avx-stage{flex:1;height:auto;min-height:0}.avx-pl.emb .avx-top,.avx-pl.emb .avx-bot{padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-bot .avx-b{height:36px}}',
+    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-eps,.avx-pl.emb .avx-help{display:none}.avx-pl.emb .avx-stage{flex:1;height:auto;min-height:0}.avx-pl.emb .avx-top,.avx-pl.emb .avx-bot{padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-bot .avx-b{height:36px}}',
     '.avx-pl.emb .avx-note{top:auto;bottom:max(24px,env(safe-area-inset-bottom))}.avx-pl.emb.full .avx-note{display:none!important}',
-    '.avx-tab{display:none}.avx-pl.emb .avx-tab{display:inline-flex}',
+    '.avx-help{display:none}',
+    '.avx-pl.emb .avx-help{display:flex;order:4;align-items:center;gap:6px;flex-wrap:wrap;padding:0 14px 10px;font-size:12.5px;color:var(--t2,#999)}',
+    '.avx-help button{background:none;border:0;color:var(--a,#fff);font:inherit;font-size:12.5px;padding:6px 8px;border-radius:8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}',
+    '.avx-pl.emb.full .avx-help,.avx-pl.emb .avx-help{}',
     '.avx-eps{display:none}',
-    '.avx-pl.emb .avx-eps{display:grid;order:4;flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px;align-content:start;padding:4px 14px max(16px,env(safe-area-inset-bottom));background:var(--bg,#000)}',
+    '.avx-pl.emb .avx-eps{display:grid;order:5;flex:1;min-height:0;overflow-y:auto;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px;align-content:start;padding:4px 14px max(16px,env(safe-area-inset-bottom));background:var(--bg,#000)}',
     '.avx-eph{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;font-weight:700;font-size:15px;padding:6px 2px 2px}.avx-eph small{font-weight:500;font-size:12px;color:var(--t2,#999)}',
     '.avx-eps .avx-b[data-e]{min-width:0;height:40px;padding:0;border-color:transparent;background:var(--bg3,rgba(255,255,255,.07));color:var(--t2,#bbb);font-variant-numeric:tabular-nums}',
     '.avx-eps .avx-b[data-e].on{background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000);font-weight:700}',
-    '.avx-pl.emb.full .avx-eps{display:none}',
+    '.avx-pl.emb.full .avx-eps,.avx-pl.emb.full .avx-help{display:none}',
     '.avx-exit{display:none;position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:6}',
     '.avx-pl.emb.full .avx-top,.avx-pl.emb.full .avx-bot{display:none}',
     '.avx-pl.emb.full .avx-stage{position:fixed;inset:0;width:100%;height:100%;z-index:1}',
@@ -421,8 +424,8 @@
         '<span class="avx-sp"></span>' +
         '<button class="avx-b" data-a="auto" aria-label="Autoplay next episode">Autoplay</button>' +
         '<button class="avx-b" data-a="cc" aria-label="Subtitles">' + I.cc + '</button>' +
-        '<button class="avx-b avx-tab" data-a="tab" aria-label="Open the player in a browser tab">Open in tab</button>' +
         '<button class="avx-b" data-a="fs" aria-label="Fullscreen">' + I.full + '</button></div>' +
+        '<div class="avx-help"><span>Trouble playing?</span><button data-a="reload">Reload</button><button data-a="tab">Open in tab</button><button data-a="diag">Copy details</button></div>' +
         '<div class="avx-eps" role="list" aria-label="Episodes"></div>';
       doc.body.appendChild(root);
       var st = S = {a: a, ep: ep, lang: src.lang, src: src, root: root, vid: null, hls: null, marked: false, lastSave: 0, timers: {}, taps: {t: 0, z: ''}, prevFocus: doc.activeElement, closed: false, subIdx: -1};
@@ -473,6 +476,27 @@
       if(S.src.lang && core.pref() !== S.lang && !S.noted){ S.noted = 1; note((core.pref() === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode \u2014 playing ' + (S.lang === 'dub' ? 'Dub' : 'Sub')); }
     }
 
+    // Plain text a person can paste to someone helping: what was loaded and what the player reported. Nothing is sent anywhere.
+    function details(){
+      var d = S.diag || {}, ks = Object.keys(d), pos = null;
+      try{ pos = JSON.parse(win.localStorage.getItem('avx_pos_v1') || '{}')[S.a.aniId] || null; }catch(e){}
+      return ['WatchList player details',
+        'source: ' + (S.src && S.src.by) + ' (' + (S.src && S.src.kind) + ')',
+        'url: ' + (S.src && S.src.url),
+        'episode: ' + S.ep + ' ' + S.lang + (epTotal() ? ' of ' + epTotal() : ''),
+        'player messages: ' + (ks.length ? ks.map(function(k){ return k + ' x' + d[k]; }).join(', ') : 'none'),
+        'progress reported: ' + (d.PLAYER_EVENT ? 'yes' : 'no') + (S.provLast ? ' (last ' + Math.round(S.provLast.t) + 's of ' + Math.round(S.provLast.dur) + 's)' : ''),
+        'saved position: ' + (pos ? pos.ep + ' @ ' + Math.round(pos.t) + 's' : 'none'),
+        'screen: ' + win.innerWidth + 'x' + win.innerHeight + (win.matchMedia && win.matchMedia('(display-mode: standalone)').matches ? ' (home-screen app)' : ''),
+        'browser: ' + (win.navigator && win.navigator.userAgent)].join('\n');
+    }
+    function copyText(t){
+      try{ if(win.navigator.clipboard && win.navigator.clipboard.writeText){ win.navigator.clipboard.writeText(t).catch(function(){ legacyCopy(t); }); return; } }catch(e){}
+      legacyCopy(t);
+    }
+    function legacyCopy(t){
+      try{ var x = doc.createElement('textarea'); x.value = t; x.setAttribute('readonly', ''); x.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; doc.body.appendChild(x); x.select(); doc.execCommand('copy'); x.remove(); }catch(e){}
+    }
     function note(msg, ms){ var n = q('.avx-note'); if(!n) return; n.textContent = msg; n.style.display = 'block'; clearTimeout(S.timers.note); S.timers.note = setTimeout(function(){ if(n) n.style.display = 'none'; }, ms || 3500); }
     function busy(on){ if(S) S.root.classList.toggle('busy', !!on); }
     function fail(msg){
@@ -484,7 +508,7 @@
     function attach(src, startAt){
       var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); busy(true);
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
-      S.src = src; S.prov = null; S.provLast = null; S.advanced = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
+      S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
       clearTimeout(S.timers.load);
       S.timers.load = setTimeout(function(){ fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
       S.root.classList.toggle('emb', src.kind === 'embed');
@@ -552,6 +576,7 @@
       try{
         if(!S || !S.prov || !S.src || e.source !== S.prov.contentWindow) return;
         if(e.origin !== new URL(S.src.url).origin) return;
+        try{ var ty = String((e.data && e.data.type) || typeof e.data).slice(0, 32); S.diag = S.diag || {}; S.diag[ty] = (S.diag[ty] || 0) + 1; }catch(x){}
         var m = e.data; if(!m || m.type !== 'PLAYER_EVENT' || !m.data) return; var d = m.data;
         var t = Number(d.player_progress), dur = Number(d.player_duration), ep = Number(d.player_info && d.player_info.episode);
         if(ep && ep !== S.ep) return;
@@ -646,6 +671,8 @@
         else if(a === 'cc') menuSubs();
         else if(a === 'fs' || a === 'fsx') fullscreen();
         else if(a === 'tab'){ try{ win.open(S.src.url, '_blank', 'noopener'); }catch(e){} }
+        else if(a === 'reload'){ note('Reloading the player\u2026', 2000); go(S.ep, S.lang, S.provLast ? S.provLast.t : 0); }
+        else if(a === 'diag'){ copyText(details()); note('Details copied. Paste them to whoever is helping you.', 3500); }
         else if(a === 'retry'){ go(S.ep, S.lang, S.vid ? S.vid.currentTime : 0); }
         else if(a === 'out'){ var A = S.a, EP = S.ep; close(); try{ E.fallback(A, EP); }catch(e){} }
       });

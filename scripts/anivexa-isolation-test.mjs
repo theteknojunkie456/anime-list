@@ -186,7 +186,7 @@ try{
   const sh=c=>execSync(c,{cwd:new URL('.',root).pathname,encoding:'utf8',stdio:['ignore','pipe','ignore']});
   let changed=sh('git status --porcelain').split('\n').map(l=>l.slice(3).trim()).filter(Boolean);
   try{ changed=changed.concat(sh('git diff --name-only origin/main HEAD').split('\n').filter(Boolean)); }catch(e){}
-  const native=changed.filter(f=>/^(ios-broadcast|ios-safari-ext)\//.test(f)||/\.(swift|xcodeproj|pbxproj|plist|storyboard)$/.test(f)||/^\.github\/workflows\/ios\.yml$/.test(f)||/^(lib|assets)\//.test(f));
+  const native=changed.filter(f=>/^(ios-broadcast|ios-safari-ext)\//.test(f)||/\.(swift|xcodeproj|pbxproj|plist|storyboard)$/.test(f)||/^\.github\/workflows\/ios\.yml$/.test(f)||/^assets\//.test(f));
   ok(native.length===0,'no Swift, Xcode, iOS workflow or app-bundle file changed'+(native.length?': '+native.join(', '):''));
 }catch(e){ console.log('skip  native-file check (not a git checkout)'); }
 

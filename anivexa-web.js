@@ -327,7 +327,11 @@
     '.avx-menu button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;font-size:14px;padding:9px 12px;border-radius:8px;cursor:pointer}',
     '.avx-menu button:hover,.avx-menu button.on{background:var(--ag,rgba(255,255,255,.14))}',
     '.avx-menu button.on{color:var(--a,#fff)}',
-    '.avx-prov{position:absolute;inset:0;z-index:1}'
+    '.avx-prov{position:absolute;inset:0;z-index:1}',
+    // A provider draws its own title and controls, so our bar must not sit on top of its picture.
+    '.avx-pl.emb{background:var(--bg,#000)}',
+    '.avx-pl.emb .avx-top{background:var(--bg,#000);opacity:1!important;pointer-events:auto!important}',
+    '.avx-pl.emb .avx-prov{border:0;background:var(--bg,#000)}'
   ].join('\n');
   var I = {
     play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
@@ -413,16 +417,17 @@
     function attach(src, startAt){
       var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); busy(true);
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
-      S.src = src; S.prov = null; S.advanced = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
+      S.src = src; S.prov = null; S.provLast = null; S.advanced = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
       clearTimeout(S.timers.load);
       S.timers.load = setTimeout(function(){ fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
+      S.root.classList.toggle('emb', src.kind === 'embed');
       if(src.kind === 'embed'){
         // A provider's own player: its controls are the provider's, and we cannot see its position.
         var u = src.url; if(src.startParam && startAt > 0){ u += (u.indexOf('?') < 0 ? '?' : '&') + src.startParam + '=' + Math.floor(startAt); }
         var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = u; S.prov = f; f.setAttribute('allow', 'fullscreen; autoplay; picture-in-picture'); f.setAttribute('allowfullscreen', '');
         f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); f.setAttribute('referrerpolicy', 'no-referrer');
         f.addEventListener('load', function(){ clearTimeout(S.timers.load); busy(false); });
-        stage.appendChild(f); S.vid = null; q('.avx-tap').style.display = 'none'; q('.avx-bot').style.display = 'none';
+        stage.appendChild(f); try{ f.style.top = (q('.avx-top').offsetHeight || 64) + 'px'; }catch(e){} S.vid = null; q('.avx-tap').style.display = 'none'; q('.avx-bot').style.display = 'none';
         note(src.startParam ? 'Controls come from the video provider.' : 'Controls come from the video provider. Playback position is not saved for this source.', 6000);
         return;
       }
@@ -484,6 +489,7 @@
         var t = Number(d.player_progress), dur = Number(d.player_duration), ep = Number(d.player_info && d.player_info.episode);
         if(ep && ep !== S.ep) return;
         if(!(dur > 0) || !(t >= 0) || t > dur + 1) return;
+        S.provLast = {t: t, dur: dur};   // newest position, kept so closing or leaving the page can save it
         if(Date.now() - (S.lastSave || 0) >= SAVE_MS || d.player_status === 'paused' || d.player_status === 'completed'){ core.savePos(S.a.aniId, S.ep, t, dur, S.lang); S.lastSave = Date.now(); }
         if(!S.marked && t / dur >= 0.9 && t >= Math.min(300, dur * 0.5)){
           S.marked = true;
@@ -493,6 +499,7 @@
       }catch(x){}
     }
     function persist(){
+      if(S && S.prov && S.provLast){ core.savePos(S.a.aniId, S.ep, S.provLast.t, S.provLast.dur, S.lang); S.lastSave = Date.now(); return; }
       if(!S || !S.vid) return; var v = S.vid; if(!(v.duration > 0)) return;
       core.savePos(S.a.aniId, S.ep, v.currentTime, v.duration, S.lang); S.lastSave = Date.now();
     }
@@ -626,6 +633,26 @@
   // player and ads stay in a sandboxed iframe. Off unless the user sets localStorage avx_src=anisrc.
   // Playable episodes come from its published id lists (documented, CORS-enabled); if they can't
   // be read the embed is still offered and its own player reports a missing episode.
+  // AniSrc's own palette (the --tb colour each theme= value sets in its player), so the player can follow
+  // the user's WatchList theme: the nearest of these to the app's accent colour is used.
+  var ANISRC_THEMES = {orange:[244,117,33], sakura:[255,95,162], ocean:[34,211,238], emerald:[52,211,153], sunset:[236,72,153], crimson:[239,68,68], gold:[250,204,21], mint:[163,230,53], royal:[168,85,247], mono:[228,228,231], neon:[6,182,212]};
+  function parseColor(c){
+    c = String(c || '').trim(); var m;
+    if((m = /^#([0-9a-f]{6})$/i.exec(c))) return [parseInt(m[1].slice(0,2),16), parseInt(m[1].slice(2,4),16), parseInt(m[1].slice(4,6),16)];
+    if((m = /^#([0-9a-f]{3})$/i.exec(c))) return [parseInt(m[1][0]+m[1][0],16), parseInt(m[1][1]+m[1][1],16), parseInt(m[1][2]+m[1][2],16)];
+    if((m = /^rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/i.exec(c))) return [+m[1], +m[2], +m[3]];
+    return null;
+  }
+  // Nearest AniSrc theme to an accent colour; '' when the colour can't be read (the player keeps its default).
+  function themeForAccent(c){
+    var rgb = parseColor(c); if(!rgb) return '';
+    var best = '', bd = Infinity;
+    Object.keys(ANISRC_THEMES).forEach(function(k){
+      var t = ANISRC_THEMES[k], d = Math.pow(rgb[0]-t[0],2) + Math.pow(rgb[1]-t[1],2) + Math.pow(rgb[2]-t[2],2);
+      if(d < bd){ bd = d; best = k; }
+    });
+    return best;
+  }
   function anisrcSource(env){
     var BASE = 'https://anisrc.ru', lists = {}, loading = {};
     function load(name){
@@ -651,7 +678,8 @@
         var dub = lang === 'dub';
         return load(dub ? 'eps_anilist_dub.txt' : 'eps_anilist.txt').then(function(set){
           if(set && !set[id + '_' + n]) return null;           // published as not playable: say unavailable
-          return {kind: 'embed', url: BASE + '/embed/anime/' + id + '/' + n + (dub ? '-dub' : '') + '?autonext=0', subtitles: [], startParam: 'startAt'};
+          var th = ''; try{ th = themeForAccent(env.accent && env.accent()); }catch(e){}   // read at play time, so a theme change applies to the next episode
+          return {kind: 'embed', url: BASE + '/embed/anime/' + id + '/' + n + (dub ? '-dub' : '') + '?autonext=0' + (th ? '&theme=' + th : ''), subtitles: [], startParam: 'startAt'};
         });
       }
     };
@@ -671,9 +699,10 @@
       });
       // The AniSrc embed is a choice the user makes in Settings (stored as avx_src); it is never on by default.
       function srcFetch(u,o){ return root.fetch(u,o); }
+      function accent(){ try{ return root.getComputedStyle(root.document.documentElement).getPropertyValue('--a'); }catch(e){ return ''; } }
       core.source = function(){ try{ return root.localStorage.getItem('avx_src') === 'anisrc' ? 'anisrc' : ''; }catch(e){ return ''; } };
       core.setSource = function(on){
-        try{ if(on){ root.localStorage.setItem('avx_src', 'anisrc'); core.registerSource(anisrcSource({fetch: srcFetch})); } else { root.localStorage.removeItem('avx_src'); core.unregisterSource('anisrc'); } }catch(e){}
+        try{ if(on){ root.localStorage.setItem('avx_src', 'anisrc'); core.registerSource(anisrcSource({fetch: srcFetch, accent: accent})); } else { root.localStorage.removeItem('avx_src'); core.unregisterSource('anisrc'); } }catch(e){}
         return core.source();
       };
       core.toggleSource = function(){
@@ -682,12 +711,12 @@
         if(ok) core.setSource(true);
         return ok;
       };
-      if(core.source()) core.registerSource(anisrcSource({fetch: srcFetch}));
+      if(core.source()) core.registerSource(anisrcSource({fetch: srcFetch, accent: accent}));
       core.play = P.play; core.closePlayer = P.close; core.playerActive = P.active;
       root.AVX = core;
     }catch(e){}
   }
 
-  if(typeof module !== 'undefined' && module.exports){ module.exports = {create: create, makePlayer: makePlayer, anisrcSource: anisrcSource}; }
+  if(typeof module !== 'undefined' && module.exports){ module.exports = {create: create, makePlayer: makePlayer, anisrcSource: anisrcSource, themeForAccent: themeForAccent}; }
   else boot();
 })(typeof window !== 'undefined' ? window : globalThis);

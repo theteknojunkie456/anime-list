@@ -197,6 +197,8 @@ await ev(()=>{anime[0].ep=1;anime[0].status='watching';try{document.getElementBy
 await ev(()=>watchAnime('s1',3));
 t('an embed source loads the provider iframe',await until(()=>ev(()=>!!document.querySelector('.avx-pl iframe.avx-prov'))));
 t('the saved position is passed as startAt (resume)',await ev(()=>/\/embed\/777\/3\?autonext=0&startAt=20$/.test(document.querySelector('.avx-prov').getAttribute('src'))),await ev(()=>document.querySelector('.avx-prov').getAttribute('src')));
+t('the provider player sits below our top bar, so their titles cannot overlap',await ev(()=>{const b=document.querySelector('.avx-top').getBoundingClientRect(),f=document.querySelector('.avx-prov').getBoundingClientRect();return f.top>=b.bottom-1&&b.height>30;}),await ev(()=>({bar:document.querySelector('.avx-top').getBoundingClientRect().bottom,frame:document.querySelector('.avx-prov').getBoundingClientRect().top})));
+t('the embed URL carries a theme matched to the app accent (or none)',await ev(()=>/[?&]theme=(orange|sakura|ocean|emerald|sunset|crimson|gold|mint|royal|mono|neon)$/.test(document.querySelector('.avx-prov').getAttribute('src'))||!/theme=/.test(document.querySelector('.avx-prov').getAttribute('src'))));
 t('the sandboxed iframe is not given popups or top navigation',await ev(()=>!/allow-(popups|top-navigation)/.test(document.querySelector('.avx-prov').getAttribute('sandbox'))));
 const fr=p.frames().find(f=>/\/embed\/777\/3/.test(f.url()));
 t('the provider frame is a real cross-origin window',!!fr);
@@ -213,8 +215,21 @@ await evt(95,100,3,'playing');
 t('past 90% marks the episode watched via the existing tracker',await until(()=>ev(()=>anime[0].ep===3)),await ev(()=>anime[0].ep));
 await ev(()=>document.querySelector('#markWatched .mw-go').click());
 t('Undo restores progress',await until(()=>ev(()=>anime[0].ep===1)));
+await evt(97,100,3,'playing'); await sleep(300);
+t('a position inside the 5 s save window is not written yet',await ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1'))['777'].t)===30);
 await ctl('.avx-top [data-a="close"]'); await sleep(200);
+t('closing the player saves the newest provider position',await ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1'))['777'].t)===97);
 await ev(()=>{window.__embed=false;});
+await ev(()=>{window.__embed=true;AVX.savePos(777,3,20,100,'sub');}); await ev(()=>watchAnime('s1',3)); await until(()=>ev(()=>!!document.querySelector('.avx-prov')));
+await until(()=>p.frames().some(f=>/\/embed\/777\/3/.test(f.url())));
+const fr2=p.frames().find(f=>/\/embed\/777\/3/.test(f.url()));
+await fr2.evaluate(()=>parent.postMessage({type:'PLAYER_EVENT',data:{player_info:{episode:3},player_status:'playing',player_progress:55,player_duration:100}},'*')); await sleep(300);
+await fr2.evaluate(()=>parent.postMessage({type:'PLAYER_EVENT',data:{player_info:{episode:3},player_status:'playing',player_progress:60,player_duration:100}},'*')); await sleep(200);
+await ev(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+t('switching away from the tab saves the newest position',await until(()=>ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1'))['777'].t===60)),await ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1'))['777']));
+await ev(()=>{delete document.hidden;});
+await ctl('.avx-top [data-a="close"]'); await sleep(200);
+await ev(()=>{window.__embed=false;anime[0].ep=1;});
 
 // ── errors ────────────────────────────────────────────────────────────────────
 await ev(()=>{window.__badEp=3;}); await ev(()=>watchAnime('s1',3));

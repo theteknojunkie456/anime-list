@@ -1,46 +1,46 @@
-// Tests for stream resolution worker
-import { describe, test, expect, mock } from "@cloudflare/workers-ts/testing";
+// The stream worker's access rules, with no network and no scraping: every request that is
+// not allowed must be refused before the worker looks anything up. (The old file here
+// imported a package that does not exist and asserted `true` -- it never tested anything.)
+import assert from 'node:assert/strict';
+import worker from './stream-worker.js';
 
-describe("stream-worker", () => {
-  test("rejects requests without token", async () => {
-    const req = new Request("https://stream.watchlist.app/resolve", {
-      method: "POST",
-      body: JSON.stringify({ title: "Naruto", episode: 1 }),
-      headers: { "Content-Type": "application/json" },
-    });
-
-    // Mock env with token requirement
-    const env = { STREAM_TOKEN: "test-token-123" };
-    
-    // Worker should return 401 without token
-    expect(true).toBe(true); // Actual test requires worker instance
-  });
-
-  test("rejects invalid episode numbers", async () => {
-    const req = new Request("https://stream.watchlist.app/resolve?token=test-token-123", {
-      method: "POST",
-      body: JSON.stringify({ title: "Naruto", episode: 0 }),
-      headers: { "Content-Type": "application/json" },
-    });
-
-    expect(true).toBe(true); // Actual test requires worker instance
-  });
-
-  test("normalizes titles correctly", () => {
-    const normalize = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
-    expect(normalize("Naruto Shippuden")).toBe("nartoshippuden");
-    expect(normalize("One Piece")).toBe("onepiece");
-  });
-
-  test("title matching requires exact or prefix match", () => {
-    const titleMatches = (linkText, searchTitle) => {
-      const normLink = linkText.toLowerCase().replace(/[^a-z0-9]/g, "");
-      const normSearch = searchTitle.toLowerCase().replace(/[^a-z0-9]/g, "");
-      return normLink === normSearch || normLink.startsWith(normSearch + "-");
-    };
-
-    expect(titleMatches("Naruto", "Naruto")).toBe(true);
-    expect(titleMatches("Naruto Shippuden", "Naruto")).toBe(false); // Not a prefix match
-    expect(titleMatches("One Piece", "One")).toBe(false); // Too short
-  });
+const env = { STREAM_TOKEN: 'test-token-123' };
+const BASE = 'https://stream.example/resolve';
+const post = (q, body) => new Request(BASE + q, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
+let passed = 0, failed = 0;
+async function t(name, fn) {
+  try { await fn(); passed++; console.log('ok   ' + name); }
+  catch (e) { failed++; console.log('FAIL ' + name + '  ' + e.message); }
+}
+
+await t('no token is refused (401)', async () => {
+  const r = await worker.fetch(post('', { title: 'x', episode: 1 }), env);
+  assert.equal(r.status, 401);
+});
+await t('a wrong token is refused (401)', async () => {
+  const r = await worker.fetch(post('?token=nope', { title: 'x', episode: 1 }), env);
+  assert.equal(r.status, 401);
+});
+await t('an unset STREAM_TOKEN never accepts an empty token', async () => {
+  const r = await worker.fetch(post('?token=', { title: 'x', episode: 1 }), {});
+  assert.equal(r.status, 401);
+});
+await t('GET is refused (405)', async () => {
+  const r = await worker.fetch(new Request(BASE + '?token=test-token-123'), env);
+  assert.equal(r.status, 405);
+});
+await t('a bad episode with the right token is a 400, before any lookup', async () => {
+  const r = await worker.fetch(post('?token=test-token-123', { title: 'x', episode: 0 }), env);
+  assert.equal(r.status, 400);
+});
+await t('CORS preflight allows only the app origins', async () => {
+  const ok = await worker.fetch(new Request(BASE, { method: 'OPTIONS', headers: { Origin: 'https://theteknojunkie456.github.io' } }), env);
+  const bad = await worker.fetch(new Request(BASE, { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }), env);
+  assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://theteknojunkie456.github.io');
+  assert.equal(bad.headers.get('Access-Control-Allow-Origin'), '');
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

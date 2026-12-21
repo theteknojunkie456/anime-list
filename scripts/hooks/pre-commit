@@ -1,18 +1,10 @@
 #!/bin/sh
-# Auto-sync friends.html with index.html.
-# friends.html is a generated twin of index.html — identical except the
-# localStorage key — so the public tracker and the Friends-identity build never
-# drift. Whenever index.html is part of a commit, regenerate friends.html and
-# stage it so both go up together. (See ARCHITECTURE.md §3.)
+# Gate only. friends.html and the service-worker stamp are no longer regenerated and staged
+# here: they are built at deploy time (scripts/build-twins.mjs, scripts/stamp-sw.mjs), so a
+# commit touches only the files it was about. (See ARCHITECTURE.md §3.)
 if git diff --cached --name-only | grep -qx 'index.html'; then
-  sed "s/const LSKEY='animelist_v4'/const LSKEY='animelist_friends_v4'/" index.html > friends.html
-  git add friends.html
-  echo "pre-commit: friends.html regenerated from index.html"
-  # The service worker cache name is stamped from index.html content, so any change
-  # to the app installs a new worker and drops every older cache. Without this sw.js
-  # never changes, no device installs a new worker, and phones keep serving a cache
-  # from months ago.
-  node scripts/stamp-sw.mjs && git add sw.js
+  # Gate: a syntax error in index.html blanks the whole live app, so it never gets committed.
+  node scripts/check-syntax.mjs index.html || { echo 'pre-commit: index.html has a syntax error - commit refused'; exit 1; }
 fi
 
 # The official app's Xcode project is generated from project.yml and the loose

@@ -60,11 +60,12 @@ There is no bundler — what you write is what ships.
 identity can run on the same origin for testing Friends end-to-end:
 
 ```bash
-sed "s/const LSKEY='animelist_v4'/const LSKEY='animelist_friends_v4'/" index.html > friends.html
+node scripts/build-twins.mjs     # writes friends.html (untracked, gitignored)
 ```
 
-**Rule: after every change to `index.html`, regenerate `friends.html` with that
-command.** Never edit `friends.html` directly — your change will be overwritten.
+`friends.html` is no longer committed. The deploy job builds it (and stamps `sw.js`) before
+publishing, and the pre-commit hook only syntax-checks `index.html`. Run the command above when
+you need the twin locally. Never edit `friends.html` directly.
 
 ---
 
@@ -1242,7 +1243,7 @@ appears to work for about ten seconds.
   characters that matter before it, so editing the middle of a code works.
 
 **Workflow**
-- After editing `index.html`, **regenerate `friends.html`** (§3).
+- Need `friends.html` locally? `node scripts/build-twins.mjs` (§3). It is built at deploy, not committed.
 - Syntax-check the inline JS before shipping.
 - Web changes go live via GitHub Pages; the app auto-updates (§9).
 - After changing the app mark, re-render **every** copy from `icons/icon-1024.png`

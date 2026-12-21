@@ -45,7 +45,7 @@ const out=[];let bad=0;
 const t=(n,ok,x)=>{if(!ok)bad++;const l=(ok?'ok   ':'FAIL ')+n+(x!==undefined?'  '+JSON.stringify(x):'');out.push(l);console.log(l);};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 process.on('unhandledRejection',e=>{console.log('CRASH '+String(e&&e.message||e).split('\n')[0]);process.exit(2);});
-await sleep(800);
+for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:'+WEB+'/index.html')).ok)break;}catch(e){}await sleep(50);}   // poll until the server answers
 const b=await chromium.launch({args:['--host-resolver-rules=MAP wl-public.test 127.0.0.1','--autoplay-policy=no-user-gesture-required']});
 const ctx=await b.newContext({viewport:{width:900,height:600}});
 const p=await ctx.newPage(); const errs=[]; const wreq=[]; p.on('request',r=>wreq.push(r.url()));
@@ -87,8 +87,8 @@ t('loading indicator is gone once playing',await ev(()=>!document.querySelector(
 t('the original external routing was NOT used',await ev(()=>window.__ext.length===0),await ev(()=>window.__ext));
 
 // ── play / pause ──────────────────────────────────────────────────────────────
-await p.click('[data-a="pp"]'); await sleep(300);
-t('pause button pauses',await ev(()=>document.querySelector('.avx-pl video').paused));
+await p.click('[data-a="pp"]');
+t('pause button pauses',await until(()=>ev(()=>document.querySelector('.avx-pl video').paused)));
 const tp=await T(); await sleep(700);
 t('time holds while paused',Math.abs((await T())-tp)<0.2);
 await p.click('[data-a="pp"]');
@@ -98,28 +98,28 @@ t('play button resumes',await until(()=>ev(()=>!document.querySelector('.avx-pl 
 const box=await ev(()=>{const r=document.querySelector('.avx-tap').getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height};});
 await p.click('[data-a="pp"]'); await sleep(200); // pause so the clock is steady
 const t0=await T();
-await p.mouse.click(box.x+box.w*0.85,box.y+box.h*0.45); await p.mouse.click(box.x+box.w*0.85,box.y+box.h*0.45); await sleep(500);
+await p.mouse.click(box.x+box.w*0.85,box.y+box.h*0.45); await p.mouse.click(box.x+box.w*0.85,box.y+box.h*0.45); await until(async()=>Math.abs((await T())-t0-10)<1.2);
 const t1=await T(); t('double-tap on the right skips forward 10 s',Math.abs((t1-t0)-10)<1.2,{from:t0,to:t1});
-await p.mouse.click(box.x+box.w*0.15,box.y+box.h*0.45); await p.mouse.click(box.x+box.w*0.15,box.y+box.h*0.45); await sleep(500);
+await p.mouse.click(box.x+box.w*0.15,box.y+box.h*0.45); await p.mouse.click(box.x+box.w*0.15,box.y+box.h*0.45); await until(async()=>Math.abs((t1-await T())-10)<1.2);
 const t2=await T(); t('double-tap on the left rewinds 10 s',Math.abs((t1-t2)-10)<1.2,{from:t1,to:t2});
 await ev(()=>{const r=document.querySelector('.avx-tl');r.value=500;r.dispatchEvent(new Event('input'));r.dispatchEvent(new Event('change'));});
-await sleep(500); const t3=await T(); t('timeline seeks (50% of 60 s)',Math.abs(t3-30)<2,t3);
-await p.keyboard.press('ArrowRight'); await sleep(300); const t4=await T(); t('keyboard right arrow skips 10 s',Math.abs((t4-t3)-10)<1.2,t4);
+await until(async()=>Math.abs((await T())-30)<2); const t3=await T(); t('timeline seeks (50% of 60 s)',Math.abs(t3-30)<2,t3);
+await p.keyboard.press('ArrowRight'); await until(async()=>Math.abs((await T())-t3-10)<1.2); const t4=await T(); t('keyboard right arrow skips 10 s',Math.abs((t4-t3)-10)<1.2,t4);
 t('current time and duration are shown',await ev(()=>/\d+:\d\d/.test(document.querySelector('.avx-cur').textContent)&&/1:0\d|0:5\d/.test(document.querySelector('.avx-dur').textContent)),await ev(()=>document.querySelector('.avx-dur').textContent));
 
 // ── fullscreen ────────────────────────────────────────────────────────────────
-await p.click('[data-a="fs"]'); await sleep(500);
-t('fullscreen button enters fullscreen',await ev(()=>!!document.fullscreenElement&&document.fullscreenElement.classList.contains('avx-pl')));
-await p.click('[data-a="fs"]').catch(()=>{}); await ev(()=>document.fullscreenElement&&document.exitFullscreen()).catch(()=>{}); await sleep(300);
-t('fullscreen can be left',await ev(()=>!document.fullscreenElement));
+await p.click('[data-a="fs"]');
+t('fullscreen button enters fullscreen',await until(()=>ev(()=>!!document.fullscreenElement&&document.fullscreenElement.classList.contains('avx-pl'))));
+await p.click('[data-a="fs"]').catch(()=>{}); await ev(()=>document.fullscreenElement&&document.exitFullscreen()).catch(()=>{});
+t('fullscreen can be left',await until(()=>ev(()=>!document.fullscreenElement)));
 
 // ── subtitles ─────────────────────────────────────────────────────────────────
-await p.click('[data-a="cc"]'); await sleep(200);
-t('subtitle menu lists the source\'s tracks',await ev(()=>[...document.querySelectorAll('.avx-menu button')].map(x=>x.textContent).join()==='Off,English'));
-await p.click('.avx-menu button[data-s="0"]'); await sleep(300);
-t('choosing a subtitle track shows it',await ev(()=>document.querySelector('.avx-pl video').textTracks[0].mode==='showing'));
-await p.click('[data-a="cc"]'); await p.click('.avx-menu button[data-s="-1"]'); await sleep(200);
-t('choosing Off hides it',await ev(()=>document.querySelector('.avx-pl video').textTracks[0].mode==='disabled'));
+await p.click('[data-a="cc"]');
+t('subtitle menu lists the source\'s tracks',await until(()=>ev(()=>[...document.querySelectorAll('.avx-menu button')].map(x=>x.textContent).join()==='Off,English')));
+await p.click('.avx-menu button[data-s="0"]');
+t('choosing a subtitle track shows it',await until(()=>ev(()=>document.querySelector('.avx-pl video').textTracks[0].mode==='showing')));
+await p.click('[data-a="cc"]'); await p.click('.avx-menu button[data-s="-1"]');
+t('choosing Off hides it',await until(()=>ev(()=>document.querySelector('.avx-pl video').textTracks[0].mode==='disabled')));
 
 // ── Sub / Dub ─────────────────────────────────────────────────────────────────
 await p.click('[data-a="pp"]'); // play again
@@ -147,8 +147,8 @@ await until(async()=>(await T())>0.5);
 await ev(()=>{const v=document.querySelector('.avx-pl video');v.currentTime=20;}); await sleep(5600);
 const pos=await ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1')||'{}')['777']);
 t('position saves automatically while playing',!!pos&&pos.ep===2&&pos.t>=18,pos);
-await ctl('.avx-top [data-a="close"]'); await sleep(300);
-t('closing the player removes it',await ev(()=>!document.querySelector('.avx-pl')));
+await ctl('.avx-top [data-a="close"]');
+t('closing the player removes it',await until(()=>ev(()=>!document.querySelector('.avx-pl'))));
 const saved=await ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1')||'{}')['777']);
 t('closing saves the final position',!!saved&&saved.ep===2&&saved.t>=18,saved);
 await ev(()=>watchAnime('s1',2));
@@ -164,11 +164,11 @@ const userBefore=await ev(()=>JSON.stringify({ep:anime[0].ep,status:anime[0].sta
 await ev(()=>watchAnime('s1',2)); await until(async()=>(await T())>0.1,10000);
 await ev(()=>{document.querySelector('.avx-pl video').currentTime=36;}); await sleep(1500);   // 60% of 60 s: not yet
 t('under 90% does not mark the episode watched',await ev(()=>anime[0].ep)===1);
-await ev(()=>{document.querySelector('.avx-pl video').currentTime=56;}); await sleep(1500);
-t('past 90% marks the episode watched in the existing tracker',await ev(()=>anime[0].ep)===2,await ev(()=>anime[0].ep));
+await ev(()=>{document.querySelector('.avx-pl video').currentTime=56;});
+t('past 90% marks the episode watched in the existing tracker',await until(()=>ev(()=>anime[0].ep===2)),await ev(()=>anime[0].ep));
 t('the existing Undo bar is offered',await ev(()=>document.getElementById('markWatched').classList.contains('on')&&/Undo/.test(document.querySelector('#markWatched .mw-go').textContent)));
-await ev(()=>document.querySelector('#markWatched .mw-go').click()); await sleep(300);
-t('Undo restores the previous progress',await ev(()=>anime[0].ep)===1);
+await ev(()=>document.querySelector('#markWatched .mw-go').click());
+t('Undo restores the previous progress',await until(()=>ev(()=>anime[0].ep===1)));
 t('other user data is untouched',await ev(()=>{const x=anime[0];return JSON.stringify({ep:1,status:x.status,title:x.title});})===userBefore);
 
 // ── autoplay next ─────────────────────────────────────────────────────────────

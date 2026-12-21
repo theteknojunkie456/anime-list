@@ -19,7 +19,7 @@ const mock=http.createServer((q,s)=>{hits.push(q.url);
   s.statusCode=404;s.end('{}');}).listen(MOCK);
 const webSrv=spawn('python3',['-m','http.server',String(WEB)],{cwd:REPO,stdio:'ignore'});
 (async()=>{
-  await new Promise(r=>setTimeout(r,800));
+  for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:'+WEB+'/index.html')).ok)break;}catch(e){}await new Promise(r=>setTimeout(r,50));}   // poll until the server answers
   const b=await chromium.launch({args:['--host-resolver-rules=MAP wl-public.test 127.0.0.1']});
   const out=[];const t=(n,ok,x)=>{out.push((ok?'ok   ':'FAIL ')+n+(x!==undefined?'  '+JSON.stringify(x):''));};
   async function run(ua){

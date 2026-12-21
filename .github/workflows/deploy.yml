@@ -30,7 +30,20 @@ concurrency:
 # it re-ran the UPLOAD too, producing a second artifact named github-pages and
 # turning a transient "count is 0" into a permanent "count is 2".
 jobs:
+  # A deploy goes out only if the suite passes. Tests used to run beside the deploy, so a
+  # red suite changed nothing about what shipped; the suite was red for twelve runs in
+  # a row and every one of them deployed. Same command as tests.yml, no advisory flags.
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: sh scripts/suite.sh --ci
+
   build:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

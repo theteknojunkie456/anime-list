@@ -599,6 +599,44 @@
   }
 
   // Browser entry: run only on the public web build, and never in the native app.
+
+  // ── AniSrc embed adapter (opt-in) ───────────────────────────────────────────
+  // AniSrc documents a plain iframe embed (https://anisrc.ru/docs): /embed/anime/{anilistId}/{ep}[-dub].
+  // This builds exactly that documented URL. Nothing is extracted, decrypted or proxied, and its
+  // player and ads stay in a sandboxed iframe. Off unless the user sets localStorage avx_src=anisrc.
+  // Playable episodes come from its published id lists (documented, CORS-enabled); if they can't
+  // be read the embed is still offered and its own player reports a missing episode.
+  function anisrcSource(env){
+    var BASE = 'https://anisrc.ru', lists = {}, loading = {};
+    function load(name){
+      if(lists[name]) return Promise.resolve(lists[name]);
+      if(loading[name]) return loading[name];
+      loading[name] = Promise.resolve().then(function(){
+        var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var t = setTimeout(function(){ if(ac) ac.abort(); }, 8000);
+        return env.fetch(BASE + '/ids/' + name, {credentials: 'omit', signal: ac && ac.signal}).then(function(r){ clearTimeout(t); return r.ok ? r.text() : null; });
+      }).then(function(txt){
+        loading[name] = null;
+        if(txt == null) return null;
+        var set = {}; txt.split('\n').forEach(function(l){ l = l.trim(); if(/^\d+_\d+$/.test(l)) set[l] = 1; });
+        return (lists[name] = set);
+      }, function(){ loading[name] = null; return null; });
+      return loading[name];
+    }
+    return {
+      id: 'anisrc', authorized: true,
+      resolve: function(aniId, ep, lang){
+        var id = Number(aniId), n = Number(ep);
+        if(!(id > 0) || !(n >= 1) || n !== Math.floor(n)) return Promise.resolve(null);
+        var dub = lang === 'dub';
+        return load(dub ? 'eps_anilist_dub.txt' : 'eps_anilist.txt').then(function(set){
+          if(set && !set[id + '_' + n]) return null;           // published as not playable: say unavailable
+          return {kind: 'embed', url: BASE + '/embed/anime/' + id + '/' + n + (dub ? '-dub' : '') + '?autonext=0', subtitles: []};
+        });
+      }
+    };
+  }
+
   function boot(){
     try{
       if(typeof V1_PUBLIC === 'undefined' || !V1_PUBLIC) return;
@@ -611,11 +649,12 @@
         mark: function(id, ep){ if(typeof autoMarkWatched === 'function') autoMarkWatched(id, ep); },   // the app's own progress + Undo
         fallback: function(a, ep){ if(typeof routeFree === 'function') routeFree(a, ep, true); }
       });
+      try{ if(root.localStorage.getItem('avx_src') === 'anisrc') core.registerSource(anisrcSource({fetch: function(u,o){ return root.fetch(u,o); }})); }catch(e){}
       core.play = P.play; core.closePlayer = P.close; core.playerActive = P.active;
       root.AVX = core;
     }catch(e){}
   }
 
-  if(typeof module !== 'undefined' && module.exports){ module.exports = {create: create, makePlayer: makePlayer}; }
+  if(typeof module !== 'undefined' && module.exports){ module.exports = {create: create, makePlayer: makePlayer, anisrcSource: anisrcSource}; }
   else boot();
 })(typeof window !== 'undefined' ? window : globalThis);

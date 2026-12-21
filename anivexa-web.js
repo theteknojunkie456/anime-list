@@ -268,7 +268,7 @@
         return Promise.resolve().then(function(){ return a.resolve(aniId, ep, l); }).then(function(r){
           var ok = r && /^(hls|mp4|embed)$/.test(r.kind) && okUrl(r.url);
           var subs = ok && Array.isArray(r.subtitles) ? r.subtitles.filter(function(t){ return t && okUrl(t.url); }).slice(0, 12).map(function(t){ return {url: t.url, label: String(t.label || t.lang || 'Subtitles').slice(0, 40), lang: String(t.lang || '').slice(0, 12)}; }) : [];
-          return ok ? {kind: r.kind, url: r.url, subtitles: subs, by: a.id, lang: l} : next();
+          return ok ? {kind: r.kind, url: r.url, subtitles: subs, by: a.id, lang: l, startParam: (typeof r.startParam === 'string' && /^\w{1,20}$/.test(r.startParam)) ? r.startParam : ''} : next();
         }, next);
       }
       return next();
@@ -412,16 +412,17 @@
     function attach(src, startAt){
       var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); busy(true);
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
-      S.src = src; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
+      S.src = src; S.prov = null; S.advanced = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
       clearTimeout(S.timers.load);
       S.timers.load = setTimeout(function(){ fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
       if(src.kind === 'embed'){
         // A provider's own player: its controls are the provider's, and we cannot see its position.
-        var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = src.url; f.setAttribute('allow', 'fullscreen; autoplay; picture-in-picture'); f.setAttribute('allowfullscreen', '');
+        var u = src.url; if(src.startParam && startAt > 0){ u += (u.indexOf('?') < 0 ? '?' : '&') + src.startParam + '=' + Math.floor(startAt); }
+        var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = u; S.prov = f; f.setAttribute('allow', 'fullscreen; autoplay; picture-in-picture'); f.setAttribute('allowfullscreen', '');
         f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); f.setAttribute('referrerpolicy', 'no-referrer');
         f.addEventListener('load', function(){ clearTimeout(S.timers.load); busy(false); });
         stage.appendChild(f); S.vid = null; q('.avx-tap').style.display = 'none'; q('.avx-bot').style.display = 'none';
-        note('Controls come from the video provider. Playback position is not saved for this source.', 6000);
+        note(src.startParam ? 'Controls come from the video provider.' : 'Controls come from the video provider. Playback position is not saved for this source.', 6000);
         return;
       }
       q('.avx-tap').style.display = ''; q('.avx-bot').style.display = '';
@@ -471,6 +472,24 @@
         S.marked = true;
         try{ var it = E.find(S.a.id); if(it && S.ep > (it.ep || 0)) E.mark(S.a.id, S.ep); }catch(e){}
       }
+    }
+    // Progress from a provider's iframe (AniSrc documents PLAYER_EVENT postMessages). Accepted only from
+    // that exact iframe window and the origin of the URL we loaded; every field is validated as a number.
+    function onProv(e){
+      try{
+        if(!S || !S.prov || !S.src || e.source !== S.prov.contentWindow) return;
+        if(e.origin !== new URL(S.src.url).origin) return;
+        var m = e.data; if(!m || m.type !== 'PLAYER_EVENT' || !m.data) return; var d = m.data;
+        var t = Number(d.player_progress), dur = Number(d.player_duration), ep = Number(d.player_info && d.player_info.episode);
+        if(ep && ep !== S.ep) return;
+        if(!(dur > 0) || !(t >= 0) || t > dur + 1) return;
+        if(Date.now() - (S.lastSave || 0) >= SAVE_MS || d.player_status === 'paused' || d.player_status === 'completed'){ core.savePos(S.a.aniId, S.ep, t, dur, S.lang); S.lastSave = Date.now(); }
+        if(!S.marked && t / dur >= 0.9 && t >= Math.min(300, dur * 0.5)){
+          S.marked = true;
+          try{ var it = E.find(S.a.id); if(it && S.ep > (it.ep || 0)) E.mark(S.a.id, S.ep); }catch(x){}
+        }
+        if(d.player_status === 'completed' && !S.advanced){ S.advanced = true; finish(); }
+      }catch(x){}
     }
     function persist(){
       if(!S || !S.vid) return; var v = S.vid; if(!(v.duration > 0)) return;
@@ -577,7 +596,7 @@
         else if(k === 'p'){ var p = core.step(S.a.aniId, S.ep, -1); if(p) go(p.ep, p.lang, 0); }
         poke();
       };
-      doc.addEventListener('keydown', S.key);
+      doc.addEventListener('keydown', S.key); win.addEventListener('message', onProv);
       S.vis = function(){ if(doc.hidden) persist(); };
       doc.addEventListener('visibilitychange', S.vis);
       win.addEventListener('pagehide', S.vis);
@@ -589,7 +608,7 @@
       Object.keys(S.timers).forEach(function(k){ clearTimeout(S.timers[k]); });
       try{ S.vid && S.vid.pause(); }catch(e){}
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} }
-      doc.removeEventListener('keydown', S.key); doc.removeEventListener('visibilitychange', S.vis); win.removeEventListener('pagehide', S.vis);
+      doc.removeEventListener('keydown', S.key); win.removeEventListener('message', onProv); doc.removeEventListener('visibilitychange', S.vis); win.removeEventListener('pagehide', S.vis);
       try{ if(doc.fullscreenElement) doc.exitFullscreen(); }catch(e){}
       S.root.remove(); var f = S.prevFocus; S = null;
       try{ if(!silent && f && f.focus) f.focus(); }catch(e){}
@@ -631,7 +650,7 @@
         var dub = lang === 'dub';
         return load(dub ? 'eps_anilist_dub.txt' : 'eps_anilist.txt').then(function(set){
           if(set && !set[id + '_' + n]) return null;           // published as not playable: say unavailable
-          return {kind: 'embed', url: BASE + '/embed/anime/' + id + '/' + n + (dub ? '-dub' : '') + '?autonext=0', subtitles: []};
+          return {kind: 'embed', url: BASE + '/embed/anime/' + id + '/' + n + (dub ? '-dub' : '') + '?autonext=0', subtitles: [], startParam: 'startAt'};
         });
       }
     };

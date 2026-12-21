@@ -29,6 +29,7 @@ const mock=http.createServer((q,s)=>{
     return s.end(JSON.stringify({anihq:{episodes:{sub:[1,2,3,4].map(mk),dub:[1,2].map(mk)}}}));
   }
   if(q.url.startsWith('/map/777')){ s.writeHead(200,{...CORS,'content-type':'application/json'}); return s.end('{"mappings":{"mal":9}}'); }
+  if(q.url.startsWith('/embed/')){ s.writeHead(200,{'content-type':'text/html'}); return s.end('<!doctype html><title>provider</title><p>provider player</p>'); }
   if(q.url.startsWith('/v/subs.vtt')){ s.writeHead(200,{...CORS,'content-type':'text/vtt'}); return s.end(readFileSync(join(DIR,'subs.vtt'))); }
   if(/^\/v\/(sub|dub)-\d\.webm/.test(q.url)){
     const f=join(DIR,'clip.webm'), size=statSync(f).size, buf=readFileSync(f), r=q.headers.range;
@@ -73,6 +74,7 @@ await ev(()=>{window.__ext.length=0;});
 // ── register a test adapter (a stand-in for a future authorized source) ───────
 await ev((M)=>{
   AVX.registerSource({id:'test',authorized:true,resolve:async(id,ep,l)=>{
+    if(window.__embed) return {kind:'embed',url:'http://localhost:'+M+'/embed/777/'+ep+'?autonext=0',startParam:'startAt'};
     if(window.__badEp===ep) return {kind:'mp4',url:'http://localhost:'+M+'/v/missing.webm'};
     return {kind:'mp4',url:'http://localhost:'+M+'/v/'+l+'-'+ep+'.webm',subtitles:[{label:'English',lang:'en',url:'http://localhost:'+M+'/v/subs.vtt'}]};
   }});
@@ -189,6 +191,30 @@ t('controls hide after inactivity while playing',await ev(()=>document.querySele
 await p.mouse.move(box.x+80,box.y+90); await sleep(300);
 t('controls return on interaction',await ev(()=>!document.querySelector('.avx-pl').classList.contains('idle')));
 await ctl('.avx-top [data-a="close"]'); await sleep(200);
+
+// ── provider embed: resume and progress from its PLAYER_EVENT messages ─────────
+await ev(()=>{anime[0].ep=1;anime[0].status='watching';try{document.getElementById('markWatched').classList.remove('on');}catch(e){}AVX.savePos(777,3,20,100,'sub');window.__embed=true;}); hits.length=0;   // known starting point for this section
+await ev(()=>watchAnime('s1',3));
+t('an embed source loads the provider iframe',await until(()=>ev(()=>!!document.querySelector('.avx-pl iframe.avx-prov'))));
+t('the saved position is passed as startAt (resume)',await ev(()=>/\/embed\/777\/3\?autonext=0&startAt=20$/.test(document.querySelector('.avx-prov').getAttribute('src'))),await ev(()=>document.querySelector('.avx-prov').getAttribute('src')));
+t('the sandboxed iframe is not given popups or top navigation',await ev(()=>!/allow-(popups|top-navigation)/.test(document.querySelector('.avx-prov').getAttribute('sandbox'))));
+const fr=p.frames().find(f=>/\/embed\/777\/3/.test(f.url()));
+t('the provider frame is a real cross-origin window',!!fr);
+const evt=(pr,du,ep,st)=>fr.evaluate(([a,b,c,d])=>parent.postMessage({type:'PLAYER_EVENT',data:{player_info:{episode:c},player_status:d,player_progress:a,player_duration:b}},'*'),[pr,du,ep,st]);
+await evt(30,100,3,'playing');
+t('provider progress is saved for resume',await until(()=>ev(()=>{const r=JSON.parse(localStorage.getItem('avx_pos_v1')||'{}')['777'];return r&&r.ep===3&&r.t===30;})),await ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1')||'{}')['777']));
+await ev(()=>window.postMessage({type:'PLAYER_EVENT',data:{player_info:{episode:3},player_status:'playing',player_progress:99,player_duration:100}},'*')); await sleep(400);
+t('a message from the page itself (not the iframe) is ignored',await ev(()=>anime[0].ep===1&&JSON.parse(localStorage.getItem('avx_pos_v1'))['777'].t===30),await ev(()=>({ep:anime[0].ep,pos:JSON.parse(localStorage.getItem('avx_pos_v1'))['777']})));
+await evt(99,100,4,'playing'); await sleep(400);
+t('a message about a different episode is ignored',await ev(()=>anime[0].ep===1));
+await evt(Number.NaN,100,3,'playing'); await evt(50,-5,3,'playing'); await sleep(300);
+t('malformed numbers are ignored',await ev(()=>anime[0].ep===1&&JSON.parse(localStorage.getItem('avx_pos_v1'))['777'].t===30));
+await evt(95,100,3,'playing');
+t('past 90% marks the episode watched via the existing tracker',await until(()=>ev(()=>anime[0].ep===3)),await ev(()=>anime[0].ep));
+await ev(()=>document.querySelector('#markWatched .mw-go').click());
+t('Undo restores progress',await until(()=>ev(()=>anime[0].ep===1)));
+await ctl('.avx-top [data-a="close"]'); await sleep(200);
+await ev(()=>{window.__embed=false;});
 
 // ── errors ────────────────────────────────────────────────────────────────────
 await ev(()=>{window.__badEp=3;}); await ev(()=>watchAnime('s1',3));

@@ -13,6 +13,9 @@ resolution only**.
 | Reads episode numbers, titles and sub/dub availability from `GET /episodes/:anilistId` | Call `/watch/...` or `/stream/...` (never requested; a test asserts it) |
 | Reads cross-platform ids from `GET /map/:anilistId` (kept in the cache entry) | Write to your list, progress, ratings, notes or statuses |
 | Fills the episode strip: a count when nothing else knows one, titles AniList lacks | Replace `watchAnime(id, n)`, `routeFree()` or any Watch routing |
+| Shows a Sub/Dub switch (when both exist), remembers the choice (`avx_lang`), marks episodes missing the chosen version and names the alternative | Assume every show or episode has both versions |
+| Provides `AVX.step()` (next/previous episode keeping the language) and `AVX.savePos()/resumeAt()` (resume position, `avx_pos_v1`) for a future player | Mark episodes watched or change the list's progress |
+| Provides `AVX.registerSource()`: a slot that accepts only adapters declaring `authorized:true` and returning https `hls`/`mp4`/`embed` | Ship any adapter: none are registered |
 | Falls back silently to what the app already did | Run in the official iOS app |
 
 Existing providers (AniList, Jikan, TVMaze, your own Sources) are untouched and
@@ -116,13 +119,14 @@ asserts all of the above, including that no native file differs from `origin/mai
 ## Tests
 
 ```sh
-node scripts/anivexa-isolation-test.mjs      # plain Node, no browser: gating, endpoints, parsing, timeout, cache, breaker, data safety
+node scripts/anivexa-isolation-test.mjs      # plain Node, no browser: gating, endpoints, parsing, Sub/Dub, stepping, resume, source registry, timeout, cache, breaker, data safety
+node scripts/anivexa-runtime-test.mjs        # real Chromium: web build vs the WatchListNative user agent (skips without Playwright)
 sh scripts/suite.sh --ci                     # the existing non-browser suite
 ```
 
 ## Known limits
 
-- **No playback.** Nothing here plays video. Watch still opens your configured sources.
+- **No playback and no player UI yet.** Nothing here plays video. The language, stepping, resume and source-slot logic exist and are tested, but no authorized source is connected and no player screen is built. Watch still opens your configured sources.
 - **Episode progress** keeps using the existing mechanisms; Anivexa has no progress endpoint.
 - **Reliability and licensing are the operator's.** Anivexa aggregates 14 third-party sites that change or
   go offline independently, and its Reanime/FlixCloud playback code is out of scope here. Re:ANIME's

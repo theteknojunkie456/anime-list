@@ -24,6 +24,8 @@
   var DEFAULT_BASE = '';              // e.g. 'https://anivexa.example.com' — empty = disabled
   var KEY_BASE = 'avx_base';
   var KEY_CACHE = 'avx_cache_v1';
+  var KEY_LANG = 'avx_lang';
+  var KEY_POS = 'avx_pos_v1';       // resume positions, kept apart from the list (never synced into it)
   var TIMEOUT_MS = 4000;              // /episodes can be slower than a cached AniList hit
   var TTL_OK = 6 * 3600 * 1000;       // a good answer is reused for six hours
   var TTL_FAIL = 10 * 60 * 1000;      // a failure is remembered briefly, so we do not hammer
@@ -175,7 +177,92 @@
     // True while a lookup for this show is running, so the UI can show a loading state.
     function pending(aniId){ var id = validId(aniId); return !!(id && inflight[id]); }
 
-    return {enabled: enabled, base: base, peek: peek, resolve: resolve, prime: prime, pending: pending,
+    // ── Sub / Dub ─────────────────────────────────────────────────────────────
+    // The preference is remembered per device under its own key. Availability comes from
+    // the cached /episodes answer; nothing is assumed: a show or episode may have either,
+    // both, or neither.
+    function pref(){ var v = lsGet(KEY_LANG); return v === 'dub' ? 'dub' : 'sub'; }
+    function setPref(v){ if(v === 'sub' || v === 'dub') lsSet(KEY_LANG, v); return pref(); }
+    // What can be used for episode n: the wanted language if it exists, otherwise the
+    // other one (fellBack), otherwise nothing (use === null).
+    function lang(aniId, n){
+      var d = peek(aniId), want = pref(), e = d && d.eps && d.eps[n];
+      var has = {sub: !!(e && e.sub), dub: !!(e && e.dub)};
+      var other = want === 'sub' ? 'dub' : 'sub';
+      var use = has[want] ? want : (has[other] ? other : null);
+      return {want: want, has: has, use: use, fellBack: !!use && use !== want, known: !!e};
+    }
+    // How many episodes exist in each language, for showing the Sub/Dub switch.
+    function langs(aniId){
+      var d = peek(aniId), c = {sub: 0, dub: 0};
+      if(d && d.eps) Object.keys(d.eps).forEach(function(k){ if(d.eps[k].sub) c.sub++; if(d.eps[k].dub) c.dub++; });
+      return c;
+    }
+
+    // ── Next / previous episode, keeping the chosen language where possible ────────
+    // Returns the nearest episode after (dir=1) or before (dir=-1) n that has any video
+    // version, with the language to use for it. null at either end of the list.
+    function step(aniId, n, dir){
+      var d = peek(aniId); if(!d || !d.eps) return null;
+      for(var k = n + dir; k >= 1 && k <= d.total; k += dir){
+        var l = lang(aniId, k);
+        if(l.known && l.use) return {ep: k, lang: l.use, fellBack: l.fellBack};
+      }
+      return null;
+    }
+
+    // ── Resume position ────────────────────────────────────────────────────────────
+    // Stored per show under avx_pos_v1 as {ep, t, dur, lang, at}. Only the latest
+    // position per show is kept (no duplicate entries), at most 120 shows. This never
+    // touches the list's own episode counter; marking an episode watched stays with the
+    // app's existing tracking.
+    function readPos(){ try{ var o = JSON.parse(lsGet(KEY_POS) || '{}'); return (o && typeof o === 'object') ? o : {}; }catch(e){ return {}; } }
+    function savePos(aniId, ep, t, dur, language){
+      var id = validId(aniId); ep = Number(ep); t = Number(t); dur = Number(dur);
+      if(!id || !(ep >= 1) || !isFinite(t) || t < 0 || !isFinite(dur) || dur <= 0 || t > dur + 5) return false;
+      var o = readPos();
+      o[id] = {ep: Math.floor(ep), t: Math.floor(t), dur: Math.floor(dur), lang: language === 'dub' ? 'dub' : 'sub', at: now()};
+      var ids = Object.keys(o);
+      if(ids.length > MAX_ENTRIES){ ids.sort(function(a,b){ return o[a].at - o[b].at; }); ids.slice(0, ids.length - MAX_ENTRIES).forEach(function(k){ delete o[k]; }); }
+      lsSet(KEY_POS, JSON.stringify(o));
+      return true;
+    }
+    // Where to resume: the saved spot, unless it is within 30 s of the end (then start the next
+    // episode) or in the first 10 s (then just start over).
+    function resumeAt(aniId){
+      var r = readPos()[validId(aniId)]; if(!r) return null;
+      if(r.dur - r.t < 30){ var nx = step(aniId, r.ep, 1); return nx ? {ep: nx.ep, t: 0, lang: nx.lang} : {ep: r.ep, t: 0, lang: r.lang}; }
+      return {ep: r.ep, t: r.t < 10 ? 0 : r.t, lang: r.lang};
+    }
+
+    // ── Playback sources ──────────────────────────────────────────────────────
+    // Which adapters may supply video is decided here, not by whatever a backend
+    // returns. An adapter must declare itself authorized and implement
+    // resolve(aniId, ep, lang) -> Promise<{kind:'hls'|'mp4'|'embed', url, subtitles?}|null>.
+    // None are registered: Anivexa's own stream/embed fields are never read, and no
+    // adapter here decrypts or bypasses anything.
+    var adapters = [];
+    function registerSource(a){
+      if(!a || a.authorized !== true || typeof a.resolve !== 'function' || !a.id) return false;
+      if(adapters.some(function(x){ return x.id === a.id; })) return false;
+      adapters.push(a); return true;
+    }
+    function resolveSource(aniId, ep, language){
+      var l = lang(aniId, ep).use || language;
+      var i = 0;
+      function next(){
+        if(i >= adapters.length) return Promise.resolve(null);   // nothing authorized: the caller falls back
+        var a = adapters[i++];
+        return Promise.resolve().then(function(){ return a.resolve(aniId, ep, l); }).then(function(r){
+          var ok = r && /^(hls|mp4|embed)$/.test(r.kind) && typeof r.url === 'string' && /^https:\/\//i.test(r.url);
+          return ok ? {kind: r.kind, url: r.url, subtitles: r.subtitles || [], by: a.id, lang: l} : next();
+        }, next);
+      }
+      return next();
+    }
+
+    return {pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, resolveSource: resolveSource,
+            enabled: enabled, base: base, peek: peek, resolve: resolve, prime: prime, pending: pending,
             _parseEpisodes: parseEpisodes, _parseMap: parseMap};
   }
 

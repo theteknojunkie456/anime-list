@@ -130,12 +130,51 @@ function boot({v1,native,ua}){
   ok(Object.keys(JSON.parse(big.m.avx_cache_v1)).length<=120,'cache is capped at 120 shows');
 }
 
+// ── 5b. Sub/Dub, stepping, resume, source registry ────────────────────────────
+{
+  const BODY={a:{episodes:{sub:[1,2,3,4,5].map(n=>({number:n,title:'T'+n})),dub:[1,2,4].map(n=>({number:n,title:'T'+n}))}},
+              b:{episodes:{sub:[{number:6,title:'Six'}]}}};     // ep 6: sub only; ep 3,5: sub only
+  const st=mem(); st.setItem('avx_base','https://avx.example.com');
+  const A=create({storage:st,fetch:(u)=>Promise.resolve(resp(u.includes('/map/')?MAP:BODY))});
+  await A.resolve(5);
+  ok(A.pref()==='sub','preference defaults to sub');
+  A.setPref('dub'); ok(A.pref()==='dub'&&st.m.avx_lang==='dub','preference is remembered under its own key');
+  ok(A.setPref('bogus')==='dub'&&st.m.avx_lang==='dub','an invalid language is ignored');
+  const A2=create({storage:st,fetch:()=>{throw 1;}}); ok(A2.pref()==='dub','a new instance reads the remembered preference');
+  const c=A.langs(5); ok(c.sub===6&&c.dub===3,'episode counts per language: '+JSON.stringify(c));
+  ok(A.lang(5,1).use==='dub'&&!A.lang(5,1).fellBack,'wanted language used when available');
+  ok(A.lang(5,3).use==='sub'&&A.lang(5,3).fellBack,'missing dub offers the sub alternative');
+  ok(A.lang(5,99).use===null&&!A.lang(5,99).known,'an episode nobody lists has no version');
+  ok(A.lang(5,6).use==='sub'&&A.lang(5,6).has.dub===false,'availability is reported per language');
+  ok(A.step(5,2,1).ep===3&&A.step(5,2,1).lang==='sub'&&A.step(5,2,1).fellBack,'next episode keeps the language when it can, falls back when it cannot');
+  ok(A.step(5,1,1).ep===2&&A.step(5,1,1).lang==='dub','next episode stays dub when dub exists');
+  ok(A.step(5,6,1)===null&&A.step(5,1,-1)===null,'no step past either end');
+  ok(A.step(5,4,-1).ep===3,'previous episode');
+  ok(A.savePos(5,2,300,1400,'dub')&&A.resumeAt(5).ep===2&&A.resumeAt(5).t===300&&A.resumeAt(5).lang==='dub','position is saved and resumed');
+  A.savePos(5,2,310,1400,'dub'); ok(Object.keys(JSON.parse(st.m.avx_pos_v1)).length===1,'one entry per show (no duplicates)');
+  A.savePos(5,2,5,1400,'dub'); ok(A.resumeAt(5).t===0,'resume under 10 s starts from the beginning');
+  A.savePos(5,2,1390,1400,'dub'); ok(A.resumeAt(5).ep===3&&A.resumeAt(5).t===0,'within 30 s of the end resumes at the next episode');
+  ok(!A.savePos(5,2,-1,1400)&&!A.savePos(5,0,1,1400)&&!A.savePos(0,1,1,1400)&&!A.savePos(5,1,2000,1400)&&!A.savePos(5,1,1,0),'invalid positions are rejected');
+  ok(A.resumeAt(999)===null,'no saved position, nothing to resume');
+  ok(st.m.animelist_v4===undefined,'resume data never touches list storage');
+  // source registry: only declared-authorized adapters, https only, nothing registered by default
+  ok(await A.resolveSource(5,1,'sub')===null,'no adapters registered: no source (caller falls back)');
+  ok(!A.registerSource({id:'x',resolve:()=>null})&&!A.registerSource({id:'x',authorized:'yes',resolve:()=>null})&&!A.registerSource({authorized:true,resolve:()=>null}),'unauthorized or malformed adapters are refused');
+  ok(A.registerSource({id:'own',authorized:true,resolve:async()=>({kind:'hls',url:'http://insecure/x.m3u8'})}),'an authorized adapter registers');
+  ok(await A.resolveSource(5,1,'sub')===null,'a non-https source is rejected');
+  A.registerSource({id:'ok',authorized:true,resolve:async(id,ep,l)=>({kind:'mp4',url:'https://media.example/'+id+'/'+ep+'-'+l+'.mp4',subtitles:[]})});
+  const r=await A.resolveSource(5,3,'dub'); ok(r&&r.by==='ok'&&r.lang==='sub'&&r.url.endsWith('/5/3-sub.mp4'),'falls to the next adapter and uses the available language');
+  ok(!A.registerSource({id:'ok',authorized:true,resolve:()=>null}),'duplicate adapter ids are refused');
+}
+
 // ── 6. index.html wiring ───────────────────────────────────────────────────────
 {
   const loads=HTML.match(/[^\n]*anivexa-web\.js[^\n]*/g)||[];
   ok(loads.length===1&&/if\(V1_PUBLIC&&!IS_NATIVE\)/.test(loads[0]),'index.html loads anivexa-web.js in exactly one place, behind V1_PUBLIC && !IS_NATIVE');
   const uses=(HTML.match(/[^\n]*\bAVX\b[^\n]*/g)||[]);
-  ok(uses.length>0&&uses.every(l=>/window\.AVX&&/.test(l)||/\/\/|comment/.test(l)||/\b_avx\b/.test(l)),'every use of AVX in index.html is behind window.AVX&&');
+  const codeUses=uses.filter(l=>!/^\s*\/\//.test(l));
+  ok(codeUses.length===5&&codeUses.every(l=>/try\{/.test(l)&&(/window\.AVX&&/.test(l)||/\(_avx&&|if\(_avx&&/.test(l))),'index.html: exactly 5 code lines use AVX, each inside try{} and behind window.AVX&& (or _avx, which is null unless window.AVX exists)');
+  ok(!/AVX\./.test(HTML.replace(/[^\n]*\bAVX\b[^\n]*/g,'')),'no other line in index.html references AVX');
   ok(!/<script[^>]+anivexa-web/.test(HTML),'no static <script src> for it in the page');
   ok(/watchAnime\('\$\{forId\}',\$\{n\}\)/.test(HTML),'episode tiles still call watchAnime(id, n)');
   ok(/async function routeFree\(a,epArg\)/.test(HTML),'routeFree() is still defined');

@@ -1653,8 +1653,6 @@ body.bright .hdr-title,body.bright .row-title,body.bright .row-count,body.bright
   font-size:calc(13px*var(--tx,1));font-weight:700;letter-spacing:-.02em;gap:6px;
 }
 .filt-row .fchip>span.fn{flex:none;}
-.filt-row.has-kind .fchip{padding-left:clamp(6px,2vw,10px);padding-right:clamp(6px,2vw,10px);}
-.filt-row .fchip-kind .ico{width:15px;height:15px;flex:none;}
 @media (hover:hover) and (pointer:fine){.filt-row .fchip:not(.on):not([class*="on-"]):hover{color:var(--t1);}}
 /* The selected one is a solid surface, not a wash: an opaque plate with a top
    highlight and a shadow under it, so it reads as physically raised out of the
@@ -6192,7 +6190,6 @@ html[style*="--tx"] .nbtn small{letter-spacing:0;}
     <div class="kind-toggle">
       <button type="button" class="kbtn" id="kf-watch" onclick="setKind('watch')"><i data-ic="play"></i> Anime</button>
       <button type="button" class="kbtn" id="kf-read" onclick="setKind('read')"><i data-ic="book"></i> Manga</button>
-      <button type="button" class="kbtn" id="kf-screen" onclick="setKind('screen')"><i data-ic="film"></i> Movies &amp; TV</button>
     </div>
     <div class="field-hint" id="kindHint">Anime, TV shows &amp; movies.</div>
   </div>
@@ -7076,7 +7073,9 @@ function kindOf(a){return (a&&a.kind)==='read'?'read':'watch';}
 // that decide which tab a title is on ask secOf(). Everything that asks "is this
 // watched or read" keeps asking kindOf() and needs no third answer.
 function isLive(a){return !!(a&&a.live)&&kindOf(a)==='watch';}
-function secOf(a){return kindOf(a)==='read'?'read':(a&&a.live?'screen':'watch');}
+// There is no Movies & TV section any more. A title saved with a live-action tag (one added from a
+// TV-database result) is an ordinary title in the watch list, so nothing already saved goes missing.
+function secOf(a){return kindOf(a)==='read'?'read':'watch';}
 // The detail sheet had its own local stLabel(), so anything OUTSIDE that function
 // referencing it threw ReferenceError — which is exactly what silently killed the
 // selection menu: every entry in it is built from a status label, so the whole
@@ -14772,8 +14771,6 @@ function renderFiltRow(){
   // just the everyday three so the row never scrolls; Finished/Dropped live in the sort menu
   const filts=[['all','All'],['watching',isRead?'Reading':'Watching'],['plan',isRead?'To Read':'Plan']];
 
-  const hasKind=(viewKind==='screen'||(viewKind==='watch'&&anime.some(isLive)));
-  document.getElementById('filtRow').classList.toggle('has-kind',!!hasKind);
   document.getElementById('filtRow').innerHTML=filts.map(([f,l])=>{
     const on=filterStatus===f;
     const cls=on?(f==='all'?'on':'on-'+f):'';
@@ -14782,11 +14779,7 @@ function renderFiltRow(){
     _lastCounts[f]=n;
     return`<button class="fchip${cls?' '+cls:''}" onclick="setFilter('${f}')">${l}<span class="fn${moved?' bumped':''}">${n}</span></button>`;
   }).join('')
-  // A fourth segment did not fit: four labels in a row built for three overlapped on a phone.
-  // It is a different axis (what kind of thing, not where you are with it), so it is the film
-  // icon and its count, the same icon the Add sheet uses for it; the name stays for VoiceOver.
-  +(hasKind
-    ?`<button class="fchip fchip-kind${viewKind==='screen'?' on':''}" id="screenChip" aria-pressed="${viewKind==='screen'}" aria-label="Movies &amp; TV" title="Movies &amp; TV" onclick="toggleScreenFilter()">${icon('film')}<span class="fn">${anime.filter(isLive).length}</span></button>`:'')
+
   // Sits with the Plan chip because that's the pile you stare at without choosing.
   ;   // "Decide" used to sit here, crowding the filter row it had nothing to do with — it lives under "Not sure what to watch?" now.
 }
@@ -18060,6 +18053,7 @@ function setStatus(s){
 }
 let curLive=false, pendingLive=null;   // the form is adding a film or live-action series; what the database said about it
 function setKind(k){
+  if(k==='screen')k='watch';   // retired: there is no Movies & TV choice
   curKind=(k==='read')?'read':'watch';
   curLive=(k==='screen');
   const w=document.getElementById('kf-watch'),r=document.getElementById('kf-read'),sc=document.getElementById('kf-screen');
@@ -29590,9 +29584,9 @@ function openJellyfin(msg){
   const el=document.getElementById('jfBody');if(!el)return;
   const j=jfGet();
   el.innerHTML=j
-    ?`<p class="ai-desc">Connected to <b>${schEsc(j.name||j.url)}</b>${j.user?' as <b>'+schEsc(j.user)+'</b>':''}. Watch on anything in <b>Movies and TV</b> opens it there.${j.token?` ${anime.filter(a=>isLive(a)&&a.jfId&&a.jfSrv===j.url).length} of your ${anime.filter(isLive).length} titles were found on it.`:' It opens a search for the title, because the server could not be signed in to from here.'}</p>
+    ?`<p class="ai-desc">Connected to <b>${schEsc(j.name||j.url)}</b>${j.user?' as <b>'+schEsc(j.user)+'</b>':''}. Watch on a title found on it opens it there.${j.token?` ${anime.filter(a=>isLive(a)&&a.jfId&&a.jfSrv===j.url).length} of your ${anime.filter(isLive).length} titles were found on it.`:' It opens a search for the title, because the server could not be signed in to from here.'}</p>
       <button class="ai-run-btn" style="margin-top:8px" onclick="jfDisconnect()">Disconnect</button>`
-    :`<p class="ai-desc">Jellyfin is a media server you run yourself, for your own films and shows. Connect yours and Watch on anything in <b>Movies and TV</b> opens it there.</p>
+    :`<p class="ai-desc">Jellyfin is a media server you run yourself, for your own films and shows. Connect yours and Watch on a title found on it opens it there.</p>
       <input class="ai-prompt-in" id="jfUrl" style="margin-top:8px;width:100%" placeholder="Server address, e.g. https://jellyfin.example.com" autocomplete="off" autocapitalize="none" autocorrect="off" inputmode="url">
       <input class="ai-prompt-in" id="jfUser" style="margin-top:8px;width:100%" placeholder="Username" autocomplete="off" autocapitalize="none" autocorrect="off">
       <input class="ai-prompt-in" id="jfPass" type="password" style="margin-top:8px;width:100%" placeholder="Password" autocomplete="off">
@@ -30075,6 +30069,36 @@ function aniToData(m,kind){
     img:(m.coverImage&&m.coverImage.large)||'',aniId:m.id,malId:m.idMal||0,
     aniColor:(m.coverImage&&m.coverImage.color)||'',banner:m.bannerImage||''};
 }
+// A second manga catalog. AniList is the main one; Kitsu adds most of what it lacks, above all the
+// webcomics and manhwa/manhua that never had a print run (about 63,000 titles, 8,000 of them
+// manhwa or manhua, kept current by its own community). It answers browsers (CORS open), needs no
+// key, and hands back AniList ids for most titles, which is what lets chapter tracking work on
+// them. Adult-rated titles are dropped here, the same gate the rest of the app applies.
+const KITSU_TYPES={manga:'Manga',manhwa:'Manhwa',manhua:'Manhua',novel:'Novel',oel:'Webcomic',doujin:'Doujinshi',oneshot:'One-shot'};
+async function kitsuManga(title,n){
+  const url='https://kitsu.io/api/edge/manga?filter%5Btext%5D='+encodeURIComponent(title)+'&page%5Blimit%5D='+(n||10)+'&include=mappings';
+  const r=await fetchT(url,{headers:{'Accept':'application/vnd.api+json'}},8000);
+  if(!r||!r.ok)return [];
+  const j=await r.json();
+  const maps={};
+  ((j&&j.included)||[]).forEach(x=>{if(x&&x.type==='mappings'&&x.attributes&&x.attributes.externalSite==='anilist/manga')maps[x.id]=+x.attributes.externalId||0;});
+  // Kitsu's text search also matches words buried in synopses ("true beauty" brought back Bobobo-bo),
+  // so a result has to carry every word that was typed, in its title or one of its other names.
+  const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const words=norm(title).split(' ').filter(w=>w.length>2);
+  return ((j&&j.data)||[]).map(m=>{
+    const a=m.attributes||{};
+    if(a.nsfw||a.ageRating==='R18')return null;
+    const hay=' '+norm([a.canonicalTitle].concat(Object.values(a.titles||{}),a.abbreviatedTitles||[]).join(' '))+' ';
+    if(words.length&&!words.every(w=>hay.indexOf(w)>=0))return null;
+    const ids=(((m.relationships||{}).mappings||{}).data||[]).map(d=>maps[d.id]).filter(Boolean);
+    const name=(a.titles&&(a.titles.en||a.titles.en_us))||a.canonicalTitle;
+    if(!name)return null;
+    return{id:m.id,title:name,sub:a.subtype,year:(a.startDate||'').slice(0,4),chapters:a.chapterCount||0,volumes:a.volumeCount||0,
+      status:a.status||'',img:(a.posterImage&&(a.posterImage.medium||a.posterImage.small||a.posterImage.original))||'',aniId:ids[0]||0,
+      score:a.averageRating?(+a.averageRating/10).toFixed(1):''};
+  }).filter(Boolean);
+}
 async function aniSearch(title,type){
   const q=`query($s:String,$t:MediaType){Page(perPage:6){media(search:$s,type:$t,sort:SEARCH_MATCH,isAdult:false){
     id idMal title{romaji english} coverImage{large color} bannerImage format episodes chapters volumes duration
@@ -30228,6 +30252,22 @@ async function aiAutofill(){
         title:m.title.english||m.title.romaji,
         sub:[aniLabel(m),m.startDate&&m.startDate.year,m.chapters?m.chapters+' ch':''].filter(Boolean).join(' · '),
         img:(m.coverImage&&m.coverImage.large)||'',aniId:m.id,kind:'read',data:aniToData(m,'read')}));
+      // More of the catalog: titles AniList does not have, or has under another name. Skipped when
+      // the same AniList id or the same name is already in the list above.
+      try{
+        const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+        const have=new Set(cands.map(c=>norm(c.title)));const haveIds=new Set(cands.map(c=>c.aniId).filter(Boolean));
+        (await kitsuManga(title,20)).slice(0,8).forEach(k=>{
+          if((k.aniId&&haveIds.has(k.aniId))||have.has(norm(k.title)))return;
+          have.add(norm(k.title));
+          const type=KITSU_TYPES[k.sub]||'Comic';
+          const bits=[type,k.year,k.chapters?k.chapters+' ch':''].filter(Boolean);
+          cands.push({group:'More comics',title:k.title,sub:bits.join(' · '),img:k.img,aniId:k.aniId||0,kind:'read',
+            data:{eps:k.chapters?k.chapters+' chapters':(k.volumes?k.volumes+' volumes':'ongoing'),time:'',genre:'',order:[],
+              notes:[type,k.score?'\u2605 '+k.score+' on Kitsu':'',String(k.status||'').replace(/_/g,' '),k.year].filter(Boolean).join(' \u00b7 '),
+              img:k.img,aniId:k.aniId||0,malId:0,aniColor:'',banner:''}});
+        });
+      }catch{}
     }else{
       // collapse seasons into one entry — the app shows the full season chain in
       // watch order once you pick the base series, so listing every season is noise.
@@ -30235,12 +30275,6 @@ async function aiAutofill(){
         title:m.title.english||m.title.romaji,
         sub:[aniLabel(m),m.startDate&&m.startDate.year,m.episodes?m.episodes+' eps':''].filter(Boolean).join(' · '),
         img:(m.coverImage&&m.coverImage.large)||'',aniId:m.id,kind:'watch',data:aniToData(m,'watch')}));
-      try{ // live-action is a *choice*, never a silent substitute for the anime
-        (await tvSearch(title)).slice(0,2).forEach(s=>cands.push({group:'Live action',
-          title:s.name,
-          sub:[(s.premiered||'').slice(0,4),((s.network||s.webChannel||{}).name)||''].filter(Boolean).join(' · '),
-          img:s.image?(s.image.medium||s.image.original||''):'',tvId:s.id}));
-      }catch{}
     }
   }catch{}
   btn.classList.remove('loading');formKindLabels();
@@ -30273,7 +30307,7 @@ function renderPicker(){
   };
   // group into sections in a stable order, but keep each row's ORIGINAL index so
   // applyCandidate(i) still points at the right candidate.
-  const order=['Anime','Manga','Live action','Movies','TV shows'];
+  const order=['Anime','Manga','More comics'];
   const groups=[...new Set(pickCands.map(c=>c.group||'Result'))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
   el.innerHTML=groups.map(g=>{
     const rows=pickCands.map((c,i)=>({c,i})).filter(x=>(x.c.group||'Result')===g);
@@ -30923,13 +30957,12 @@ function _updBusy(){
 // full history lives in git where it belongs.
 const RELEASE={
   v:'2026-12-13.121',
-  title:'Movies and TV, behind a filter',
-  push:'Movies and TV shows that are not anime sit behind a filter on your list, and your Letterboxd films come over in one go.',
+  title:'Letterboxd, dates and Jellyfin',
+  push:'Your Letterboxd films come over in one go, every title says when you watched it, and Watch can open your Jellyfin server.',
   notes:[
-    'Films and shows that are <b>not anime</b> have a place: add one and a <b>Movies & TV</b> filter appears on your anime list. They stay out of the way until you turn it on.',
     'Your <b>Letterboxd</b> films come over in one go: Settings, Import / Export, choose the export. Ratings, dates, reviews and the watchlist come with them.',
     'Every title says <b>when you watched it</b>: the day you finished, or how long since you last picked it up. Settings has the whole list under <b>When did I watch it?</b>',
-    'Run your own <b>Jellyfin</b> server? Connect it in Settings and Watch on a movie or show opens it there.',
+    'Run your own <b>Jellyfin</b> server? Connect it in Settings and Watch on a title opens it there.',
     '<b>Read</b> is back on the web version. It opens the link you pinned for the series.',
     'Your <b>keys and settings stay saved</b>. When a list grew past what the small on-device store holds, everything else quietly stopped saving: the admin key, your sources, your settings, all gone on the next launch. The list now moves to the larger store when it has to, and the small one is kept for the things that have nowhere else to go.',
     '<b>Watch opens the episode you tap</b>. Tapping an older episode of a show you have finished no longer opens the last one.'

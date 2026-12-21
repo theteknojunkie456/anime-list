@@ -1,9 +1,15 @@
-# Anivexa integration (WatchList V2, web only)
+# Anivexa integration and in-app player (WatchList V2, web only)
 
 WatchList's public web build can ask a self-hosted [Anivexa-API](https://github.com/walterwhite-69/Anivexa-API)
 which episodes exist for a show, identified by the show's **AniList id**, and show
-that information in the existing episode list. This is **metadata and episode
-resolution only**.
+that information in the existing episode list. It also contains a full **in-app
+player** that plays whatever an *authorized playback source* supplies.
+
+> **Status: no playback source is connected.** The player is built and tested, but it only plays what a
+> registered, authorized source adapter returns, and none ship. Anivexa's own stream URLs are **not** used:
+> they come from decrypting FlixCloud's protected playlists, and Re:ANIME's pages refuse framing
+> (`frame-ancestors 'self'`). Until an authorized source is registered, Watch behaves exactly as before.
+> See *Playback sources* below.
 
 ## What it does, and does not do
 
@@ -16,6 +22,7 @@ resolution only**.
 | Shows a Sub/Dub switch (when both exist), remembers the choice (`avx_lang`), marks episodes missing the chosen version and names the alternative | Assume every show or episode has both versions |
 | Provides `AVX.step()` (next/previous episode keeping the language) and `AVX.savePos()/resumeAt()` (resume position, `avx_pos_v1`) for a future player | Mark episodes watched or change the list's progress |
 | Provides `AVX.registerSource()`: a slot that accepts only adapters declaring `authorized:true` and returning https `hls`/`mp4`/`embed` | Ship any adapter: none are registered |
+| Opens the in-app player from `routeFree()` when (and only when) an authorized source has the episode | Open it, or change Watch at all, when no source is registered |
 | Falls back silently to what the app already did | Run in the official iOS app |
 
 Existing providers (AniList, Jikan, TVMaze, your own Sources) are untouched and
@@ -41,6 +48,39 @@ the episode strip is exactly what it was before.
 | Loading state | Episode header shows "checking…" while a lookup runs |
 | Errors | Swallowed; the UI keeps its current content |
 | Validation | Only whole-number episodes 1–5000; titles trimmed to 120 chars; generic "Episode N" titles dropped; only short scalar values kept from `/map` |
+
+## Playback sources
+
+`AVX.registerSource(adapter)` accepts an adapter only if `adapter.authorized === true`, it has an `id`, and a
+`resolve(aniId, ep, lang)` that returns `{kind:'hls'|'mp4'|'embed', url, subtitles?:[{label,lang,url}]}` or `null`.
+URLs must be https (plain http only for `localhost`). Adapters are tried in order; the first usable answer wins;
+`null` from all of them means "no in-app source" and the app's existing Watch routing runs.
+
+What a source has to be: something the provider permits for use in another application (their own embed or an
+API/CDN that allows it, your own media server, licensed content). What it must not be: a stream recovered by
+decrypting, unwrapping or spoofing a third party's protection. `embed` sources show the provider's own player:
+its controls are theirs and playback position cannot be saved.
+
+## The player
+
+Opened by `routeFree()` through `AVX.play(a, ep)`. Implemented in `anivexa-web.js` (`makePlayer`).
+
+| Feature | Behaviour |
+|---|---|
+| Play / pause | Button, tap on the video, `Space`/`K` |
+| Seek | Timeline slider; double-tap left third −10 s, right third +10 s; `←`/`→` ±10 s |
+| Fullscreen | Button, double-tap the middle, `F` (iPhone Safari uses the native video fullscreen) |
+| Volume | Slider and mute (`M`) |
+| Subtitles | Menu of the source's tracks (WebVTT) with Off; "no separate tracks" message otherwise |
+| Sub / Dub | Switch in the title bar; keeps the playback position; disabled and explained where a version is missing; falls back to the other version with a notice |
+| Previous / next | Buttons, `P`/`N`; keeps the chosen language where it exists |
+| Autoplay next | On by default, toggle in the control bar, remembered (`avx_autoplay`) |
+| Resume | Position saved every 5 s, on pause, on close and when the tab hides (`avx_pos_v1`); reopening the same episode resumes; under 10 s or within 30 s of the end it does not |
+| Progress | At 90% (and a minimum watch time) the episode is banked through the app's own `autoMarkWatched()`, so the existing Undo bar appears; never lowers progress |
+| Loading / errors | Spinner; 20 s startup deadline; clear messages for network, decode and unsupported-source failures; *Try again* and *Use my usual source* (hands the episode to the existing Watch routing) |
+| Controls | Appear on interaction, hide after 3 s while playing |
+
+Formats: HLS (native on Safari, hls.js elsewhere), direct files the browser can decode (MP4/WebM), or a provider embed.
 
 ## Configure the browser side
 
@@ -121,12 +161,14 @@ asserts all of the above, including that no native file differs from `origin/mai
 ```sh
 node scripts/anivexa-isolation-test.mjs      # plain Node, no browser: gating, endpoints, parsing, Sub/Dub, stepping, resume, source registry, timeout, cache, breaker, data safety
 node scripts/anivexa-runtime-test.mjs        # real Chromium: web build vs the WatchListNative user agent (skips without Playwright)
+node scripts/anivexa-player-test.mjs         # real Chromium + a generated clip: every player control, Sub/Dub, resume, progress/Undo, errors, native UA (skips without Playwright/ffmpeg)
 sh scripts/suite.sh --ci                     # the existing non-browser suite
 ```
 
 ## Known limits
 
-- **No playback and no player UI yet.** Nothing here plays video. The language, stepping, resume and source-slot logic exist and are tested, but no authorized source is connected and no player screen is built. Watch still opens your configured sources.
+- **No real streaming source is connected.** The player is verified against a generated test clip served from localhost, not against any streaming provider. Until an authorized adapter is registered, Watch opens your configured sources as before.
+- **Not verified:** the 20 s startup deadline (no test waits that long), hls.js playback (no HLS test source), subtitle sync beyond what the browser does, and iPhone Safari behaviour.
 - **Episode progress** keeps using the existing mechanisms; Anivexa has no progress endpoint.
 - **Reliability and licensing are the operator's.** Anivexa aggregates 14 third-party sites that change or
   go offline independently, and its Reanime/FlixCloud playback code is out of scope here. Re:ANIME's

@@ -1,0 +1,229 @@
+// WatchList V2 — the in-app player, driven in a REAL browser against a locally generated test video.
+// What this proves is the player and its wiring: controls, double-tap seeking, timeline, fullscreen,
+// subtitles, Sub/Dub switching and fallback, previous/next, autoplay, resume, progress banking with Undo,
+// error handling, and that with NO authorized source the app's normal Watch routing is untouched.
+// It does NOT prove that any real streaming provider is playable: the "source" here is a test adapter
+// serving a generated clip from localhost. No adapter ships in the app.
+// run: node scripts/anivexa-player-test.mjs   (skips without Playwright or ffmpeg)
+import http from 'node:http';
+import {spawn,execFileSync} from 'node:child_process';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {mkdtempSync,readFileSync,statSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const require=createRequire(import.meta.url);
+let chromium;try{({chromium}=require('playwright'));}catch(e){console.log('  skipped: playwright is not installed');process.exit(0);}
+const DIR=mkdtempSync(join(tmpdir(),'avx-player-'));
+try{execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','testsrc=duration=60:size=320x180:rate=15','-f','lavfi','-i','sine=frequency=440:duration=60','-c:v','libvpx','-b:v','150k','-g','15','-c:a','libvorbis','-shortest',join(DIR,'clip.webm')]);}
+catch(e){console.log('  skipped: ffmpeg could not make the test clip');process.exit(0);}
+writeFileSync(join(DIR,'subs.vtt'),'WEBVTT\n\n00:00.000 --> 00:59.000\nTest subtitle line\n');
+const WEB=9721, MOCK=9722, REPO=fileURLToPath(new URL('..',import.meta.url));
+const hits=[];
+const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'Content-Range,Content-Length,Accept-Ranges','Accept-Ranges':'bytes'};
+const mock=http.createServer((q,s)=>{
+  hits.push(q.url);
+  if(q.url.startsWith('/episodes/777')){ // 1..4 sub, 1..2 dub
+    const mk=n=>({number:n,title:n===2?'The Second Gate':'Episode '+n});
+    s.writeHead(200,{...CORS,'content-type':'application/json'});
+    return s.end(JSON.stringify({anihq:{episodes:{sub:[1,2,3,4].map(mk),dub:[1,2].map(mk)}}}));
+  }
+  if(q.url.startsWith('/map/777')){ s.writeHead(200,{...CORS,'content-type':'application/json'}); return s.end('{"mappings":{"mal":9}}'); }
+  if(q.url.startsWith('/v/subs.vtt')){ s.writeHead(200,{...CORS,'content-type':'text/vtt'}); return s.end(readFileSync(join(DIR,'subs.vtt'))); }
+  if(/^\/v\/(sub|dub)-\d\.webm/.test(q.url)){
+    const f=join(DIR,'clip.webm'), size=statSync(f).size, buf=readFileSync(f), r=q.headers.range;
+    if(r){ const m=/bytes=(\d*)-(\d*)/.exec(r), a=+m[1]||0, b=m[2]?+m[2]:size-1;
+      s.writeHead(206,{...CORS,'content-type':'video/webm','Content-Range':`bytes ${a}-${b}/${size}`,'Content-Length':b-a+1}); return s.end(buf.subarray(a,b+1)); }
+    s.writeHead(200,{...CORS,'content-type':'video/webm','Content-Length':size}); return s.end(buf);
+  }
+  s.writeHead(404,CORS); s.end('{}');
+}).listen(MOCK);
+const web=spawn('python3',['-m','http.server',String(WEB)],{cwd:REPO,stdio:'ignore'});
+process.on('exit',()=>{try{web.kill();}catch(e){}});
+
+const out=[];let bad=0;
+const t=(n,ok,x)=>{if(!ok)bad++;const l=(ok?'ok   ':'FAIL ')+n+(x!==undefined?'  '+JSON.stringify(x):'');out.push(l);console.log(l);};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+process.on('unhandledRejection',e=>{console.log('CRASH '+String(e&&e.message||e).split('\n')[0]);process.exit(2);});
+await sleep(800);
+const b=await chromium.launch({args:['--host-resolver-rules=MAP wl-public.test 127.0.0.1','--autoplay-policy=no-user-gesture-required']});
+const ctx=await b.newContext({viewport:{width:900,height:600}});
+const p=await ctx.newPage(); const errs=[]; const wreq=[]; p.on('request',r=>wreq.push(r.url()));
+p.on('pageerror',e=>errs.push(String(e).slice(0,140)));
+await p.route(/^https?:\/\/(?!wl-public\.test|localhost)/,r=>r.abort());
+await p.addInitScript(`try{localStorage.setItem('seen_tut','1');localStorage.setItem('wt_done_animelist_v4','1');localStorage.setItem('avx_base','http://localhost:${MOCK}');}catch(e){}`);
+await p.goto(`http://wl-public.test:${WEB}/index.html`);
+await p.waitForFunction(()=>typeof render==='function'&&typeof watchAnime==='function'&&!!window.AVX&&document.readyState==='complete',null,{timeout:30000});
+await p.evaluate(()=>{anime=[{id:'s1',title:'Test Show',status:'watching',kind:'watch',ep:1,epTotal:4,aniId:777}];listUntrusted=false;try{localStorage.setItem('seen_release',RELEASE.v);}catch(e){}save();render();try{finishOnb();}catch(e){}try{closeAll();}catch(e){}});
+await p.evaluate(()=>AVX.resolve(777)); // episode data present before anything is tapped
+const ev=(f,a)=>p.evaluate(f,a);
+const T=()=>ev(()=>{const v=document.querySelector('.avx-pl video');return v?v.currentTime:-1;});
+// a user wakes the controls (mouse move / tap) before pressing one that auto-hid
+const ctl=async(sel,o)=>{await p.mouse.move(450,300);await p.mouse.move(460,310);await sleep(120);await p.click(sel,o);};
+const until=async(f,ms=8000)=>{const t0=Date.now();for(;;){try{if(await f())return true;}catch(e){}if(Date.now()-t0>ms)return false;await sleep(80);}};
+
+// ── no authorized source: nothing changes ─────────────────────────────────────
+await ev(()=>{window.__ext=[];window.openExternal=u=>{window.__ext.push(u);};window.open=u=>{window.__ext.push(u);return null;};});
+t('no adapter: AVX.play() resolves false',await ev(()=>AVX.play(anime[0],2))===false);
+await ev(()=>watchAnime('s1',2)); await sleep(1200);
+t('no adapter: Watch does not open the in-app player',await ev(()=>!document.querySelector('.avx-pl')));
+t('no adapter: hasSources() is false',await ev(()=>AVX.hasSources())===false);
+
+await ev(()=>{window.__ext.length=0;});
+// ── register a test adapter (a stand-in for a future authorized source) ───────
+await ev((M)=>{
+  AVX.registerSource({id:'test',authorized:true,resolve:async(id,ep,l)=>{
+    if(window.__badEp===ep) return {kind:'mp4',url:'http://localhost:'+M+'/v/missing.webm'};
+    return {kind:'mp4',url:'http://localhost:'+M+'/v/'+l+'-'+ep+'.webm',subtitles:[{label:'English',lang:'en',url:'http://localhost:'+M+'/v/subs.vtt'}]};
+  }});
+},MOCK);
+await ev(()=>{AVX.setPref('sub');});
+await ev(()=>watchAnime('s1',2));
+t('episode tap opens the in-app player',await until(()=>ev(()=>!!document.querySelector('.avx-pl'))));
+t('video starts and time advances',await until(async()=>(await T())>0.6,12000),await T());
+t('title shows show, episode number, episode title and Sub',await ev(()=>{const x=document.querySelector('.avx-ttl').textContent;return /Test Show/.test(x)&&/Episode 2/.test(x)&&/The Second Gate/.test(x)&&/Sub/.test(x);}));
+t('Sub is the active language and Dub is available for ep 2',await ev(()=>document.querySelector('[data-l="sub"]').classList.contains('on')&&!document.querySelector('[data-l="dub"]').disabled));
+t('loading indicator is gone once playing',await ev(()=>!document.querySelector('.avx-pl').classList.contains('busy')));
+t('the original external routing was NOT used',await ev(()=>window.__ext.length===0),await ev(()=>window.__ext));
+
+// ── play / pause ──────────────────────────────────────────────────────────────
+await p.click('[data-a="pp"]'); await sleep(300);
+t('pause button pauses',await ev(()=>document.querySelector('.avx-pl video').paused));
+const tp=await T(); await sleep(700);
+t('time holds while paused',Math.abs((await T())-tp)<0.2);
+await p.click('[data-a="pp"]');
+t('play button resumes',await until(()=>ev(()=>!document.querySelector('.avx-pl video').paused)));
+
+// ── seeking: double-tap, timeline, keyboard ───────────────────────────────────
+const box=await ev(()=>{const r=document.querySelector('.avx-tap').getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height};});
+await p.click('[data-a="pp"]'); await sleep(200); // pause so the clock is steady
+const t0=await T();
+await p.mouse.click(box.x+box.w*0.85,box.y+box.h*0.45); await p.mouse.click(box.x+box.w*0.85,box.y+box.h*0.45); await sleep(500);
+const t1=await T(); t('double-tap on the right skips forward 10 s',Math.abs((t1-t0)-10)<1.2,{from:t0,to:t1});
+await p.mouse.click(box.x+box.w*0.15,box.y+box.h*0.45); await p.mouse.click(box.x+box.w*0.15,box.y+box.h*0.45); await sleep(500);
+const t2=await T(); t('double-tap on the left rewinds 10 s',Math.abs((t1-t2)-10)<1.2,{from:t1,to:t2});
+await ev(()=>{const r=document.querySelector('.avx-tl');r.value=500;r.dispatchEvent(new Event('input'));r.dispatchEvent(new Event('change'));});
+await sleep(500); const t3=await T(); t('timeline seeks (50% of 60 s)',Math.abs(t3-30)<2,t3);
+await p.keyboard.press('ArrowRight'); await sleep(300); const t4=await T(); t('keyboard right arrow skips 10 s',Math.abs((t4-t3)-10)<1.2,t4);
+t('current time and duration are shown',await ev(()=>/\d+:\d\d/.test(document.querySelector('.avx-cur').textContent)&&/1:0\d|0:5\d/.test(document.querySelector('.avx-dur').textContent)),await ev(()=>document.querySelector('.avx-dur').textContent));
+
+// ── fullscreen ────────────────────────────────────────────────────────────────
+await p.click('[data-a="fs"]'); await sleep(500);
+t('fullscreen button enters fullscreen',await ev(()=>!!document.fullscreenElement&&document.fullscreenElement.classList.contains('avx-pl')));
+await p.click('[data-a="fs"]').catch(()=>{}); await ev(()=>document.fullscreenElement&&document.exitFullscreen()).catch(()=>{}); await sleep(300);
+t('fullscreen can be left',await ev(()=>!document.fullscreenElement));
+
+// ── subtitles ─────────────────────────────────────────────────────────────────
+await p.click('[data-a="cc"]'); await sleep(200);
+t('subtitle menu lists the source\'s tracks',await ev(()=>[...document.querySelectorAll('.avx-menu button')].map(x=>x.textContent).join()==='Off,English'));
+await p.click('.avx-menu button[data-s="0"]'); await sleep(300);
+t('choosing a subtitle track shows it',await ev(()=>document.querySelector('.avx-pl video').textTracks[0].mode==='showing'));
+await p.click('[data-a="cc"]'); await p.click('.avx-menu button[data-s="-1"]'); await sleep(200);
+t('choosing Off hides it',await ev(()=>document.querySelector('.avx-pl video').textTracks[0].mode==='disabled'));
+
+// ── Sub / Dub ─────────────────────────────────────────────────────────────────
+await p.click('[data-a="pp"]'); // play again
+const before=hits.length;
+await p.click('[data-l="dub"]');
+t('switching to Dub loads the dub source',await until(()=>ev(()=>/Dub/.test(document.querySelector('.avx-ttl').textContent)&&document.querySelector('[data-l="dub"]').classList.contains('on'))));
+t('the dub file was requested',await until(()=>hits.slice(before).some(h=>h.startsWith('/v/dub-2.webm')),6000),hits.slice(before));
+t('Dub preference is remembered',await ev(()=>localStorage.getItem('avx_lang'))==='dub');
+t('position is kept across the language switch (not back to 0)',await until(async()=>(await T())>20,8000),await T());
+
+// ── previous / next, and language fallback ────────────────────────────────────
+t('previous is enabled on episode 2',await ev(()=>!document.querySelector('[data-a="prev"]').disabled));
+await p.click('[data-a="nextep"]');
+t('next goes to episode 3',await until(()=>ev(()=>/Episode 3/.test(document.querySelector('.avx-ttl').textContent))));
+t('episode 3 has no dub: it plays Sub and says so',await ev(()=>/Sub/.test(document.querySelector('.avx-ttl').textContent)&&/Dub is not available/.test(document.querySelector('.avx-note').textContent)),await ev(()=>document.querySelector('.avx-note').textContent));
+t('Dub button is disabled where unavailable',await ev(()=>document.querySelector('[data-l="dub"]').disabled));
+await p.click('[data-l="dub"]',{force:true}).catch(()=>{});
+await p.click('[data-a="prev"]'); await p.click('[data-a="prev"]');
+t('previous goes back to episode 1',await until(()=>ev(()=>/Episode 1/.test(document.querySelector('.avx-ttl').textContent))));
+t('previous is disabled on the first episode',await ev(()=>document.querySelector('[data-a="prev"]').disabled));
+
+// ── position saving and resume ────────────────────────────────────────────────
+await ev(()=>AVX.setPref('sub')); await p.click('[data-a="nextep"]'); // ep 2 sub
+await until(async()=>(await T())>0.5);
+await ev(()=>{const v=document.querySelector('.avx-pl video');v.currentTime=20;}); await sleep(5600);
+const pos=await ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1')||'{}')['777']);
+t('position saves automatically while playing',!!pos&&pos.ep===2&&pos.t>=18,pos);
+await ctl('.avx-top [data-a="close"]'); await sleep(300);
+t('closing the player removes it',await ev(()=>!document.querySelector('.avx-pl')));
+const saved=await ev(()=>JSON.parse(localStorage.getItem('avx_pos_v1')||'{}')['777']);
+t('closing saves the final position',!!saved&&saved.ep===2&&saved.t>=18,saved);
+await ev(()=>watchAnime('s1',2));
+await until(async()=>(await T())>0.1,10000); await sleep(600);
+t('reopening the same episode resumes where it left off',(await T())>=saved.t-1,{resumeFrom:saved.t,now:await T()});
+await ctl('.avx-top [data-a="close"]'); await sleep(200);
+await ev(()=>watchAnime('s1',4)); await until(async()=>(await T())>0.1,10000);
+t('a different episode starts from the beginning',(await T())<4,await T());
+await ctl('.avx-top [data-a="close"]'); await sleep(200);
+
+// ── progress banking with Undo, and no regression ─────────────────────────────
+const userBefore=await ev(()=>JSON.stringify({ep:anime[0].ep,status:anime[0].status,title:anime[0].title}));
+await ev(()=>watchAnime('s1',2)); await until(async()=>(await T())>0.1,10000);
+await ev(()=>{document.querySelector('.avx-pl video').currentTime=36;}); await sleep(1500);   // 60% of 60 s: not yet
+t('under 90% does not mark the episode watched',await ev(()=>anime[0].ep)===1);
+await ev(()=>{document.querySelector('.avx-pl video').currentTime=56;}); await sleep(1500);
+t('past 90% marks the episode watched in the existing tracker',await ev(()=>anime[0].ep)===2,await ev(()=>anime[0].ep));
+t('the existing Undo bar is offered',await ev(()=>document.getElementById('markWatched').classList.contains('on')&&/Undo/.test(document.querySelector('#markWatched .mw-go').textContent)));
+await ev(()=>document.querySelector('#markWatched .mw-go').click()); await sleep(300);
+t('Undo restores the previous progress',await ev(()=>anime[0].ep)===1);
+t('other user data is untouched',await ev(()=>{const x=anime[0];return JSON.stringify({ep:1,status:x.status,title:x.title});})===userBefore);
+
+// ── autoplay next ─────────────────────────────────────────────────────────────
+await ev(()=>{document.querySelector('.avx-pl video').currentTime=58;});
+t('autoplay moves to the next episode when one ends',await until(()=>ev(()=>/Episode 3/.test(document.querySelector('.avx-ttl').textContent)),12000));
+await ctl('[data-a="auto"]'); await sleep(200);
+t('autoplay can be turned off, and it is remembered',await ev(()=>localStorage.getItem('avx_autoplay'))==='0'&&await ev(()=>/off/.test(document.querySelector('[data-a="auto"]').textContent)));
+await until(async()=>(await T())>0.3,10000);
+await ev(()=>{document.querySelector('.avx-pl video').currentTime=58;}); await sleep(3500);
+t('with autoplay off the next episode does not start by itself',await ev(()=>/Episode 3/.test(document.querySelector('.avx-ttl').textContent)));
+t('it says the episode finished',await ev(()=>/finished|last/i.test(document.querySelector('.avx-note').textContent)),await ev(()=>document.querySelector('.avx-note').textContent));
+
+// ── controls auto-hide and return ─────────────────────────────────────────────
+await ev(()=>AVX.setAutoplay(true)); await ctl('.avx-top [data-a="close"]'); await sleep(200);
+await ev(()=>watchAnime('s1',1)); await until(async()=>(await T())>0.3,10000);
+await p.mouse.move(box.x+50,box.y+50); await sleep(3600);
+t('controls hide after inactivity while playing',await ev(()=>document.querySelector('.avx-pl').classList.contains('idle')));
+await p.mouse.move(box.x+80,box.y+90); await sleep(300);
+t('controls return on interaction',await ev(()=>!document.querySelector('.avx-pl').classList.contains('idle')));
+await ctl('.avx-top [data-a="close"]'); await sleep(200);
+
+// ── errors ────────────────────────────────────────────────────────────────────
+await ev(()=>{window.__badEp=3;}); await ev(()=>watchAnime('s1',3));
+t('an unplayable source shows a clear error (no endless loading)',await until(()=>ev(()=>document.querySelector('.avx-pl')&&document.querySelector('.avx-pl').classList.contains('failed')&&/not available|could not|supported/i.test(document.querySelector('.avx-errt').textContent)),12000),await ev(()=>(document.querySelector('.avx-errt')||{}).textContent));
+t('the error panel is visible and the spinner is off',await ev(()=>{const r=document.querySelector('.avx-pl');return getComputedStyle(r.querySelector('.avx-err')).display!=='none'&&!r.classList.contains('busy');}));
+await ev(()=>{window.__ext.length=0;}); await p.click('[data-a="out"]'); await sleep(900);
+t('"Use my usual source" closes the player',await ev(()=>!document.querySelector('.avx-pl')));
+t('...and the app\'s existing Watch routing actually ran (an external source was opened)',await ev(()=>window.__ext.length>0&&/^https:\/\//.test(window.__ext[0])),await ev(()=>window.__ext));
+await ev(()=>{window.__badEp=0;});
+
+// ── the native app (WatchListNative user agent) can never reach any of this ─────
+{
+  const nctx=await b.newContext({userAgent:'Mozilla/5.0 (iPhone) WatchListNative/2',viewport:{width:390,height:844}});
+  const np=await nctx.newPage(); const nerr=[]; const nreq=[]; np.on('request',r=>nreq.push(r.url())); np.on('pageerror',e=>nerr.push(String(e).slice(0,140)));
+  await np.route(/^https?:\/\/(?!wl-public\.test|localhost)/,r=>r.abort());
+  await np.addInitScript(`try{localStorage.setItem('seen_tut','1');localStorage.setItem('wt_done_animelist_v4','1');localStorage.setItem('avx_base','http://localhost:${MOCK}');}catch(e){}`);
+  const hb=hits.length;
+  await np.goto(`http://wl-public.test:${WEB}/index.html`);
+  await np.waitForFunction(()=>typeof watchAnime==='function'&&document.readyState==='complete',null,{timeout:30000});
+  await np.evaluate(()=>{anime=[{id:'s1',title:'Test Show',status:'watching',kind:'watch',ep:1,epTotal:4,aniId:777}];listUntrusted=false;save();render();});
+  await np.evaluate(()=>{try{watchAnime('s1',2);}catch(e){}}); await sleep(1500);
+  t('native UA: IS_NATIVE true and V1_PUBLIC false',await np.evaluate(()=>IS_NATIVE===true&&V1_PUBLIC===false));
+  t('native UA: no AVX object, no player, no player styles',await np.evaluate(()=>typeof window.AVX==='undefined'&&!document.querySelector('.avx-pl')&&!document.getElementById('avx-css')));
+  t('web build DID request anivexa-web.js (so the next check can fail)',wreq.some(u=>/anivexa-web\.js/.test(u)),wreq.filter(u=>/anivexa/.test(u)));
+  t('native UA: anivexa-web.js was never even requested',nreq.length>5&&!nreq.some(u=>/anivexa-web/.test(u)),{requests:nreq.length});
+  t('native UA: the backend was never contacted',hits.slice(hb).length===0,hits.slice(hb));
+  t('native UA: no page errors',nerr.length===0,nerr);
+  await nctx.close();
+}
+
+// ── nothing leaked, nothing broke ─────────────────────────────────────────────
+t('no page errors during any of it',errs.length===0,errs);
+t('watchAnime and routeFree still defined',await ev(()=>typeof watchAnime==='function'&&typeof routeFree==='function'));
+t('keydown listeners are released after close',await ev(()=>{AVX.closePlayer();return !AVX.playerActive();}));
+
+console.log(`\n${out.length-bad} passed, ${bad} failed`);
+await b.close(); mock.close();
+process.exit(bad?1:0);

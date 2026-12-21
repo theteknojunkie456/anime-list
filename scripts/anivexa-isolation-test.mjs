@@ -121,7 +121,8 @@ function boot({v1,native,ua}){
   ok(keys.length===1&&keys[0]==='avx_cache_v1','writes only its own cache key');
   ok(st.m.animelist_v4==='{"keep":"me"}'&&st.m.animelist_friends_v4==='{"keep":"too"}','list storage is byte-identical afterwards');
   const code=SRC.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
-  ok(!/animelist|LSKEY|\banime\b\s*[.\[=]|save\s*\(/.test(code),'module code never references the list or save()');
+  ok(!/animelist|LSKEY|(?<![.\w])save\s*\(/.test(code),'module code never references list storage or the app\'s save()');
+  ok(!/\banime\s*(=[^=]|\.(push|splice|sort|pop|shift|unshift|reverse))/.test(code)&&!/\b(it|item|a|x|S\.a)\.(ep|status|rating|notes|epTotal|finAt|pos)\s*=[^=]/.test(code),'module code never mutates the list or an item (it only reads one episode number)');
   ok(!/['"`]\/?(watch|stream)\b/.test(code)&&!/m3u8|playlist_key|\.embed\b/.test(code),'module code contains no playback/stream references');
   // cache is bounded
   const big=mem(); big.setItem('avx_base','https://avx.example.com');
@@ -173,11 +174,11 @@ function boot({v1,native,ua}){
   ok(loads.length===1&&/if\(V1_PUBLIC&&!IS_NATIVE\)/.test(loads[0]),'index.html loads anivexa-web.js in exactly one place, behind V1_PUBLIC && !IS_NATIVE');
   const uses=(HTML.match(/[^\n]*\bAVX\b[^\n]*/g)||[]);
   const codeUses=uses.filter(l=>!/^\s*\/\//.test(l));
-  ok(codeUses.length===5&&codeUses.every(l=>/try\{/.test(l)&&(/window\.AVX&&/.test(l)||/\(_avx&&|if\(_avx&&/.test(l))),'index.html: exactly 5 code lines use AVX, each inside try{} and behind window.AVX&& (or _avx, which is null unless window.AVX exists)');
+  ok(codeUses.length===6&&codeUses.every(l=>/try\{/.test(l)&&(/window\.AVX&&/.test(l)||/\(_avx&&|if\(_avx&&/.test(l))),'index.html: exactly 6 code lines use AVX, each inside try{} and behind window.AVX&& (or _avx, which is null unless window.AVX exists)');
   ok(!/AVX\./.test(HTML.replace(/[^\n]*\bAVX\b[^\n]*/g,'')),'no other line in index.html references AVX');
   ok(!/<script[^>]+anivexa-web/.test(HTML),'no static <script src> for it in the page');
   ok(/watchAnime\('\$\{forId\}',\$\{n\}\)/.test(HTML),'episode tiles still call watchAnime(id, n)');
-  ok(/async function routeFree\(a,epArg\)/.test(HTML),'routeFree() is still defined');
+  ok(/async function routeFree\(a,epArg(,noAvx)?\)/.test(HTML),'routeFree() is still defined (one optional argument added)');
 }
 
 // ── 7. native code untouched ───────────────────────────────────────────────────

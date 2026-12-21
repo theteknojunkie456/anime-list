@@ -25,6 +25,7 @@
   var KEY_BASE = 'avx_base';
   var KEY_CACHE = 'avx_cache_v1';
   var KEY_LANG = 'avx_lang';
+  var KEY_AUTO = 'avx_autoplay';    // '0' turns autoplay-next off; anything else = on
   var KEY_POS = 'avx_pos_v1';       // resume positions, kept apart from the list (never synced into it)
   var TIMEOUT_MS = 4000;              // /episodes can be slower than a cached AniList hit
   var TTL_OK = 6 * 3600 * 1000;       // a good answer is reused for six hours
@@ -35,7 +36,7 @@
 
   function create(env){
     var store = env.storage, fetchFn = env.fetch, now = env.now || Date.now;
-    var inflight = {}, fails = 0, pausedUntil = 0, TIMEOUT = env.timeoutMs || TIMEOUT_MS;
+    var adapters = [], inflight = {}, fails = 0, pausedUntil = 0, TIMEOUT = env.timeoutMs || TIMEOUT_MS;
 
     function lsGet(k){ try{ return store.getItem(k); }catch(e){ return null; } }
     function lsSet(k,v){ try{ store.setItem(k,v); }catch(e){} }
@@ -235,18 +236,29 @@
       return {ep: r.ep, t: r.t < 10 ? 0 : r.t, lang: r.lang};
     }
 
+    function autoplay(){ return lsGet(KEY_AUTO) !== '0'; }
+    function setAutoplay(on){ lsSet(KEY_AUTO, on ? '1' : '0'); return autoplay(); }
+    // Saved position for this exact episode (0 if none, if it is under 10 s in, or within 30 s of the end).
+    function posFor(aniId, ep){
+      var r = readPos()[validId(aniId)];
+      if(!r || r.ep !== Number(ep) || r.dur - r.t < 30 || r.t < 10) return 0;
+      return r.t;
+    }
+    function hasSources(){ return adapters.length > 0; }
+
     // ── Playback sources ──────────────────────────────────────────────────────
     // Which adapters may supply video is decided here, not by whatever a backend
     // returns. An adapter must declare itself authorized and implement
     // resolve(aniId, ep, lang) -> Promise<{kind:'hls'|'mp4'|'embed', url, subtitles?}|null>.
     // None are registered: Anivexa's own stream/embed fields are never read, and no
     // adapter here decrypts or bypasses anything.
-    var adapters = [];
     function registerSource(a){
       if(!a || a.authorized !== true || typeof a.resolve !== 'function' || !a.id) return false;
       if(adapters.some(function(x){ return x.id === a.id; })) return false;
       adapters.push(a); return true;
     }
+    // https anywhere; plain http only for a local development host.
+    function okUrl(u){ return typeof u === 'string' && (/^https:\/\//i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u)); }
     function resolveSource(aniId, ep, language){
       var l = lang(aniId, ep).use || language;
       var i = 0;
@@ -254,16 +266,336 @@
         if(i >= adapters.length) return Promise.resolve(null);   // nothing authorized: the caller falls back
         var a = adapters[i++];
         return Promise.resolve().then(function(){ return a.resolve(aniId, ep, l); }).then(function(r){
-          var ok = r && /^(hls|mp4|embed)$/.test(r.kind) && typeof r.url === 'string' && /^https:\/\//i.test(r.url);
-          return ok ? {kind: r.kind, url: r.url, subtitles: r.subtitles || [], by: a.id, lang: l} : next();
+          var ok = r && /^(hls|mp4|embed)$/.test(r.kind) && okUrl(r.url);
+          var subs = ok && Array.isArray(r.subtitles) ? r.subtitles.filter(function(t){ return t && okUrl(t.url); }).slice(0, 12).map(function(t){ return {url: t.url, label: String(t.label || t.lang || 'Subtitles').slice(0, 40), lang: String(t.lang || '').slice(0, 12)}; }) : [];
+          return ok ? {kind: r.kind, url: r.url, subtitles: subs, by: a.id, lang: l} : next();
         }, next);
       }
       return next();
     }
 
-    return {pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, resolveSource: resolveSource,
+    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, resolveSource: resolveSource,
             enabled: enabled, base: base, peek: peek, resolve: resolve, prime: prime, pending: pending,
             _parseEpisodes: parseEpisodes, _parseMap: parseMap};
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════════
+  // In-app player. Plays ONLY what core.resolveSource() returns, and that is only
+  // what an authorized adapter supplied (none are registered by default). With no
+  // adapter, play() returns false at once and the app's own Watch routing runs
+  // exactly as before. E supplies the app hooks so the player can be driven in tests.
+  // E = {document, window, find(id), mark(id,ep), say(msg), fallback(a,ep)}
+  // ═════════════════════════════════════════════════════════════════════════════
+  var CSS = [
+    '.avx-pl{position:fixed;inset:0;z-index:100000;background:#000;color:var(--t1,#fff);font-family:var(--fb,system-ui,sans-serif);user-select:none;-webkit-user-select:none;touch-action:manipulation}',
+    '.avx-pl video,.avx-pl iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;object-fit:contain}',
+    '.avx-tap{position:absolute;inset:0;z-index:2}',
+    '.avx-top,.avx-bot{position:absolute;left:0;right:0;z-index:3;padding:10px 14px;display:flex;align-items:center;gap:10px;transition:opacity .2s;background:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,0))}',
+    '.avx-top{top:0}',
+    '.avx-bot{bottom:0;flex-wrap:wrap;background:linear-gradient(0deg,rgba(0,0,0,.8),rgba(0,0,0,0));padding-bottom:max(12px,env(safe-area-inset-bottom))}',
+    '.avx-pl.idle .avx-top,.avx-pl.idle .avx-bot{opacity:0;pointer-events:none}',
+    '.avx-pl.idle{cursor:none}',
+    '.avx-ttl{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.avx-ttl small{display:block;font-weight:500;font-size:12px;color:var(--t2,#bbb)}',
+    '.avx-b{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:10px;min-width:40px;height:40px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:13px;cursor:pointer}',
+    '.avx-b:hover{background:rgba(255,255,255,.2)}',
+    '.avx-b[disabled]{opacity:.35;cursor:default}',
+    '.avx-b.on{background:var(--ag,rgba(255,255,255,.2));border-color:var(--a,#fff);color:var(--a,#fff)}',
+    '.avx-b svg{width:20px;height:20px;fill:currentColor}',
+    '.avx-lang{display:inline-flex;gap:0}',
+    '.avx-lang .avx-b{border-radius:0;min-width:48px}',
+    '.avx-lang .avx-b:first-child{border-radius:10px 0 0 10px}',
+    '.avx-lang .avx-b:last-child{border-radius:0 10px 10px 0}',
+    '.avx-seek{flex:1 1 100%;display:flex;align-items:center;gap:10px;font-size:12px;font-variant-numeric:tabular-nums}',
+    '.avx-seek input{flex:1;accent-color:var(--a,#fff);height:28px}',
+    '.avx-vol{width:84px;accent-color:var(--a,#fff)}',
+    '.avx-sp{flex:1}',
+    '.avx-spin,.avx-err,.avx-note,.avx-hint{position:absolute;z-index:4}',
+    '.avx-spin{left:50%;top:50%;width:46px;height:46px;margin:-23px;border:4px solid rgba(255,255,255,.25);border-top-color:var(--a,#fff);border-radius:50%;animation:avxs 1s linear infinite;display:none}',
+    '.avx-pl.busy .avx-spin{display:block}',
+    '@keyframes avxs{to{transform:rotate(360deg)}}',
+    '.avx-err{left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(440px,88vw);background:rgba(20,20,24,.94);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:18px;text-align:center;display:none}',
+    '.avx-pl.failed .avx-err{display:block}',
+    '.avx-err p{margin:0 0 12px;line-height:1.4}',
+    '.avx-err .avx-b{margin:3px}',
+    '.avx-note{left:50%;top:64px;transform:translateX(-50%);background:rgba(20,20,24,.92);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 14px;font-size:13px;display:none;max-width:90vw;text-align:center}',
+    '.avx-hint{top:50%;margin-top:-26px;width:104px;height:52px;border-radius:26px;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;font-weight:700;font-size:15px}',
+    '.avx-hint.l{left:12%}.avx-hint.r{right:12%}.avx-hint.on{display:flex}',
+    '.avx-menu{position:absolute;right:14px;bottom:86px;z-index:5;background:rgba(20,20,24,.96);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:6px;min-width:170px;display:none}',
+    '.avx-menu.on{display:block}',
+    '.avx-menu button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;font-size:14px;padding:9px 12px;border-radius:8px;cursor:pointer}',
+    '.avx-menu button:hover,.avx-menu button.on{background:var(--ag,rgba(255,255,255,.14))}',
+    '.avx-menu button.on{color:var(--a,#fff)}',
+    '.avx-prov{position:absolute;inset:0;z-index:1}'
+  ].join('\n');
+  var I = {
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+    prev: '<svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg>',
+    next: '<svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>',
+    cc: '<svg viewBox="0 0 24 24"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM11 11H9.5v-.5h-2v3h2V13H11v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1zm7 0h-1.5v-.5h-2v3h2V13H18v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1z"/></svg>',
+    full: '<svg viewBox="0 0 24 24"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/></svg>',
+    vol: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>',
+    mute: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13 .6L14.6 11 16 12.4 14.6 13.8 16 15.2l1.4-1.4 1.4 1.4 1.4-1.4-1.4-1.4 1.4-1.4-1.4-1.4-1.4 1.4z"/></svg>'
+  };
+  function fmt(t){ t = Math.max(0, Math.floor(t || 0)); var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+  function esc(x){ return String(x == null ? '' : x).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  function makePlayer(core, E){
+    var doc = E.document, win = E.window, S = null;
+    var LOAD_MS = 20000, SAVE_MS = 5000, HIDE_MS = 3000;
+
+    function css(){ if(doc.getElementById('avx-css')) return; var s = doc.createElement('style'); s.id = 'avx-css'; s.textContent = CSS; doc.head.appendChild(s); }
+    function q(sel){ return S && S.root.querySelector(sel); }
+
+    function play(a, ep){
+      if(!a || !a.aniId || !core.hasSources()) return Promise.resolve(false);
+      ep = Math.floor(Number(ep)) || 1;
+      var l = core.lang(a.aniId, ep);
+      return core.resolveSource(a.aniId, ep, core.pref()).then(function(src){
+        if(!src) return false;                       // nothing authorized for this episode: existing routing runs
+        open(a, ep, src);
+        return true;
+      }, function(){ return false; });
+    }
+
+    function open(a, ep, src){
+      close(true); css();
+      var root = doc.createElement('div'); root.className = 'avx-pl busy'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Player');
+      root.innerHTML =
+        '<div class="avx-stage"></div><div class="avx-tap"></div><div class="avx-spin"></div>' +
+        '<div class="avx-hint l">\u2212 10 s</div><div class="avx-hint r">+ 10 s</div>' +
+        '<div class="avx-note"></div>' +
+        '<div class="avx-err"><p class="avx-errt"></p><button class="avx-b" data-a="retry">Try again</button><button class="avx-b" data-a="out">Use my usual source</button><button class="avx-b" data-a="close">Close</button></div>' +
+        '<div class="avx-top"><button class="avx-b" data-a="close" aria-label="Back">' + I.back + '</button><div class="avx-ttl"></div>' +
+        '<div class="avx-lang" role="group" aria-label="Language"><button class="avx-b" data-l="sub">Sub</button><button class="avx-b" data-l="dub">Dub</button></div></div>' +
+        '<div class="avx-menu" role="menu"></div>' +
+        '<div class="avx-bot"><div class="avx-seek"><span class="avx-cur">0:00</span><input class="avx-tl" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek"><span class="avx-dur">0:00</span></div>' +
+        '<button class="avx-b" data-a="prev" aria-label="Previous episode">' + I.prev + '</button>' +
+        '<button class="avx-b" data-a="pp" aria-label="Play or pause">' + I.play + '</button>' +
+        '<button class="avx-b" data-a="nextep" aria-label="Next episode">' + I.next + '</button>' +
+        '<button class="avx-b" data-a="mute" aria-label="Mute">' + I.vol + '</button><input class="avx-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">' +
+        '<span class="avx-sp"></span>' +
+        '<button class="avx-b" data-a="auto" aria-label="Autoplay next episode">Autoplay</button>' +
+        '<button class="avx-b" data-a="cc" aria-label="Subtitles">' + I.cc + '</button>' +
+        '<button class="avx-b" data-a="fs" aria-label="Fullscreen">' + I.full + '</button></div>';
+      doc.body.appendChild(root);
+      S = {a: a, ep: ep, lang: src.lang, src: src, root: root, vid: null, hls: null, marked: false, lastSave: 0, timers: {}, taps: {t: 0, z: ''}, prevFocus: doc.activeElement, closed: false, subIdx: -1};
+      wire(); attach(src, core.posFor(a.aniId, ep)); chrome();
+      return S;
+    }
+
+    function chrome(){
+      if(!S) return;
+      var d = core.peek(S.a.aniId), e = d && d.eps && d.eps[S.ep], l = core.lang(S.a.aniId, S.ep);
+      var t = q('.avx-ttl'); t.innerHTML = esc(S.a.title) + '<small>Episode ' + S.ep + (e && e.t ? ' \u00b7 ' + esc(e.t) : '') + ' \u00b7 ' + (S.lang === 'dub' ? 'Dub' : 'Sub') + '</small>';
+      ['sub', 'dub'].forEach(function(k){
+        var b = q('[data-l="' + k + '"]'); b.classList.toggle('on', S.lang === k);
+        b.disabled = !l.has[k] && S.lang !== k; b.title = l.has[k] ? '' : (k === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode';
+      });
+      q('[data-a="prev"]').disabled = !core.step(S.a.aniId, S.ep, -1);
+      q('[data-a="nextep"]').disabled = !core.step(S.a.aniId, S.ep, 1);
+      q('[data-a="auto"]').classList.toggle('on', core.autoplay());
+      q('[data-a="auto"]').textContent = 'Autoplay ' + (core.autoplay() ? 'on' : 'off');
+      if(S.src.lang && core.pref() !== S.lang && !S.noted){ S.noted = 1; note((core.pref() === 'dub' ? 'Dub' : 'Sub') + ' is not available for this episode \u2014 playing ' + (S.lang === 'dub' ? 'Dub' : 'Sub')); }
+    }
+
+    function note(msg, ms){ var n = q('.avx-note'); if(!n) return; n.textContent = msg; n.style.display = 'block'; clearTimeout(S.timers.note); S.timers.note = setTimeout(function(){ if(n) n.style.display = 'none'; }, ms || 3500); }
+    function busy(on){ if(S) S.root.classList.toggle('busy', !!on); }
+    function fail(msg){
+      if(!S) return; busy(false); clearTimeout(S.timers.load);
+      try{ S.vid && S.vid.pause(); }catch(e){}
+      S.root.classList.add('failed'); S.root.classList.remove('idle'); q('.avx-errt').textContent = msg || 'This episode could not be played.';
+    }
+
+    function attach(src, startAt){
+      var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); busy(true);
+      if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
+      S.src = src; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
+      clearTimeout(S.timers.load);
+      S.timers.load = setTimeout(function(){ fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
+      if(src.kind === 'embed'){
+        // A provider's own player: its controls are the provider's, and we cannot see its position.
+        var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = src.url; f.setAttribute('allow', 'fullscreen; autoplay; picture-in-picture'); f.setAttribute('allowfullscreen', '');
+        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); f.setAttribute('referrerpolicy', 'no-referrer');
+        f.addEventListener('load', function(){ clearTimeout(S.timers.load); busy(false); });
+        stage.appendChild(f); S.vid = null; q('.avx-tap').style.display = 'none'; q('.avx-bot').style.display = 'none';
+        note('Controls come from the video provider. Playback position is not saved for this source.', 6000);
+        return;
+      }
+      q('.avx-tap').style.display = ''; q('.avx-bot').style.display = '';
+      var v = doc.createElement('video'); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous';
+      stage.appendChild(v); S.vid = v;
+      v.volume = Number((q('.avx-vol') || {}).value) || 1;
+      (src.subtitles || []).forEach(function(t, i){
+        var tr = doc.createElement('track'); tr.kind = 'subtitles'; tr.label = t.label; if(t.lang) tr.srclang = t.lang; tr.src = t.url; tr.mode = 'disabled'; v.appendChild(tr);
+      });
+      v.addEventListener('loadedmetadata', function(){
+        clearTimeout(S.timers.load);
+        if(startAt > 0 && startAt < v.duration - 5){ try{ v.currentTime = startAt; }catch(e){} }
+        S.lastSave = Date.now();
+        if(S.pending){ S.pending = 0; }
+        var p = v.play(); if(p && p.catch) p.catch(function(){ busy(false); syncPP(); });   // autoplay blocked: wait for the tap
+      });
+      v.addEventListener('waiting', function(){ busy(true); });
+      v.addEventListener('playing', function(){ busy(false); syncPP(); poke(); });
+      v.addEventListener('canplay', function(){ busy(false); });
+      v.addEventListener('pause', function(){ syncPP(); persist(); poke(); });
+      v.addEventListener('play', syncPP);
+      v.addEventListener('timeupdate', tick);
+      v.addEventListener('durationchange', tick);
+      v.addEventListener('ended', function(){ persist(); finish(); });
+      v.addEventListener('error', function(){
+        var c = v.error && v.error.code, m = {1: 'Playback was cancelled.', 2: 'A network problem stopped the video.', 3: 'The video could not be decoded.', 4: 'This source is not available or not supported by your browser.'};
+        fail(m[c] || 'This episode could not be played.');
+      });
+      if(src.kind === 'hls'){
+        var H = win.Hls;
+        if(v.canPlayType('application/vnd.apple.mpegurl')) v.src = src.url;
+        else if(H && H.isSupported()){
+          S.hls = new H(); S.hls.loadSource(src.url); S.hls.attachMedia(v);
+          S.hls.on(H.Events.ERROR, function(ev, data){ if(data && data.fatal) fail('The stream stopped working.'); });
+        } else { fail('This browser cannot play this stream format.'); return; }
+      } else v.src = src.url;
+      syncPP();
+    }
+
+    function syncPP(){ if(!S || !S.vid) return; var b = q('[data-a="pp"]'); b.innerHTML = S.vid.paused ? I.play : I.pause; }
+    function tick(){
+      if(!S || !S.vid) return; var v = S.vid, d = v.duration || 0, t = v.currentTime || 0;
+      if(d && !S.scrub){ q('.avx-tl').value = Math.round(t / d * 1000); }
+      q('.avx-cur').textContent = fmt(t); q('.avx-dur').textContent = fmt(d);
+      if(Date.now() - S.lastSave >= SAVE_MS && !v.paused) persist();
+      if(!S.marked && d > 0 && t / d >= 0.9 && t >= Math.min(300, d * 0.5)){
+        S.marked = true;
+        try{ var it = E.find(S.a.id); if(it && S.ep > (it.ep || 0)) E.mark(S.a.id, S.ep); }catch(e){}
+      }
+    }
+    function persist(){
+      if(!S || !S.vid) return; var v = S.vid; if(!(v.duration > 0)) return;
+      core.savePos(S.a.aniId, S.ep, v.currentTime, v.duration, S.lang); S.lastSave = Date.now();
+    }
+    function seekBy(sec){ if(!S || !S.vid) return; var v = S.vid; try{ v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 0.1, v.currentTime + sec)); }catch(e){} tick(); }
+    function toggle(){ if(!S || !S.vid) return; var v = S.vid; if(v.paused){ var p = v.play(); if(p && p.catch) p.catch(function(){}); } else v.pause(); }
+    function fullscreen(){
+      var el = S && S.root; if(!el) return;
+      if(doc.fullscreenElement){ doc.exitFullscreen && doc.exitFullscreen(); }
+      else if(el.requestFullscreen){ el.requestFullscreen().catch(function(){ note('Fullscreen is not available here.'); }); }
+      else if(S.vid && S.vid.webkitEnterFullscreen){ S.vid.webkitEnterFullscreen(); }   // iPhone Safari
+      else note('Fullscreen is not available here.');
+    }
+    function hint(side){ var h = q('.avx-hint.' + side); if(!h) return; h.classList.add('on'); clearTimeout(S.timers['h' + side]); S.timers['h' + side] = setTimeout(function(){ h.classList.remove('on'); }, 450); }
+
+    // Controls show on any interaction and hide after a few seconds of nothing, while playing.
+    function poke(){
+      if(!S) return; S.root.classList.remove('idle'); clearTimeout(S.timers.idle);
+      if(S.vid && !S.vid.paused && !S.root.classList.contains('failed')) S.timers.idle = setTimeout(function(){ if(S) S.root.classList.add('idle'); }, HIDE_MS);
+    }
+
+    function go(ep, lang, startAt){
+      if(!S) return; persist();
+      var a = S.a; S.ep = ep; S.root.classList.remove('failed'); busy(true);
+      core.resolveSource(a.aniId, ep, lang).then(function(src){
+        if(!S) return;
+        if(!src){ chrome(); fail('No playable source is available for episode ' + ep + '.'); return; }
+        attach(src, startAt || 0); chrome();
+      }, function(){ fail('Could not look up this episode.'); });
+    }
+    function finish(){
+      if(!S) return; var nx = core.step(S.a.aniId, S.ep, 1);
+      if(core.autoplay() && nx){ note('Next: episode ' + nx.ep + (nx.fellBack ? ' (' + (nx.lang === 'dub' ? 'Dub' : 'Sub') + ')' : ''), 2500); go(nx.ep, nx.lang, 0); }
+      else { S.root.classList.remove('idle'); note(nx ? 'Episode finished.' : 'That was the last episode.', 5000); }
+    }
+
+    function menuSubs(){
+      var m = q('.avx-menu'), subs = (S.src.subtitles || []);
+      if(!subs.length){ note('This episode has no separate subtitle tracks. Subtitles may be part of the video.'); return; }
+      if(m.classList.contains('on')){ m.classList.remove('on'); return; }
+      m.innerHTML = '<button data-s="-1" class="' + (S.subIdx < 0 ? 'on' : '') + '">Off</button>' + subs.map(function(t, i){ return '<button data-s="' + i + '" class="' + (S.subIdx === i ? 'on' : '') + '">' + esc(t.label) + '</button>'; }).join('');
+      m.classList.add('on');
+    }
+
+    function wire(){
+      var r = S.root;
+      r.addEventListener('click', function(e){
+        var b = e.target.closest && e.target.closest('[data-a],[data-l],[data-s]'); if(!b){ return; }
+        poke();
+        if(b.dataset.s != null){
+          var i = Number(b.dataset.s); S.subIdx = i;
+          var tr = S.vid ? S.vid.textTracks : []; for(var k = 0; k < tr.length; k++) tr[k].mode = (k === i ? 'showing' : 'disabled');
+          q('.avx-menu').classList.remove('on'); return;
+        }
+        if(b.dataset.l){
+          var L = b.dataset.l; if(L === S.lang) return;
+          var av = core.lang(S.a.aniId, S.ep).has;
+          if(!av[L]){ note((L === 'dub' ? 'Dub' : 'Sub') + ' is not available for episode ' + S.ep); return; }
+          core.setPref(L); go(S.ep, L, S.vid ? S.vid.currentTime : 0); return;
+        }
+        var a = b.dataset.a;
+        if(a === 'close') close();
+        else if(a === 'pp') toggle();
+        else if(a === 'prev'){ var p = core.step(S.a.aniId, S.ep, -1); if(p) go(p.ep, p.lang, 0); }
+        else if(a === 'nextep'){ var n = core.step(S.a.aniId, S.ep, 1); if(n) go(n.ep, n.lang, 0); }
+        else if(a === 'mute'){ if(S.vid){ S.vid.muted = !S.vid.muted; b.innerHTML = S.vid.muted ? I.mute : I.vol; } }
+        else if(a === 'auto'){ core.setAutoplay(!core.autoplay()); chrome(); }
+        else if(a === 'cc') menuSubs();
+        else if(a === 'fs') fullscreen();
+        else if(a === 'retry'){ go(S.ep, S.lang, S.vid ? S.vid.currentTime : 0); }
+        else if(a === 'out'){ var A = S.a, EP = S.ep; close(); try{ E.fallback(A, EP); }catch(e){} }
+      });
+      // tap layer: single tap toggles the controls; double tap on the left/right third seeks 10 s; double tap in the middle toggles fullscreen
+      q('.avx-tap').addEventListener('click', function(e){
+        var rc = this.getBoundingClientRect(), x = (e.clientX - rc.left) / (rc.width || 1), z = x < 0.34 ? 'l' : (x > 0.66 ? 'r' : 'c'), now = Date.now();
+        if(now - S.taps.t < 320 && S.taps.z === z){
+          clearTimeout(S.timers.tap); S.taps.t = 0;
+          if(z === 'l'){ seekBy(-10); hint('l'); } else if(z === 'r'){ seekBy(10); hint('r'); } else fullscreen();
+          poke(); return;
+        }
+        S.taps = {t: now, z: z};
+        clearTimeout(S.timers.tap);
+        S.timers.tap = setTimeout(function(){
+          if(!S) return;
+          if(S.root.classList.contains('idle')) poke();
+          else { toggle(); poke(); }
+        }, 330);
+      });
+      r.addEventListener('mousemove', poke); r.addEventListener('touchstart', poke, {passive: true});
+      var tl = q('.avx-tl');
+      tl.addEventListener('input', function(){ S.scrub = true; var v = S.vid; if(v && v.duration) q('.avx-cur').textContent = fmt(tl.value / 1000 * v.duration); poke(); });
+      tl.addEventListener('change', function(){ var v = S.vid; if(v && v.duration){ try{ v.currentTime = tl.value / 1000 * v.duration; }catch(e){} } S.scrub = false; tick(); });
+      q('.avx-vol').addEventListener('input', function(){ if(S.vid){ S.vid.volume = Number(this.value); S.vid.muted = false; } });
+      S.key = function(e){
+        if(!S) return; var k = e.key;
+        if(k === 'Escape' && !doc.fullscreenElement){ close(); return; }
+        if(k === ' ' || k === 'k'){ e.preventDefault(); toggle(); }
+        else if(k === 'ArrowLeft'){ e.preventDefault(); seekBy(-10); hint('l'); }
+        else if(k === 'ArrowRight'){ e.preventDefault(); seekBy(10); hint('r'); }
+        else if(k === 'f'){ fullscreen(); }
+        else if(k === 'm'){ if(S.vid) S.vid.muted = !S.vid.muted; }
+        else if(k === 'n'){ var n = core.step(S.a.aniId, S.ep, 1); if(n) go(n.ep, n.lang, 0); }
+        else if(k === 'p'){ var p = core.step(S.a.aniId, S.ep, -1); if(p) go(p.ep, p.lang, 0); }
+        poke();
+      };
+      doc.addEventListener('keydown', S.key);
+      S.vis = function(){ if(doc.hidden) persist(); };
+      doc.addEventListener('visibilitychange', S.vis);
+      win.addEventListener('pagehide', S.vis);
+    }
+
+    function close(silent){
+      if(!S || S.closed) return; S.closed = true;
+      persist();
+      Object.keys(S.timers).forEach(function(k){ clearTimeout(S.timers[k]); });
+      try{ S.vid && S.vid.pause(); }catch(e){}
+      if(S.hls){ try{ S.hls.destroy(); }catch(e){} }
+      doc.removeEventListener('keydown', S.key); doc.removeEventListener('visibilitychange', S.vis); win.removeEventListener('pagehide', S.vis);
+      try{ if(doc.fullscreenElement) doc.exitFullscreen(); }catch(e){}
+      S.root.remove(); var f = S.prevFocus; S = null;
+      try{ if(!silent && f && f.focus) f.focus(); }catch(e){}
+    }
+
+    return {play: play, close: close, active: function(){ return !!S; }, _seekBy: seekBy};
   }
 
   // Browser entry: run only on the public web build, and never in the native app.
@@ -272,10 +604,18 @@
       if(typeof V1_PUBLIC === 'undefined' || !V1_PUBLIC) return;
       if(typeof IS_NATIVE !== 'undefined' && IS_NATIVE) return;
       if(/WatchListNative/i.test((root.navigator && root.navigator.userAgent) || '')) return;
-      root.AVX = create({storage: root.localStorage, fetch: function(u,o){ return root.fetch(u,o); }});
+      var core = create({storage: root.localStorage, fetch: function(u,o){ return root.fetch(u,o); }});
+      var P = makePlayer(core, {
+        document: root.document, window: root,
+        find: function(id){ return (typeof anime !== 'undefined') ? anime.find(function(x){ return x.id === id; }) : null; },
+        mark: function(id, ep){ if(typeof autoMarkWatched === 'function') autoMarkWatched(id, ep); },   // the app's own progress + Undo
+        fallback: function(a, ep){ if(typeof routeFree === 'function') routeFree(a, ep, true); }
+      });
+      core.play = P.play; core.closePlayer = P.close; core.playerActive = P.active;
+      root.AVX = core;
     }catch(e){}
   }
 
-  if(typeof module !== 'undefined' && module.exports){ module.exports = {create: create}; }
+  if(typeof module !== 'undefined' && module.exports){ module.exports = {create: create, makePlayer: makePlayer}; }
   else boot();
 })(typeof window !== 'undefined' ? window : globalThis);

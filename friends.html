@@ -23475,7 +23475,7 @@ function setSitePref(s){try{localStorage.setItem('site_pref',s||'');localStorage
 function subHas(siteLower){return myServices().some(id=>SUB_MATCH[id]&&siteLower.includes(SUB_MATCH[id]));}
 // Entry point: look up where it's streaming, auto-open your remembered pick if
 // available, otherwise show the chooser of what actually carries THIS title.
-async function routeFree(a,epArg){
+async function routeFree(a,epArg,noAvx){
   // A FILM OR A LIVE-ACTION SERIES IS NOT ON AN ANIME SITE. Everything below
   // builds an address from the show's AniList number; one of these has none, so
   // Watch landed on the anime site's front page. It goes to the link you gave it,
@@ -23497,6 +23497,8 @@ async function routeFree(a,epArg){
     try{ if(detailId!==a.id)openDetail(a.id); const el=document.getElementById('dtPin'); if(el){el.style.display='block'; const i=document.getElementById('dtPinIn'); if(i){i.scrollIntoView({block:'center'}); i.focus();}} }catch(e){}
     return;
   }
+  // Web build only: play in-app when an authorized source exists for this episode. AVX.play() resolves false when none does (always, until an adapter is registered), and everything below runs unchanged.
+  try{ if(!noAvx&&window.AVX&&a.aniId&&await AVX.play(a,(epArg>0)?epArg:(watchEpisode(a)||1)))return; }catch(e){}
   toast(`Finding where to watch “${a.title}”…`);
   // THE EPISODE THAT WAS TAPPED. This always opened the next unwatched one, so on a
   // finished show every tile in the episode list opened the last episode.

@@ -23486,11 +23486,13 @@ async function routeFree(a,epArg){
     try{
       toast('Resolving stream…');
       const streamUrl = STREAM_URL.replace('YOUR_STREAM_TOKEN', '');
-      const resp = await fetch(streamUrl, {
+      // A lookup that never answers must not hold Watch hostage: give it 12 seconds,
+      // then fall through to the links below like any other failure.
+      const resp = await fetchT(streamUrl, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({title: a.title, episode: ep, type: 'anime'})
-      });
+      }, 12000);
       if(resp.ok){
         const data = await resp.json();
         if(data.videos && data.videos.length > 0){

@@ -1653,6 +1653,8 @@ body.bright .hdr-title,body.bright .row-title,body.bright .row-count,body.bright
   font-size:calc(13px*var(--tx,1));font-weight:700;letter-spacing:-.02em;gap:6px;
 }
 .filt-row .fchip>span.fn{flex:none;}
+.filt-row.has-kind .fchip{padding-left:clamp(6px,2vw,10px);padding-right:clamp(6px,2vw,10px);}
+.filt-row .fchip-kind .ico{width:15px;height:15px;flex:none;}
 @media (hover:hover) and (pointer:fine){.filt-row .fchip:not(.on):not([class*="on-"]):hover{color:var(--t1);}}
 /* The selected one is a solid surface, not a wash: an opaque plate with a top
    highlight and a shadow under it, so it reads as physically raised out of the
@@ -5971,9 +5973,11 @@ html[style*="--tx"] .nudge{flex-wrap:wrap;}
 html[style*="--tx"] .nudge-t{flex:1 1 60%;}
 html[style*="--tx"] .nudge-go{margin-left:auto;}
 html[style*="--tx"] .hbtn .ico,html[style*="--tx"] .nbtn .ico{width:calc(1.25em*var(--tc)/var(--tx,1));height:calc(1.25em*var(--tc)/var(--tx,1));}
-.nbtn small{font-size:calc(10px*var(--tc));letter-spacing:0;}
-.fchip,.filt-row .fchip,.sort-btn{font-size:calc(12px*var(--tc));}
-.fchip .fn,.filt-row .fchip>span.fn{font-size:calc(10px*var(--tc));}
+.nbtn small{font-size:calc(10px*var(--tc));}
+html[style*="--tx"] .nbtn small{letter-spacing:0;}
+.fchip,.sort-btn{font-size:calc(12px*var(--tc));}
+.filt-row .fchip{font-size:calc(13px*var(--tc));}
+.fchip .fn{font-size:calc(10px*var(--tc));}
 </style>
 </head>
 <body>
@@ -14768,6 +14772,8 @@ function renderFiltRow(){
   // just the everyday three so the row never scrolls; Finished/Dropped live in the sort menu
   const filts=[['all','All'],['watching',isRead?'Reading':'Watching'],['plan',isRead?'To Read':'Plan']];
 
+  const hasKind=(viewKind==='screen'||(viewKind==='watch'&&anime.some(isLive)));
+  document.getElementById('filtRow').classList.toggle('has-kind',!!hasKind);
   document.getElementById('filtRow').innerHTML=filts.map(([f,l])=>{
     const on=filterStatus===f;
     const cls=on?(f==='all'?'on':'on-'+f):'';
@@ -14776,8 +14782,11 @@ function renderFiltRow(){
     _lastCounts[f]=n;
     return`<button class="fchip${cls?' '+cls:''}" onclick="setFilter('${f}')">${l}<span class="fn${moved?' bumped':''}">${n}</span></button>`;
   }).join('')
-  +((viewKind==='screen'||(viewKind==='watch'&&anime.some(isLive)))
-    ?`<button class="fchip${viewKind==='screen'?' on':''}" id="screenChip" aria-pressed="${viewKind==='screen'}" onclick="toggleScreenFilter()">Movies &amp; TV<span class="fn">${anime.filter(isLive).length}</span></button>`:'')
+  // A fourth segment did not fit: four labels in a row built for three overlapped on a phone.
+  // It is a different axis (what kind of thing, not where you are with it), so it is the film
+  // icon and its count, the same icon the Add sheet uses for it; the name stays for VoiceOver.
+  +(hasKind
+    ?`<button class="fchip fchip-kind${viewKind==='screen'?' on':''}" id="screenChip" aria-pressed="${viewKind==='screen'}" aria-label="Movies &amp; TV" title="Movies &amp; TV" onclick="toggleScreenFilter()">${icon('film')}<span class="fn">${anime.filter(isLive).length}</span></button>`:'')
   // Sits with the Plan chip because that's the pile you stare at without choosing.
   ;   // "Decide" used to sit here, crowding the filter row it had nothing to do with — it lives under "Not sure what to watch?" now.
 }

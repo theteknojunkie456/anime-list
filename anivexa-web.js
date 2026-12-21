@@ -328,10 +328,22 @@
     '.avx-menu button:hover,.avx-menu button.on{background:var(--ag,rgba(255,255,255,.14))}',
     '.avx-menu button.on{color:var(--a,#fff)}',
     '.avx-prov{position:absolute;inset:0;z-index:1}',
-    // A provider draws its own title and controls, so our bar must not sit on top of its picture.
-    '.avx-pl.emb{background:var(--bg,#000)}',
-    '.avx-pl.emb .avx-top{background:var(--bg,#000);opacity:1!important;pointer-events:auto!important}',
-    '.avx-pl.emb .avx-prov{border:0;background:var(--bg,#000)}'
+    // A provider draws its own title and controls, so for an embed the page is laid out as a watch page:
+    // our bar on top, the provider's player in a 16:9 box under it, our episode buttons below it.
+    '.avx-pl.emb{display:flex;flex-direction:column;background:var(--bg,#000)}',
+    '.avx-pl.emb .avx-top{order:1}.avx-pl.emb .avx-stage{order:2}.avx-pl.emb .avx-bot{order:3}',
+    '.avx-pl.emb .avx-top{position:relative;flex:none;background:var(--bg,#000);padding-top:max(10px,env(safe-area-inset-top));opacity:1!important;pointer-events:auto!important}',
+    '.avx-pl.emb .avx-stage{position:relative;flex:none;width:100%;aspect-ratio:16/9;background:#000}',
+    '.avx-pl.emb .avx-prov{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}',
+    '.avx-pl.emb .avx-bot{position:relative;flex:none;justify-content:center;gap:12px;padding:16px 14px;background:var(--bg,#000);opacity:1!important;pointer-events:auto!important}',
+    '.avx-pl.emb .avx-seek,.avx-pl.emb .avx-bot [data-a="pp"],.avx-pl.emb .avx-bot [data-a="mute"],.avx-pl.emb .avx-vol,.avx-pl.emb .avx-bot [data-a="cc"],.avx-pl.emb .avx-sp{display:none}',
+    '.avx-pl.emb .avx-bot .avx-b{min-width:48px;height:46px}',
+    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-stage{flex:1;aspect-ratio:auto;min-height:0}.avx-pl.emb .avx-top,.avx-pl.emb .avx-bot{padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-bot .avx-b{height:36px}}',
+    '.avx-pl.emb .avx-note{top:auto;bottom:max(24px,env(safe-area-inset-bottom))}.avx-pl.emb.full .avx-note{display:none!important}',
+    '.avx-exit{display:none;position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:6}',
+    '.avx-pl.emb.full .avx-top,.avx-pl.emb.full .avx-bot{display:none}',
+    '.avx-pl.emb.full .avx-stage{position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;z-index:1}',
+    '.avx-pl.emb.full .avx-exit{display:inline-flex}'
   ].join('\n');
   var I = {
     play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
@@ -375,7 +387,7 @@
         '<div class="avx-err"><p class="avx-errt"></p><button class="avx-b" data-a="retry">Try again</button><button class="avx-b" data-a="out">Use my usual source</button><button class="avx-b" data-a="close">Close</button></div>' +
         '<div class="avx-top"><button class="avx-b" data-a="close" aria-label="Back">' + I.back + '</button><div class="avx-ttl"></div>' +
         '<div class="avx-lang" role="group" aria-label="Language"><button class="avx-b" data-l="sub">Sub</button><button class="avx-b" data-l="dub">Dub</button></div></div>' +
-        '<div class="avx-menu" role="menu"></div>' +
+        '<button class="avx-b avx-exit" data-a="fsx" aria-label="Exit fullscreen">Exit fullscreen</button><div class="avx-menu" role="menu"></div>' +
         '<div class="avx-bot"><div class="avx-seek"><span class="avx-cur">0:00</span><input class="avx-tl" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek"><span class="avx-dur">0:00</span></div>' +
         '<button class="avx-b" data-a="prev" aria-label="Previous episode">' + I.prev + '</button>' +
         '<button class="avx-b" data-a="pp" aria-label="Play or pause">' + I.play + '</button>' +
@@ -427,11 +439,11 @@
         var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = u; S.prov = f; f.setAttribute('allow', 'fullscreen; autoplay; picture-in-picture'); f.setAttribute('allowfullscreen', '');
         f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); f.setAttribute('referrerpolicy', 'no-referrer');
         f.addEventListener('load', function(){ clearTimeout(S.timers.load); busy(false); });
-        stage.appendChild(f); try{ f.style.top = (q('.avx-top').offsetHeight || 64) + 'px'; }catch(e){} S.vid = null; q('.avx-tap').style.display = 'none'; q('.avx-bot').style.display = 'none';
+        stage.appendChild(f); S.vid = null; q('.avx-tap').style.display = 'none';
         note(src.startParam ? 'Controls come from the video provider.' : 'Controls come from the video provider. Playback position is not saved for this source.', 6000);
         return;
       }
-      q('.avx-tap').style.display = ''; q('.avx-bot').style.display = '';
+      q('.avx-tap').style.display = ''; S.root.classList.remove('full');
       var v = doc.createElement('video'); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous';
       stage.appendChild(v); S.vid = v;
       v.volume = Number((q('.avx-vol') || {}).value) || 1;
@@ -507,6 +519,13 @@
     function toggle(){ if(!S || !S.vid) return; var v = S.vid; if(v.paused){ var p = v.play(); if(p && p.catch) p.catch(function(){}); } else v.pause(); }
     function fullscreen(){
       var el = S && S.root; if(!el) return;
+      if(S.root.classList.contains('emb')){
+        // A provider's player: make it fill the screen. Real browser fullscreen where it exists (desktop, Android, iPad);
+        // iPhone Safari only allows that for <video>, so the filled screen is the fullscreen there.
+        var on = !S.root.classList.contains('full'); S.root.classList.toggle('full', on);
+        try{ if(on && el.requestFullscreen) el.requestFullscreen().catch(function(){}); else if(!on && doc.fullscreenElement) doc.exitFullscreen(); }catch(e){}
+        return;
+      }
       if(doc.fullscreenElement){ doc.exitFullscreen && doc.exitFullscreen(); }
       else if(el.requestFullscreen){ el.requestFullscreen().catch(function(){ note('Fullscreen is not available here.'); }); }
       else if(S.vid && S.vid.webkitEnterFullscreen){ S.vid.webkitEnterFullscreen(); }   // iPhone Safari
@@ -567,7 +586,7 @@
         else if(a === 'mute'){ if(S.vid){ S.vid.muted = !S.vid.muted; b.innerHTML = S.vid.muted ? I.mute : I.vol; } }
         else if(a === 'auto'){ core.setAutoplay(!core.autoplay()); chrome(); }
         else if(a === 'cc') menuSubs();
-        else if(a === 'fs') fullscreen();
+        else if(a === 'fs' || a === 'fsx') fullscreen();
         else if(a === 'retry'){ go(S.ep, S.lang, S.vid ? S.vid.currentTime : 0); }
         else if(a === 'out'){ var A = S.a, EP = S.ep; close(); try{ E.fallback(A, EP); }catch(e){} }
       });
@@ -594,6 +613,7 @@
       q('.avx-vol').addEventListener('input', function(){ if(S.vid){ S.vid.volume = Number(this.value); S.vid.muted = false; } });
       S.key = function(e){
         if(!S) return; var k = e.key;
+        if(k === 'Escape' && S.root.classList.contains('full')){ fullscreen(); return; }
         if(k === 'Escape' && !doc.fullscreenElement){ close(); return; }
         if(k === ' ' || k === 'k'){ e.preventDefault(); toggle(); }
         else if(k === 'ArrowLeft'){ e.preventDefault(); seekBy(-10); hint('l'); }
@@ -604,6 +624,8 @@
         else if(k === 'p'){ var p = core.step(S.a.aniId, S.ep, -1); if(p) go(p.ep, p.lang, 0); }
         poke();
       };
+      S.fsc = function(){ if(S && !doc.fullscreenElement && S.root.classList.contains('full') && S.fsNative){ S.root.classList.remove('full'); } S && (S.fsNative = !!doc.fullscreenElement); };
+      doc.addEventListener('fullscreenchange', S.fsc);
       doc.addEventListener('keydown', S.key); win.addEventListener('message', onProv);
       S.vis = function(){ if(doc.hidden) persist(); };
       doc.addEventListener('visibilitychange', S.vis);
@@ -616,7 +638,7 @@
       Object.keys(S.timers).forEach(function(k){ clearTimeout(S.timers[k]); });
       try{ S.vid && S.vid.pause(); }catch(e){}
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} }
-      doc.removeEventListener('keydown', S.key); win.removeEventListener('message', onProv); doc.removeEventListener('visibilitychange', S.vis); win.removeEventListener('pagehide', S.vis);
+      doc.removeEventListener('keydown', S.key); win.removeEventListener('message', onProv); doc.removeEventListener('fullscreenchange', S.fsc); doc.removeEventListener('visibilitychange', S.vis); win.removeEventListener('pagehide', S.vis);
       try{ if(doc.fullscreenElement) doc.exitFullscreen(); }catch(e){}
       S.root.remove(); var f = S.prevFocus; S = null;
       try{ if(!silent && f && f.focus) f.focus(); }catch(e){}

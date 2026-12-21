@@ -5,6 +5,9 @@
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the app, the cloud workers and the two builds fit together.
 - [CONVENTIONS.md](CONVENTIONS.md): the rules code in this repo follows, and why.
 
+**Using the app**
+- [WHERE-THINGS-LIVE.md](WHERE-THINGS-LIVE.md): where each control lives, and which ones are reachable twice on purpose.
+
 **Design**
 - [DESIGN.md](DESIGN.md): the design system: scales, colour, motion.
 - [DESIGN_PASS.md](DESIGN_PASS.md): the refinement pass, and what it deliberately did not change.

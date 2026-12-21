@@ -3911,7 +3911,7 @@ textarea.ai-prompt-in{resize:none;line-height:1.5;display:block;}
 .dt-avx-lang button{background:var(--bg3);border:1px solid var(--b2);color:var(--t2);font:inherit;font-size:calc(11px*var(--tx,1));padding:2px 8px;cursor:pointer;}
 .dt-avx-lang button:first-child{border-radius:6px 0 0 6px;}
 .dt-avx-lang button:last-child{border-radius:0 6px 6px 0;}
-.dt-avx-lang button.on{background:var(--ag);color:var(--a);border-color:var(--a);}
+.dt-avx-lang button.on{background:var(--ag);color:var(--a2);border-color:var(--a);}
 .dt-ep.next .dt-ep-img{box-shadow:0 0 0 2px var(--a);}
 /* Shown only when a framed site never paints — see pvWatchBlocked(). */
 .pv-blocked{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;text-align:center;padding:16px 20px;border-radius:18px;background:var(--bg2);border:1px solid var(--b2);max-width:280px;z-index:3;}
@@ -5089,7 +5089,7 @@ body.recsel .pcard{position:relative;}
    anyone — so it reads a step quieter than a confirmed airing. */
 .sched-row.is-read .sched-row-sub{color:var(--t3);}
 .sched-cd{color:var(--t2);font-weight:800;}
-.sched-day.is-today .sched-cd{color:var(--a);}
+.sched-day.is-today .sched-cd{color:var(--a2);}
 .sched-row.is-read .sched-thumb,.sched-row.is-read .sched-thumb-ph{border-style:dashed;opacity:.92;}
 .sched-empty-day{padding:12px 12px;font-size:calc(12px*var(--tx,1));color:var(--t3);font-weight:600;border-top:1px solid var(--bn2);}
 .sched-loading,.sched-empty-all{text-align:center;padding:52px 24px;color:var(--t2);animation:fadeUp .35s ease both;}
@@ -15777,7 +15777,10 @@ function bbSetup(items){
     },{passive:true});
     bb.addEventListener('click',e=>{if(swiped){e.stopPropagation();e.preventDefault();swiped=false;}},true); // a swipe shouldn't open the title
     bbGo(bbP);
-    bbTimer=setInterval(()=>{if(watchingNow())return;bbGo(bbP+1);},6000);
+    // Content that moves by itself should stop when asked: with reduced motion on, the spotlight
+    // stays where it is and changes only when the person swipes or taps a dot.
+    let _still=false;try{_still=matchMedia('(prefers-reduced-motion:reduce)').matches;}catch(e){}
+    if(!_still)bbTimer=setInterval(()=>{if(watchingNow())return;bbGo(bbP+1);},6000);
   }
 }
 // Exactly one slide carries .bb-live at a time. Everything off-screen stops
@@ -17850,6 +17853,22 @@ function toggleFav(){
 let _srcFromNav=false;
 function openSources(fromNav){_srcFromNav=!!fromNav;openSheet('sourceSheet');}
 function sourceBack(){ if(_srcFromNav){_srcFromNav=false;closeAll();} else openSheet('settingsSheet'); }
+// A sheet that has slid out of view is still in the page, and Tab and VoiceOver walk straight into
+// it: 117 controls sat between the header and the first poster. Closed sheets are made inert once the
+// slide-out has finished, and any sheet that gains `on` is live again the moment it does.
+(function(){
+  try{
+    const sheets=document.querySelectorAll('.sheet');
+    const park=sh=>{if(!sh.classList.contains('on'))sh.inert=true;};
+    sheets.forEach(sh=>{sh.inert=true;});
+    const mo=new MutationObserver(ms=>ms.forEach(m=>{
+      const sh=m.target;clearTimeout(sh._park);
+      if(sh.classList.contains('on'))sh.inert=false;
+      else sh._park=setTimeout(()=>park(sh),500);
+    }));
+    sheets.forEach(sh=>mo.observe(sh,{attributes:true,attributeFilter:['class']}));
+  }catch(e){}
+})();
 function openSheet(id){
   // Watch parties live only in the official app. On the public web build there's
   // no way in — the entry buttons are hidden (body.no-party) and this is the backstop.
@@ -17868,6 +17887,7 @@ function openSheet(id){
   try{document.documentElement.classList.toggle('two-pane',id==='detailSheet'&&twoPaneOK());}catch(e){}
   document.getElementById('overlay').classList.add('on');
   document.getElementById(id).classList.add('on');
+  try{document.getElementById(id).inert=false;}catch(e){}
   try{sheetFocusGuard(id,true);}catch(e){}
   if(id==='statsSheet')renderStatsSheet();
   if(id==='settingsSheet')renderSettings();

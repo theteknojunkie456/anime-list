@@ -21393,9 +21393,6 @@ function renderSettings(){
     {ic:'refresh',  h:'AniList sync',        p:alConnected()?'On — '+alUser()+' · progress syncs both ways':'Off — connect to sync progress everywhere', go:"openSheet('anilistSheet')"},
     {ic:'sparkles', h:'AI & chat key',       p:getKey()?'On — '+(keyProvider(getKey())||'key')+' connected':(aiBorrowed()?'On — using the key you were lent':'Off — add a free key to unlock chat'), go:"openAIChat()"},
     {ic:'film',     h:'Jellyfin',            p:jfLine(), go:'openJellyfin()'},
-    // UWatchlist's streaming is public-web only (V1_PUBLIC already excludes the native app).
-    ...(V1_PUBLIC?[{grp:'Streaming'},
-    {ic:'play',     h:'Stream sources',      p:streamSourcesLine(), go:"openSheet('streamSheet')"}]:[]),
     {grp:'How it looks'},
     {ic:'palette',  h:'Look',                p:'Themes and colours, over your list', go:"startPaint()"},
     {ic:'layers',   h:'Home screen',          p:homeLayoutLine(), go:"openHomeLayout()"},
@@ -21504,7 +21501,7 @@ function nudgeHTML(){
   // hold right now, which Export gives them without any network at all.
   if(backupFailing()&&anime.length)
     return`<div class="nudge">${icon('cloud')}
-      <div class="nudge-t">Cloud backup isn't going through. Copy your list out so you have it either way.</div>
+      <div class="nudge-t">Cloud backup isn't going through${(()=>{const w=String(pushState().why||'').trim();return w?' ('+escH(w)+')':'';})()}. Copy your list out so you have it either way.</div>
       <button class="nudge-go" onclick="openSheet('importSheet')">Export</button>
     </div>`;
   // Backing up automatically is only half of it. The code is what restores the

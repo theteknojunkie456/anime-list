@@ -30252,13 +30252,15 @@ function aniToData(m,kind){
 // key, and hands back AniList ids for most titles, which is what lets chapter tracking work on
 // them. Adult-rated titles are dropped here, the same gate the rest of the app applies.
 const KITSU_TYPES={manga:'Manga',manhwa:'Manhwa',manhua:'Manhua',novel:'Novel',oel:'Webcomic',doujin:'Doujinshi',oneshot:'One-shot'};
-async function kitsuManga(title,n){
-  const url='https://kitsu.io/api/edge/manga?filter%5Btext%5D='+encodeURIComponent(title)+'&page%5Blimit%5D='+(n||10)+'&include=mappings';
+let _aniBusy=false;
+async function kitsuManga(title,n,kind){
+  kind=kind||'manga';
+  const url='https://kitsu.io/api/edge/'+kind+'?filter%5Btext%5D='+encodeURIComponent(title)+'&page%5Blimit%5D='+(n||10)+'&include=mappings';
   const r=await fetchT(url,{headers:{'Accept':'application/vnd.api+json'}},8000);
   if(!r||!r.ok)return [];
   const j=await r.json();
   const maps={};
-  ((j&&j.included)||[]).forEach(x=>{if(x&&x.type==='mappings'&&x.attributes&&x.attributes.externalSite==='anilist/manga')maps[x.id]=+x.attributes.externalId||0;});
+  ((j&&j.included)||[]).forEach(x=>{if(x&&x.type==='mappings'&&x.attributes&&x.attributes.externalSite==='anilist/'+kind)maps[x.id]=+x.attributes.externalId||0;});
   // Kitsu's text search also matches words buried in synopses ("true beauty" brought back Bobobo-bo),
   // so a result has to carry every word that was typed, in its title or one of its other names.
   const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -30271,7 +30273,7 @@ async function kitsuManga(title,n){
     const ids=(((m.relationships||{}).mappings||{}).data||[]).map(d=>maps[d.id]).filter(Boolean);
     const name=(a.titles&&(a.titles.en||a.titles.en_us))||a.canonicalTitle;
     if(!name)return null;
-    return{id:m.id,title:name,sub:a.subtype,year:(a.startDate||'').slice(0,4),chapters:a.chapterCount||0,volumes:a.volumeCount||0,
+    return{id:m.id,title:name,sub:a.subtype,year:(a.startDate||'').slice(0,4),chapters:a.chapterCount||a.episodeCount||0,volumes:a.volumeCount||0,
       status:a.status||'',img:(a.posterImage&&(a.posterImage.medium||a.posterImage.small||a.posterImage.original))||'',aniId:ids[0]||0,
       score:a.averageRating?(+a.averageRating/10).toFixed(1):''};
   }).filter(Boolean);
@@ -30280,9 +30282,19 @@ async function aniSearch(title,type){
   const q=`query($s:String,$t:MediaType){Page(perPage:6){media(search:$s,type:$t,sort:SEARCH_MATCH,isAdult:false){
     id idMal title{romaji english} coverImage{large color} bannerImage format episodes chapters volumes duration
     genres averageScore status countryOfOrigin startDate{year}}}}`;
-  const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
-    body:JSON.stringify({query:q,variables:{s:title,t:type}})});
-  if(!r.ok)return [];
+  // The catalog allows about thirty questions a minute per network, and a long list
+  // enriching itself in the background uses most of them. A refusal is a wait, not
+  // an answer: try again after a short pause, and when it still will not answer say
+  // so (_aniBusy) instead of letting the caller report "no match".
+  _aniBusy=false;
+  let r=null;
+  for(let i=0;i<3;i++){
+    try{r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({query:q,variables:{s:title,t:type}})});}catch(e){r=null;}
+    if(r&&r.status!==429)break;
+    if(i<2)await new Promise(res=>setTimeout(res,4000));
+  }
+  if(!r||!r.ok){_aniBusy=!r||r.status===429;return [];}
   const j=await r.json();
   return ((j&&j.data&&j.data.Page&&j.data.Page.media)||[]).filter(m=>m&&m.id&&!isAdultMedia(m));
 }
@@ -30452,10 +30464,22 @@ async function aiAutofill(){
         title:m.title.english||m.title.romaji,
         sub:[aniLabel(m),m.startDate&&m.startDate.year,m.episodes?m.episodes+' eps':''].filter(Boolean).join(' · '),
         img:(m.coverImage&&m.coverImage.large)||'',aniId:m.id,kind:'watch',data:aniToData(m,'watch')}));
+      // The main catalog gave nothing (busy, or it has not heard of the title yet): ask the second one.
+      if(!cands.some(c=>c.group==='Anime')){
+        try{
+          (await kitsuManga(title,20,'anime')).slice(0,6).forEach(k=>{
+            const bits=[String(k.sub||'').toUpperCase(),k.year,k.chapters?k.chapters+' eps':''].filter(Boolean);
+            cands.push({group:'Anime',title:k.title,sub:bits.join(' \u00b7 '),img:k.img,aniId:k.aniId||0,kind:'watch',
+              data:{eps:k.chapters?k.chapters+' eps':'TBA',time:'',genre:'',order:[],
+                notes:[k.score?'\u2605 '+k.score+' on Kitsu':'',String(k.status||'').replace(/_/g,' '),k.year].filter(Boolean).join(' \u00b7 '),
+                img:k.img,aniId:k.aniId||0,malId:0,aniColor:'',banner:''}});
+          });
+        }catch{}
+      }
     }
   }catch{}
   btn.classList.remove('loading');formKindLabels();
-  if(!cands.length){toast('No match found. Fill it in manually.');return;}
+  if(!cands.length){toast(_aniBusy?'The catalog is busy. Try again in a few seconds.':'No match found. Fill it in manually.');return;}
   pickCands=cands;
   // "Only one result" is not the same as "obviously right". A rare title returns
   // one hit that can still be the wrong season, and it was applied silently.

@@ -4793,6 +4793,8 @@ body.recsel .pcard{position:relative;}
 .pt-sl b{color:var(--t1);font-weight:600}
 .pt-sl button{border:0;background:transparent;color:var(--t3);display:flex;padding:0}
 .pt-sl button .ico{width:12px;height:12px}
+/* poster arrival: the character dissolve laid over a cover while it clears */
+.asc{position:absolute;pointer-events:none;z-index:2;}
 /* voice chat controls */
 .pt-jitsi{width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:14px;background:var(--a);border:0;color:var(--aFg);font-family:var(--fd);font-weight:800;font-size:calc(15px*var(--tx,1));cursor:pointer;transition:transform var(--dur-press);}
 .pt-jitsi:active{transform:scale(.98);}
@@ -31898,6 +31900,57 @@ function nativeFullscreen(){
               document.webkitCurrentFullScreenElement||document.msFullscreenElement);
   }catch(e){return false;}
 }
+// ── POSTER ARRIVAL: A DISSOLVE OUT OF TYPE ──────────────────────────────────
+// A cover that has not loaded is a grey box, and a cover that has loaded pops in.
+// Here it resolves instead: a field of characters in the accent colour sits where
+// the poster will be and clears cell by cell, sweeping from the top-left, with a
+// little noise, to leave the picture. It is drawn on a small canvas laid over the
+// image, so it needs nothing from the image itself (no pixel reads, so no trouble
+// with other people's servers), and it is gone in about half a second.
+//
+// Kept honest: only covers that are on screen, only the first time a given cover
+// is seen this session, at most ten at once, never when the system asks for less
+// motion, and wl_no_ascii in storage turns it off.
+const ASC_SEL='.pcard-img,.rz-img,.pick-img,.fy-img';
+const ASC_RAMP='.:-=+*#%@';
+let _ascSeen=new Set(),_ascLive=0;
+function asciiReveal(img){
+  try{
+    if(!img||!img.matches||!img.matches(ASC_SEL))return;
+    if(localStorage.getItem('wl_no_ascii')==='1')return;
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    const src=img.currentSrc||img.src;if(!src||_ascSeen.has(src)||_ascLive>=10)return;
+    const host=img.parentElement;if(!host)return;
+    const r=img.getBoundingClientRect();
+    if(r.width<40||r.height<40||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)return;
+    _ascSeen.add(src);_ascLive++;
+    if(getComputedStyle(host).position==='static')host.style.position='relative';
+    const dpr=Math.min(2,window.devicePixelRatio||1),W=img.offsetWidth,H=img.offsetHeight;
+    const cv=document.createElement('canvas');cv.className='asc';cv.width=W*dpr;cv.height=H*dpr;
+    cv.style.cssText='left:'+img.offsetLeft+'px;top:'+img.offsetTop+'px;width:'+W+'px;height:'+H+'px;border-radius:'+getComputedStyle(img).borderRadius;
+    host.appendChild(cv);
+    const g=cv.getContext('2d');g.scale(dpr,dpr);
+    const cs=getComputedStyle(document.documentElement);
+    const ink=(cs.getPropertyValue('--a2')||'#56d6bd').trim(),ground=(cs.getPropertyValue('--bg3')||'#17171b').trim();
+    const cw=7,ch=10,cols=Math.ceil(W/cw),rows=Math.ceil(H/ch),D=560,t0=performance.now();
+    const when=new Float32Array(cols*rows);
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)when[y*cols+x]=(x/cols*.45+y/rows*.35+Math.random()*.4)/1.2*D;
+    g.font='600 9px ui-monospace,Menlo,monospace';g.textBaseline='top';
+    const tick=now=>{
+      const t=now-t0;g.clearRect(0,0,W,H);let left=0;
+      for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+        const w=when[y*cols+x];if(t>=w)continue;left++;
+        g.fillStyle=ground;g.fillRect(x*cw,y*ch,cw,ch);
+        const near=w-t<90;                                   // about to clear: densest glyphs
+        const k=near?ASC_RAMP.length-1-((Math.random()*3)|0):((Math.random()*ASC_RAMP.length)|0);
+        g.globalAlpha=near?.95:.5;g.fillStyle=ink;g.fillText(ASC_RAMP[k],x*cw+1,y*ch+1);g.globalAlpha=1;
+      }
+      if(left&&t<D+120)requestAnimationFrame(tick);else{cv.remove();_ascLive--;}
+    };
+    tick(t0);                       // first frame now, so the cover is never seen bare before the characters
+  }catch(e){}
+}
+try{document.addEventListener('load',e=>{const t=e.target;if(t&&t.tagName==='IMG')asciiReveal(t);},true);}catch(e){}
 function _freezeMotion(){
   try{
     // Hands off entirely while iOS owns the screen. The frame-hiding rule below

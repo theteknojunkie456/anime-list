@@ -1270,6 +1270,12 @@ button{transition:transform var(--dur-press) ease,background var(--dur-move) eas
 @media (hover:hover) and (pointer:fine){.paint-save:hover{border-color:var(--b3);}}
 .paint-save .ico{width:15px;height:15px;color:var(--a2);}
 .paint-lb em{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--t3);margin-left:6px;}
+.paint-fold{border-top:1px solid rgba(255,255,255,.08);margin-top:12px}
+.paint-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:calc(14px*var(--tx,1));color:var(--t1)}
+.paint-fold>summary::-webkit-details-marker{display:none}
+.paint-fold>summary::after{content:'';width:8px;height:8px;border-right:1.5px solid var(--t3);border-bottom:1.5px solid var(--t3);transform:rotate(45deg);margin-right:4px;transition:transform var(--dur-move)}
+.paint-fold[open]>summary::after{transform:rotate(-135deg)}
+.paint-fold>summary:focus-visible{outline:2px solid var(--a);outline-offset:2px;border-radius:6px}
 .paint-lb{font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;color:var(--t2);margin:16px 0 8px;}
 .paint-lb:first-child{margin-top:0;}
 /* In the dock the dropzone is a row, not a poster-sized target: every pixel it
@@ -13399,6 +13405,26 @@ function startPaint(){
     <div class="paint-body">
       <div class="paint-lb">Looks</div>
       <div class="theme-grid" id="themeGrid"></div>
+      <details class="paint-fold" id="paintFoldColors">
+      <summary>Customize colors</summary>
+      <div class="paint-lb">Accent</div>
+      <div class="acc-row" id="accentRow"></div>
+      <div class="paint-lb">Background</div>
+      <div class="acc-row" id="tintRow"></div>
+      <div class="paint-lb">Brightness</div>
+      <div class="bright-row">
+        <input type="range" id="brightSlider" min="0" max="100" step="1" value="0"
+               oninput="setBgBright(this.value)" aria-label="Background brightness">
+      </div>
+      <div class="paint-savebar">
+        <input class="paint-name" id="lookName" type="text" maxlength="14" autocomplete="off"
+               placeholder="Name this look" aria-label="Name for your look"
+               onkeydown="if(event.key==='Enter'){event.preventDefault();saveLookAsTheme();}">
+        <button class="paint-save" onclick="saveLookAsTheme()"><i data-ic="check"></i> Save</button>
+      </div>
+      </details>
+      <details class="paint-fold" id="paintFoldMore">
+      <summary>More</summary>
       <div class="paint-lb" id="retroLb">Retro</div>
       <div class="acc-row" id="retroRow"></div>
       <div class="paint-lb" id="retroLb2" style="display:none">Top shadow color</div>
@@ -13407,28 +13433,14 @@ function startPaint(){
       <div class="acc-row" id="retroRow3" style="display:none"></div>
       <div class="paint-lb" id="retroLb4" style="display:none">How many bits</div>
       <div class="acc-row" id="retroRow4" style="display:none"></div>
-      <div class="paint-lb">Accent</div>
-      <div class="acc-row" id="accentRow"></div>
-      <div class="paint-lb">Background</div>
-      <div class="acc-row" id="tintRow"></div>
       <div class="paint-lb">Statuses</div>
       <div class="stc-row" id="statusColorRow"></div>
       <div class="paint-lb">Glow</div>
       <div class="glow-modes" id="glowRow"></div>
-      <div class="paint-lb">Brightness</div>
-      <div class="bright-row">
-        <input type="range" id="brightSlider" min="0" max="100" step="1" value="0"
-               oninput="setBgBright(this.value)" aria-label="Background brightness">
-      </div>
       <div class="paint-lb">Card size</div>
       <div class="art-seg" id="densityRow"></div>
       <div id="fromImgRow"></div>
-      <div class="paint-savebar">
-        <input class="paint-name" id="lookName" type="text" maxlength="14" autocomplete="off"
-               placeholder="Name this look" aria-label="Name for your look"
-               onkeydown="if(event.key==='Enter'){event.preventDefault();saveLookAsTheme();}">
-        <button class="paint-save" onclick="saveLookAsTheme()"><i data-ic="check"></i> Save</button>
-      </div>
+      </details>
       <button class="th-reset" onclick="resetTheme()"><i data-ic="refresh"></i> Put everything back to default</button>
     </div>`;
   document.body.appendChild(el);
@@ -13438,7 +13450,7 @@ function startPaint(){
   try{hydrateIcons(el);}catch(e){}
   try{el.querySelector('.paint-body').scrollTop=0;}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(12);}catch(e){}
-  toast('Tap a colour \u2014 your list changes as you go',2600);
+  toast('Pick a look \u2014 your list changes as you go',2600);
 }
 function endPaint(){
   if(!_painting)return;

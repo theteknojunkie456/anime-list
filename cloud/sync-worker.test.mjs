@@ -105,4 +105,43 @@ function mkRoom() {
   console.log('ok  legacy rooms without a queue are handled');
 }
 
+// ── screen share: anyone, one at a time, with a line ────────────────────────
+{
+  const { pr, send } = mkRoom();
+  await send('v1', { t: 'share', on: true });                                       // a guest, not the host
+  assert.equal(pr.room.sharing, 'v1');
+  await send('h1', { t: 'share', on: true });                                       // busy → goes in line
+  assert.equal(pr.room.sharing, 'v1');
+  assert.deepEqual(pr.view().shareQueue, ['h1']);
+  await send('h1', { t: 'share', on: true });                                       // asking twice does not double up
+  assert.deepEqual(pr.view().shareQueue, ['h1']);
+  await send('v1', { t: 'share', on: false });                                      // current sharer stops
+  assert.equal(pr.room.sharing, '');                                                // turn is reserved, not auto-started
+  assert.deepEqual(pr.view().shareQueue, ['h1']);
+  await send('v1', { t: 'share', on: true });                                       // someone else cannot jump the line
+  assert.equal(pr.room.sharing, '');
+  assert.deepEqual(pr.view().shareQueue, ['h1', 'v1']);
+  await send('h1', { t: 'share', on: true });                                       // head of the line takes the turn
+  assert.equal(pr.room.sharing, 'h1');
+  assert.deepEqual(pr.view().shareQueue, ['v1']);
+  await send('v1', { t: 'share', on: false });                                      // stepping out of the line
+  assert.deepEqual(pr.view().shareQueue, []);
+  console.log('ok  screen share: any member, one at a time, a line that reserves the next turn');
+}
+{
+  const { pr, send } = mkRoom();
+  await send('v1', { t: 'share', on: true });
+  await send('h1', { t: 'share', on: true });
+  await send('v1', { t: 'share-skip', uid: 'h1' });                                 // not host → ignored
+  assert.deepEqual(pr.view().shareQueue, ['h1']);
+  await send('h1', { t: 'share-skip', uid: 'h1' });
+  assert.deepEqual(pr.view().shareQueue, []);
+  await send('v1', { t: 'voice', on: true, cam: true });
+  assert.deepEqual(pr.view().cams, ['v1']);
+  await send('v1', { t: 'voice', on: true, cam: false });
+  assert.deepEqual(pr.view().cams, []);
+  assert.deepEqual(pr.view().voice, ['v1']);
+  console.log('ok  host can skip a person in line; camera state rides on the voice entry');
+}
+
 console.log('\nAll PartyRoom queue tests passed.');

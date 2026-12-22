@@ -972,7 +972,7 @@ export class PartyRoom {
       }
       case 'set': {
         if (!isHost) return;
-        room.title = String(msg.title || '').slice(0, 160); room.animeId = String(msg.animeId || '').slice(0, 40);
+        room.title = String(msg.title || '').slice(0, 160); room.animeId = String(msg.animeId || '').slice(0, 40); room.aniId = Math.max(0, parseInt(msg.aniId, 10) || 0);
         room.ep = Math.max(0, Math.min(9999, parseInt(msg.ep, 10) || 0)); room.img = String(msg.img || '').slice(0, 400);
         room.playAt = 0; room.paused = false; this.clearFlags(room);
         this.sys(room, `Now watching ${room.title}${room.ep ? ' · Ep ' + room.ep : ''}`); room.rev++; await this.save(); this.broadcast(); return;
@@ -1022,6 +1022,7 @@ export class PartyRoom {
         const target = String(msg.uid || ''); if (!target || target === uid || !room.members[target]) return;
         const nm = room.members[target].name; delete room.members[target];
         if (room.sharing === target) room.sharing = '';
+        room.shareQueue = (room.shareQueue || []).filter(x => x !== target);
         this.sys(room, `${nm} was removed`);
         this.sendTo(target, { t: 'error', msg: 'The host removed you from the party.' });
         for (const w of this.state.getWebSockets(target)) { try { w.close(1000, 'removed'); } catch {} }
@@ -1092,11 +1093,37 @@ export class PartyRoom {
         room.playAt = Date.now() + 3600; this.sys(room, '▶ Starting in 3…');
         room.rev++; await this.save(); this.broadcast(); return;
       }
-      case 'share': { room.sharing = msg.on ? uid : (room.sharing === uid ? '' : room.sharing); this.sys(room, msg.on ? `${name} started screen sharing` : `${name} stopped sharing`); room.rev++; await this.save(); this.broadcast(); return; }   // the broadcaster flags itself as the sharer — on iOS the ReplayKit extension joins under its own uid (not the room host), so a host-only gate would silently drop its "share" and viewers would never see the broadcast start
+      case 'share': {
+        // Anyone may share. One screen at a time: a second person who asks while
+        // someone is on goes into a line, and the next in line is up when the
+        // current sharer stops. Starting is a click on that person's own device
+        // (browsers will not open the screen picker without one), so being first
+        // in line only reserves the turn; it is taken by sending share on:true
+        // again, which the server accepts from the head of the line.
+        room.shareQueue = room.shareQueue || [];
+        const q = room.shareQueue;
+        if (msg.on) {
+          const free = !room.sharing || !room.members[room.sharing];
+          if (room.sharing === uid) { /* already on */ }
+          else if (free && (!q.length || q[0] === uid)) {
+            room.sharing = uid; const k = q.indexOf(uid); if (k >= 0) q.splice(k, 1);
+            this.sys(room, `${name} started screen sharing`);
+          } else if (!q.includes(uid)) { q.push(uid); this.sys(room, `${name} is in line to share`); }
+        } else {
+          if (room.sharing === uid) { room.sharing = ''; this.sys(room, `${name} stopped sharing`); }
+          const k = q.indexOf(uid); if (k >= 0) q.splice(k, 1);   // also leaves the line
+        }
+        room.rev++; await this.save(); this.broadcast(); return;
+      }
+      case 'share-skip': {   // host moves a person out of the line (someone who stepped away)
+        if (!isHost) return;
+        const target = String(msg.uid || ''); room.shareQueue = (room.shareQueue || []).filter(x => x !== target);
+        room.rev++; await this.save(); this.broadcast(); return;
+      }
       case 'voice': {   // join/leave the voice channel; the audio itself is P2P (mesh), this just tracks presence
         room.voice = room.voice || {};
-        if (msg.on) { if (!room.voice[uid]) { room.voice[uid] = 1; this.sys(room, `${name} joined voice chat`); } }
-        else { if (room.voice[uid]) { delete room.voice[uid]; this.sys(room, `${name} left voice chat`); } }
+        if (msg.on) { if (!room.voice[uid]) { room.voice[uid] = 1; this.sys(room, `${name} joined the call`); } room.voice[uid] = msg.cam ? 2 : 1; }
+        else { if (room.voice[uid]) { delete room.voice[uid]; this.sys(room, `${name} left the call`); } }
         room.rev++; await this.save(); this.broadcast(); return;
       }
       case 'signal': {
@@ -1124,6 +1151,7 @@ export class PartyRoom {
     if (stillOpen) return;
     if (room.members[uid]) { this.sys(room, `${room.members[uid].name} left`); delete room.members[uid]; }
     if (room.sharing === uid) room.sharing = '';
+    room.shareQueue = (room.shareQueue || []).filter(x => x !== uid);
     if (room.voice) delete room.voice[uid];
     if (room.host === uid) { const rest = Object.keys(room.members); if (rest.length) { room.host = rest[0]; this.sys(room, `${room.members[rest[0]].name} is now host`); } }
     room.rev++;
@@ -1141,7 +1169,7 @@ export class PartyRoom {
   sys(room, msg) { room.chat.push({ id: 's-' + Date.now() + '-' + ((Math.random() * 1e6) | 0), sys: true, msg, t: Date.now() }); this.cap(room); }
   view() {
     const r = this.room;
-    return { code: r.code, host: r.host, title: r.title, animeId: r.animeId, ep: r.ep, img: r.img, playAt: r.playAt, paused: !!r.paused, sharing: r.sharing || '', queue: r.queue || [], voice: Object.keys(r.voice || {}),
+    return { code: r.code, host: r.host, title: r.title, animeId: r.animeId, aniId: r.aniId || 0, ep: r.ep, img: r.img, playAt: r.playAt, paused: !!r.paused, sharing: r.sharing || '', queue: r.queue || [], voice: Object.keys(r.voice || {}), cams: Object.entries(r.voice || {}).filter(([, v]) => v === 2).map(([k]) => k), shareQueue: (r.shareQueue || []).filter(x => r.members[x]),
       members: Object.entries(r.members).map(([uid, m]) => ({ uid, name: m.name, ready: !!m.ready, wait: !!m.wait, hand: !!m.hand })), chat: r.chat, reacts: (r.reacts || []).filter(x => Date.now() - x.t < 8000), rev: r.rev };
   }
   // `now` rides along with every room update. The countdown is a wall-clock

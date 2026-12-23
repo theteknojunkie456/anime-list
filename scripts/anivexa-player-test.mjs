@@ -15,7 +15,7 @@ import {join} from 'node:path';
 const require=createRequire(import.meta.url);
 let chromium;try{({chromium}=require('playwright'));}catch(e){console.log('  skipped: playwright is not installed');process.exit(0);}
 const DIR=mkdtempSync(join(tmpdir(),'avx-player-'));
-try{execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','testsrc=duration=60:size=320x180:rate=15','-f','lavfi','-i','sine=frequency=440:duration=60','-c:v','libvpx','-b:v','150k','-g','15','-c:a','libvorbis','-shortest',join(DIR,'clip.webm')]);}
+try{execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','testsrc=duration=60:size=320x180:rate=15','-f','lavfi','-i','sine=frequency=440:duration=60','-c:v','libvpx','-b:v','150k','-g','15','-c:a',process.env.AVX_TEST_ACODEC||'libvorbis','-shortest',join(DIR,'clip.webm')]);}
 catch(e){console.log('  skipped: ffmpeg could not make the test clip');process.exit(0);}
 writeFileSync(join(DIR,'subs.vtt'),'WEBVTT\n\n00:00.000 --> 00:59.000\nTest subtitle line\n');
 const WEB=9721, MOCK=9722, REPO=fileURLToPath(new URL('..',import.meta.url));
@@ -271,6 +271,21 @@ await ev(()=>{AVX.setPref('sub');window.__av=null;});
 await p.click('.avx-eps [data-e="2"]');
 t('tapping an episode in the list switches the player to it',await until(()=>ev(()=>/\/embed\/777\/2\?/.test((document.querySelector('.avx-prov')||{getAttribute(){return ''}}).getAttribute('src'))&&document.querySelector('.avx-eps [data-e="2"]').classList.contains('on')&&!document.querySelector('.avx-eps [data-e="3"]').classList.contains('on'))),await ev(()=>document.querySelector('.avx-prov').getAttribute('src')));
 await p.click('.avx-eps [data-e="4"]'); await until(()=>ev(()=>/\/embed\/777\/4\?/.test(document.querySelector('.avx-prov').getAttribute('src'))));
+// ── desktop watch page, theater mode, phone held sideways ─────────────────────
+const G=()=>ev(()=>{const g=x=>{const r=document.querySelector(x).getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height};};return {st:g('.avx-stage'),bot:g('.avx-bot'),eps:g('.avx-eps'),th:getComputedStyle(document.querySelector('[data-a="theater"]')).display,sw:document.documentElement.scrollWidth,iw:innerWidth,ih:innerHeight};});
+t('narrow window: no theater button',(await G()).th==='none');
+await p.setViewportSize({width:1280,height:800}); await sleep(300);
+let g=await G();
+t('desktop: episodes run down the right of the video, controls under it',g.eps.l>=g.st.r-1&&g.eps.w>=300&&Math.abs(g.eps.t-g.st.t)<2&&g.eps.b>=g.ih-1&&g.bot.t>=g.st.b-1&&g.bot.r<=g.eps.l+1&&g.sw<=g.iw,g);
+t('desktop: the episode with a title is a row showing its number and title',await ev(()=>{const b=document.querySelector('.avx-eps [data-e="2"]');return b.classList.contains('avx-ep')&&/Episode 2/.test(b.textContent)&&/The Second Gate/.test(b.textContent);}));
+t('desktop: the current episode is marked and watched ones are dimmed',await ev(()=>{const l=document.querySelector('.avx-eps');return l.querySelectorAll('.on').length===1&&l.querySelector('.on').getAttribute('aria-current')==='true'&&l.querySelector('[data-e="1"]').classList.contains('seen');}));
+await ctl('.avx-bot [data-a="theater"]'); await sleep(200); g=await G();
+t('theater mode: the video takes the full width and the episodes move under it',g.st.w>=g.iw-1&&g.eps.t>=g.bot.b-1&&g.st.b<=g.ih&&g.sw<=g.iw&&await ev(()=>document.querySelector('[data-a="theater"]').getAttribute('aria-pressed')==='true'&&localStorage.getItem('avx_theater')==='1'),g);
+await p.keyboard.press('t'); await sleep(200); g=await G();
+t('T leaves theater mode, and that is remembered',g.eps.l>=g.st.r-1&&await ev(()=>localStorage.getItem('avx_theater')==='0'));
+await p.setViewportSize({width:844,height:390}); await sleep(300); g=await G();
+t('phone held sideways: video on the left, a slim episode column on the right, nothing cut off',g.eps.l>=g.st.r-1&&g.eps.w>=180&&g.eps.w<=260&&g.st.h>=200&&g.bot.b<=g.ih+1&&g.sw<=g.iw&&await ev(()=>getComputedStyle(document.querySelector('.avx-help')).display==='none'),g);
+await p.setViewportSize({width:900,height:600}); await sleep(300);
 await ev(()=>{window.__av={sub:[1,2,3,4],dub:[]};window.__ext.length=0;}); await ctl('.avx-bot [data-a="auto"]'); await ctl('.avx-bot [data-a="auto"]');
 await ctl('.avx-top [data-l="dub"]');
 await until(()=>ev(()=>document.querySelector('.avx-err').classList.contains('na')));

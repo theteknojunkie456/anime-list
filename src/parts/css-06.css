@@ -1,0 +1,876 @@
+/* ── ADD FORM: KIND TOGGLE + POLISH ── */
+.kind-toggle{display:flex;gap:8px;}
+.kbtn{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 0;border-radius:14px;font-size:calc(13px*var(--tx,1));font-weight:800;letter-spacing:-.02em;
+  background:var(--bg3);border:1px solid var(--bn);color:var(--t2);box-shadow:var(--elev1);
+  transition:background var(--dur-move),border-color var(--dur-move),color var(--dur-move),transform var(--dur-press),box-shadow var(--dur-move);
+}
+.kbtn:active{transform:scale(0.97);}
+.kbtn.on{background:color-mix(in srgb,var(--a) 20%,var(--bg3));border-color:transparent;color:var(--a2);box-shadow:0 3px 14px -5px var(--glow);}
+.field-hint{font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t3);margin-top:8px;line-height:1.5;}
+#addSheet .sheet-header{margin-bottom:12px;}
+#addSheet .sheet-title{font-size:calc(21px*var(--tx,1));letter-spacing:-.045em;}
+#addSheet .flabel{margin-bottom:8px;}
+#addSheet .submit-btn{font-size:calc(15px*var(--tx,1));padding:16px 0;box-shadow:0 10px 26px -7px var(--glow);}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — auto-adapts to orientation + width (no manual toggle).
+   Phone PORTRAIT is the base above and stays untouched (all rules below are
+   gated behind orientation:landscape / min-width and are false in phone
+   portrait). Landscape (short+wide rotated phone) and tablets/wide screens
+   genuinely use the horizontal space.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Notch/safe-area on the LEFT or RIGHT edge (only relevant in landscape) */
+@media (orientation:landscape){
+  #app{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);}
+  .nav{padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right));}
+}
+
+/* LANDSCAPE (any short+wide phone) OR anything wider than a phone (tablet+):
+   fill the horizontal space instead of stretching the portrait column. */
+@media (orientation:landscape), (min-width:760px){
+  /* Poster rows: fluid grid instead of a tight horizontal scroll strip */
+  .row-scroll{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(132px,1fr));
+    gap:20px 16px;overflow:visible;padding:2px 20px 12px;
+  }
+  .row-scroll .pcard{flex:none;width:100%;}
+  .row-scroll .pcard-img,.row-scroll .pcard-ph{width:100%;height:auto;aspect-ratio:104/148;}
+  .row-scroll .pcard-wrap::before{width:100%;height:auto;aspect-ratio:104/148;}
+  /* Search-results grid gets roomier columns too */
+  .grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));}
+  /* Hero: shorter-profile widescreen backdrop; text kept to a legible column */
+  .hero{min-height:200px;}
+  .hero-body{max-width:640px;}
+  .hero-title{font-size:calc(26px*var(--tx,1));}
+
+  /* Add/Edit + Detail (and all) sheets → centered modal with own scroll */
+  .overlay{background:rgba(0,0,0,0.62);}
+  .sheet{
+    left:50%;right:auto;bottom:auto;top:50%;
+    width:min(560px,94vw);max-height:90dvh;
+    border-radius:26px;border:1px solid var(--b3);
+    padding:20px 24px calc(env(safe-area-inset-bottom) + 22px);
+    box-shadow:var(--elev-overlay);
+    transform:translate(-50%,-46%) scale(.98);opacity:0;pointer-events:none;
+    transition:transform var(--dur-sheet) cubic-bezier(.32,.72,.28,1),opacity var(--dur-move);
+  }
+  .sheet.on{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto;}
+  .sheet-handle{display:none;}
+  /* keep the per-title banner header flush to the top of the modal */
+  .dt-banner{top:-20px;left:-24px;right:-24px;}
+}
+
+/* SHORT landscape (rotated phone): reclaim vertical space so the controls
+   don't dominate the tiny viewport height. */
+/* PHONE LANDSCAPE — a screen 393px tall, not a small desktop.
+   The portrait layout is built around vertical room it does not have here: the
+   billboard alone claimed 240px of it, and the nav another 83 — 82% of the
+   screen before a single title appeared. These are the two that matter; the
+   grid rules further down already use the extra width well. */
+@media (orientation:landscape) and (max-height:520px){
+  /* The hero earns its size by being the thing you came back for. At this height
+     it has to make the point in a strip rather than a poster. */
+  .billboard,.bb-track,.bb-slide{min-height:132px;}
+  .bb-slide .hero-title{font-size:clamp(18px,3.4vw,24px);}
+  .bb-slide .hero-sub,.bb-slide .hero-prog{font-size:calc(12px*var(--tx,1));}
+  #detailSheet .dt-banner{height:min(38vh,150px);}
+  #detailSheet .dt-top.has-banner{padding-top:calc(min(38vh,150px) - 74px);}
+  /* A fifth of the screen was the bar you use to leave the screen. Labels go —
+     five icons in a row on a wide short screen are unambiguous — and the row
+     tightens to match. */
+  .nav{padding:5px 10px calc(var(--safe-b) + 5px);}
+  .nbtn{padding:4px clamp(2px,1.8vw,8px);gap:0;}
+  .nbtn small{display:none;}   /* the LABEL. The icon lives in the span. */
+  .nbtn.add{padding:6px 12px;}
+  .page{padding-bottom:calc(var(--safe-b) + 62px);}
+  /* The resume strip is a one-line reminder; it does not need poster height. */
+}
+@media (orientation:landscape) and (max-height:560px){
+  /* The player's own two bars were eating a third of a landscape phone before
+     the site's header even started. Same controls, less of them. */
+  .pv-top{padding:calc(var(--safe-t) + 5px) 12px 5px;gap:8px;}
+  .playerview .sv-back,.pv-ext{width:34px;height:34px;border-radius:10px;}
+  .pv-ext .ico{width:16px;height:16px;}
+  .pv-title{font-size:calc(13px*var(--tx,1));}
+  .pv-title .pv-ep{font-size:calc(13px*var(--tx,1));margin-left:6px;}
+  .pv-nav{padding:6px 12px calc(var(--safe-b) + 6px);gap:8px;}
+  .pv-nav-arrow{width:42px;height:38px;border-radius:10px;}
+  .pv-nav-arrow .ico{width:19px;height:19px;}
+  .pv-nav-mark{height:38px;font-size:calc(13px*var(--tx,1));border-radius:10px;}
+  .pv-wrong{bottom:6px;padding:6px 8px 6px 12px;gap:6px;}
+  .pv-wrong-t{font-size:calc(12px*var(--tx,1));}
+  .pv-wrong-b{font-size:calc(12px*var(--tx,1));padding:6px 8px;}
+  .hdr{padding-top:calc(var(--safe-t) + 8px);}
+  .search-row{padding-top:8px;}
+  .ctrl-row{padding-top:8px;}
+  .hero{min-height:150px;margin-top:8px;}
+  .hero-body{padding:12px 16px;}
+  .hero-title{font-size:calc(21px*var(--tx,1));}
+}
+
+/* WIDE / tablet: center the content so lines & cards don't stretch absurdly,
+   and let the hero + poster grid breathe with more columns. */
+@media (min-width:900px){
+  /* These are flex-column children of #app. Centering them with margin:auto ALONE
+     silently disables flexbox's cross-axis stretch, so each collapses to its content
+     width (a narrow ~300px column floating in the middle of the screen) and max-width
+     never engages. width:100% restores the stretch → they fill up to the 1180 cap,
+     then the auto margins center that. */
+  /* Stacked, the chrome cost 251px before the first poster — a third of a laptop
+     screen spent on a header, two bars and a notice, while several hundred pixels
+     of horizontal room sat unused either side of them. On a phone that stack is
+     right; on a desktop it is just tall.
+     #app becomes the grid and carries the measure, so every child is centred by
+     one rule rather than four, and search and filters share a row. */
+  /* One measure, and it grows with the screen. 1180 fixed is right on a laptop
+     and absurd on an ultrawide, where it leaves a column of app in the middle of
+     a desert. It steps rather than being pure vw, because content that tracks
+     the viewport exactly never settles — you want the same layout at 1500 and
+     1600, not a slightly different one at every pixel. */
+  /* On :root, not on #app. The bottom bar is a SIBLING of #app, so a variable
+     defined there is invisible to it — which is how the bar stayed 1180 wide
+     under a 2253px page and looked like a different app's control. */
+  :root{
+    /* Continuous, not stepped: the measure is a fraction of whatever screen you
+       have, so a 27-inch and a 34-inch ultrawide each get a layout suited to
+       them rather than the nearest of five presets. The floor keeps a small
+       laptop from squeezing (width:100% still bounds it, so it can never
+       overflow), and the ceiling is where the limit stops being the screen and
+       becomes the eye — a poster row wider than this is one you scan by turning
+       your head. */
+    --measure:clamp(1180px,88vw,2600px);
+  }
+  #app{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto auto minmax(0,1fr);
+    column-gap:12px;width:100%;max-width:var(--measure);margin-left:auto;margin-right:auto;
+  }
+  .hdr{grid-column:1/-1;grid-row:1;padding-top:calc(var(--safe-t) + 10px);}
+  /* The bar holds two controls of different heights. Without this the shorter
+     one aligns to the top of the box and sits 3px high inside its own pill,
+     which is small enough to look like a mistake rather than a layout. */
+  /* .topbar is a COLUMN flex, so justify-content is its vertical axis. Reaching
+     for align-items here (the reflex) centres it horizontally instead, which
+     puts the search placeholder in the middle of its own field. */
+  .topbar{grid-column:1;grid-row:2;margin-left:0;margin-right:0;justify-content:center;}
+  .topbar-ctrl{grid-column:2;grid-row:2;margin-top:8px;}   /* same row, not under it */
+  .fixbar.on{grid-column:1/-1;grid-row:3;margin-left:0;margin-right:0;}
+  .page{grid-column:1/-1;grid-row:4;min-height:0;}
+  .confirm-box{max-width:440px;margin-left:auto;margin-right:auto;}
+  /* Stretched edge to edge on a desktop the pill stops reading as a pill. */
+  /* A 520px bar under 1180px of content reads as a phone control someone left
+     on a desktop. It matches the column instead, and the five targets spread
+     across it rather than huddling in the middle. */
+  .nav{left:50%;right:auto;transform:translateX(-50%);width:min(var(--measure,1180px),100%);
+       padding-left:24px;padding-right:24px;border-radius:18px 22px 0 0;}
+  .nbtn{min-width:78px;}
+  /* On a pointer, the whole target lights up rather than only its label. */
+  @media (hover:hover) and (pointer:fine){.nbtn:hover:not(.add){background:rgba(255,255,255,.05);}}
+  .grid,.row-scroll{grid-template-columns:repeat(auto-fill,minmax(var(--card-min,150px),1fr));}
+  /* At 1400 the hero was 4.76:1 and the detail banner 7.89:1 — letterbox slits
+     that no uploaded picture can fill without being reduced to a strip. Height
+     scales with the extra width instead. */
+  /* The hero gets wider with the measure, so its height has to move with it or
+     the ratio runs away again — 4.76:1 was the letterbox that started this. */
+  /* Height off the MEASURE, not the viewport. Tied to vw it kept its own pace
+     and the hero drifted back to 4.93:1 on an ultrawide — the letterbox this
+     was meant to fix. As a fraction of the container it holds ~3.5:1 at every
+     width, which is the shape the art was cropped for. */
+  .billboard,.bb-slide{min-height:clamp(340px,calc(var(--measure) * 0.28),720px);}
+  .dt-banner{height:clamp(230px,calc(var(--measure) * 0.17),430px);}
+  .hero{min-height:264px;}
+  .hero-title{font-size:calc(26px*var(--tx,1));}
+}
+
+/* ── INLINE ICONS ── */
+.ico{width:1.15em;height:1.15em;display:inline-block;vertical-align:-0.18em;stroke:currentColor;fill:none;flex:none;}
+.ico.fill{fill:currentColor;}
+.hbtn .ico,.nbtn .ico{width:1.25em;height:1.25em;vertical-align:middle;}
+.search-ico .ico{width:1.15em;height:1.15em;vertical-align:middle;}
+.star .ico{width:1em;height:1em;vertical-align:middle;}
+.star.on .ico{fill:currentColor;}
+/* A hardcoded pink, from back when the accent was a red and one more warm
+   thing in the corner went unnoticed. On a calm ground it became the single
+   loudest object on the screen — louder than the artwork it sits on, for a
+   state that means "I like this" rather than "look here". It belongs to the
+   accent like everything else the person marked themselves. */
+.pcard-fav{color:var(--a2);}
+.pcard-fav .ico{fill:currentColor;}
+.dt-fav.on .ico{fill:currentColor;}
+.empty-icon .ico{width:1em;height:1em;vertical-align:-0.08em;}
+/* Popular shelf — horizontal poster rail on the empty home */
+.pop-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:112px;gap:12px;overflow-x:auto;padding:2px 2px 12px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;}
+.pop-shelf::-webkit-scrollbar{display:none;}
+.pop-card{scroll-snap-align:start;background:none;border:none;padding:0;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:8px;}
+.pop-cover{width:112px;height:158px;border-radius:14px;background:var(--bg2) center/cover no-repeat;border:1px solid var(--b2);box-shadow:var(--elev-float);position:relative;transition:transform var(--dur-move);}
+.pop-cover::after{content:'＋';position:absolute;right:6px;bottom:6px;width:26px;height:26px;border-radius:50%;background:var(--a);color:var(--aFg);font-size:calc(17px*var(--tx,1));font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:var(--elev-raise);}
+.pop-card:active .pop-cover{transform:scale(.95);}
+/* picked from the beginner shelf — flip the ＋ badge to a check, ring the cover */
+.pop-card.added{cursor:default;}
+.pop-card.added .pop-cover{outline:2.5px solid var(--fin,#2fbf6b);outline-offset:2px;}
+.pop-card.added .pop-cover::after{content:'✓';background:var(--fin,#37b26b);}
+.pop-card.added .pop-name{color:var(--fin,#2fbf6b);}
+.pop-name{font-size:calc(12px*var(--tx,1));color:var(--t2);line-height:1.35;max-width:112px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.pop-loading{color:var(--t3);font-size:calc(13px*var(--tx,1));display:flex;align-items:center;gap:8px;padding:20px 2px;}
+/* One control, one job: it says what a tap on the shelf means. Built from the
+   same 14px radius and --bg3/--b2 surface as every other control here, and the
+   chosen side is the only thing wearing the accent. */
+.pop-mode{display:flex;gap:6px;padding:4px;margin-bottom:12px;background:var(--bg3);border:1px solid var(--b1);border-radius:14px;}
+.pop-seg{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 8px;border:none;border-radius:10px;background:none;color:var(--t3);font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;cursor:pointer;transition:background var(--dur-move),color var(--dur-move);}
+.pop-seg svg{width:14px;height:14px;}
+.pop-seg.on{background:var(--ag);color:var(--a2);}
+.empty-welcome p{max-width:30ch;margin-inline:auto;}
+.beg-shelf{margin-top:20px;padding:0 16px;}
+/* Its text and buttons sat against the screen edge while everything above kept the
+   gutter. The shelf of covers still runs edge to edge, starting on the gutter. */
+.beg-shelf .pop-shelf{margin:0 -16px;padding:2px 16px 12px;scroll-padding-inline:16px;}
+.beg-shelf .ai-desc svg{width:14px;height:14px;vertical-align:-2px;opacity:.8;}
+.beg-dismiss{margin-top:12px;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border:1px solid var(--b2);border-radius:14px;background:var(--bg3);color:var(--t2);font-family:var(--fd);font-weight:700;font-size:calc(13px*var(--tx,1));cursor:pointer;transition:transform var(--dur-press);}
+.beg-dismiss:active{transform:scale(.97);}
+.beg-dismiss svg{width:15px;height:15px;}
+.pop-loading svg{width:16px;height:16px;animation:spin 1s linear infinite;}
+.pop-failed{grid-column:span 3;white-space:nowrap;}
+.sched-spin .ico{width:1em;height:1em;}
+.sched-bell .ico{width:1em;height:1em;vertical-align:-0.12em;}
+/* FOR YOU (recommendations) */
+.fy-intro{font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);margin:-4px 0 16px;}
+.fy-loading,.fy-empty{text-align:center;padding:52px 24px;color:var(--t2);animation:fadeUp .35s ease both;}
+.fy-loading .fy-spin{font-size:calc(30px*var(--tx,1));display:inline-block;animation:spin .9s linear infinite;margin-bottom:12px;}
+.fy-loading p,.fy-empty p{font-size:calc(15px*var(--tx,1));line-height:1.5;}
+.fy-spin .ico{width:1em;height:1em;}
+.fy-empty .empty-icon{font-size:calc(46px*var(--tx,1));margin-bottom:12px;opacity:0.9;filter:drop-shadow(0 6px 16px var(--glow));}
+.fy-empty .fy-cta{margin-top:16px;display:inline-flex;align-items:center;gap:8px;padding:12px 20px;min-height:44px;border-radius:14px;background:var(--bg4);border:1px solid var(--b2);color:var(--t1);font-size:calc(13px*var(--tx,1));font-weight:700;}
+.fy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:20px 12px;padding:2px 0 8px;animation:fadeUp .35s ease both;}
+.fy-card{display:flex;flex-direction:column;animation:fadeUp .35s ease both;}
+.fy-card.leaving{opacity:0;transform:scale(.9);transition:opacity var(--dur-sheet),transform var(--dur-sheet);}
+.fy-wrap{position:relative;border-radius:14px;overflow:hidden;}
+.fy-img{width:100%;aspect-ratio:104/148;object-fit:cover;display:block;background:var(--bg4);}
+.fy-ph{width:100%;aspect-ratio:104/148;background:var(--bg4);border:1px solid var(--b2);display:flex;align-items:center;justify-content:center;font-size:calc(34px*var(--tx,1));font-weight:800;color:var(--t3);border-radius:14px;}
+.fy-score{position:absolute;top:7px;left:7px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:99px;font-size:calc(10px*var(--tx,1));font-weight:800;background:rgba(0,0,0,0.8);color:#ffd85e;}
+.fy-score .ico{width:11px;height:11px;fill:currentColor;}
+.fy-title{font-size:calc(13px*var(--tx,1));font-weight:700;line-height:1.35;margin-top:8px;color:var(--t1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.fy-meta{font-size:calc(12px*var(--tx,1));color:var(--t2);margin-top:4px;line-height:1.35;}
+.fy-because{font-size:calc(13px*var(--tx,1));color:var(--t3);margin-top:6px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.fy-plan{margin-top:8px;width:100%;min-height:44px;border-radius:14px;background:var(--bg4);border:1px solid var(--b2);color:var(--t1);font-size:calc(13px*var(--tx,1));font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform var(--dur-press),background var(--dur-press),border-color var(--dur-press);}
+@media (hover:hover) and (pointer:fine){.fy-plan:hover{background:color-mix(in srgb,var(--bg4),#fff 6%);border-color:var(--b3);}}
+.fy-plan:active{transform:scale(.96);}
+.fy-plan .ico{width:15px;height:15px;}
+/* ── DESKTOP KEYBOARD LAYER — focus ring + shortcuts overlay (only ever visible
+   once a key is pressed, so touch/phone use is completely unaffected) ── */
+.pcard.kbfocus{outline:2.5px solid var(--a);outline-offset:3px;border-radius:14px;}
+/* Bulk selection — pointer devices, where click/shift-click is already muscle
+   memory. The bar docks above the nav rather than floating over the grid, so
+   the thing you are selecting stays fully visible while you select it. */
+.pcard.bulk .pcard-wrap{outline:2.5px solid var(--a);outline-offset:2px;border-radius:14px;}
+.pcard.bulk .pcard-img,.pcard.bulk .pcard-ph{opacity:.72;}
+.bulk-menu{position:fixed;z-index:120;min-width:210px;padding:6px;border-radius:18px;
+  background:var(--bg2);border:1px solid var(--b3);box-shadow:var(--elev-overlay);
+  animation:sortIn .14s ease;}
+.bulk-menu-h{padding:8px 12px 8px;font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--t3);}
+.bulk-menu-d{height:1px;background:var(--bn2);margin:6px 6px;}
+.bulk-mi{display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:0;border-radius:10px;
+  background:none;color:var(--t1);font-family:inherit;font-size:calc(13px*var(--tx,1));font-weight:600;text-align:left;cursor:pointer;}
+@media (hover:hover) and (pointer:fine){.bulk-mi:hover{background:var(--bg3);}}
+.bulk-mi .ico{width:15px;height:15px;color:var(--t3);flex:none;}
+.bulk-rate{display:flex;gap:2px;padding:4px 8px 6px;}
+/* These were stars, and stars light up to the one you are pointing at — that
+   cascade is the whole reason a five-star row reads as a value rather than five
+   buttons. Numbers do not work that way: eight is not "one through eight", it is
+   eight. So each is its own target and only the one under the pointer responds. */
+.bulk-star{flex:1;padding:6px 0;border:0;background:none;color:var(--t2);cursor:pointer;
+  font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:800;font-variant-numeric:tabular-nums;
+  border-radius:10px;transition:color var(--dur-press),background-color var(--dur-press);}
+@media (hover:hover) and (pointer:fine){.bulk-star:hover{color:var(--aFg);background:var(--a);}}
+.bulk-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 96px);z-index:61;
+  display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:99px;
+  background:color-mix(in srgb,var(--bg3) 92%,transparent);border:1px solid var(--bn2);
+  box-shadow:var(--elev-overlay);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  max-width:calc(100vw - 28px);overflow-x:auto;scrollbar-width:none;}
+.bulk-bar::-webkit-scrollbar{display:none;}
+.bulk-n{flex:none;font-size:calc(12px*var(--tx,1));font-weight:800;color:var(--t1);font-variant-numeric:tabular-nums;}
+.bulk-b{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;
+  background:var(--bg4);border:1px solid var(--bn2);color:var(--t2);font-size:calc(12px*var(--tx,1));font-weight:700;cursor:pointer;
+  transition:background-color var(--dur-press),color var(--dur-press);}
+@media (hover:hover) and (pointer:fine){.bulk-b:hover{background:var(--ag);color:var(--a2);border-color:color-mix(in srgb,var(--a) 45%,transparent);}}
+.bulk-b .ico{width:13px;height:13px;}
+.bulk-x{flex:none;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;
+  background:none;border:0;color:var(--t3);cursor:pointer;}
+@media (hover:hover) and (pointer:fine){.bulk-x:hover{color:var(--t1);}}
+.bulk-x .ico{width:14px;height:14px;}
+.pcard.kbfocus .pcard-wrap{box-shadow:0 0 0 1px var(--a),0 12px 30px -8px var(--glow);}
+.kbhelp{position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+.kbhelp.on{display:flex;animation:fadeUp .2s ease both;}
+.kbhelp-card{width:min(420px,92vw);background:var(--bg2);border:1px solid var(--b3);border-radius:18px;padding:20px 24px;box-shadow:var(--elev-overlay);}
+.kbhelp-h{font-family:var(--fd);font-size:calc(17px*var(--tx,1));font-weight:800;letter-spacing:-.02em;margin-bottom:12px;color:var(--t1);}
+.kbhelp-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--b2);font-size:calc(13px*var(--tx,1));color:var(--t1);}
+.kbhelp-row:last-child{border-bottom:0;}
+/* The card is tall enough now to need landmarks. A group heading rather than
+   another rule: eighteen identical rows is a reference card nobody reads twice. */
+.kbhelp-grp{font-size:calc(12px*var(--tx,1));font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin:16px 0 2px;}
+.kbhelp-grp:first-of-type{margin-top:0;}
+.kbhelp-grp+.kbhelp-row{border-top:0;}
+.kbhelp-card{max-height:84vh;overflow:auto;}
+.kbhelp-row .keys{display:flex;gap:6px;flex-shrink:0;}
+.kbkey{min-width:22px;height:23px;padding:0 8px;border-radius:6px;background:var(--bg4);border:1px solid var(--b2);font-size:calc(12px*var(--tx,1));font-weight:700;color:var(--t2);display:inline-flex;align-items:center;justify-content:center;font-family:ui-monospace,SFMono-Regular,monospace;}
+
+/* Video Player Overlay */
+
+/* ── NARROW PHONES (≤360px) ───────────────────────────────────────────────
+   Measured at 320, where an iPhone SE lives: the header put a wordmark and five
+   round buttons on one row, and the search field clipped its own placeholder.
+   Shrink the chrome, never the content — artwork, titles and controls keep
+   their size, because padding is the thing to lose on a small screen.
+
+   Must stay LAST in this stylesheet. These override base rules at the same
+   specificity, so source order is the only thing deciding the winner — placed
+   above them (where this block had drifted back to) every declaration here is
+   silently dead while still looking applied. */
+@media(max-width:360px){
+  .hdr{padding-left:12px;padding-right:12px;}
+  .hdr-actions{gap:6px;}
+  .hbtn{width:34px;height:34px;border-radius:10px;}
+  .hbtn .ico{width:16px;height:16px;}
+  .hdr-title{font-size:calc(21px*var(--tx,1));}
+  .topbar{margin-left:8px;margin-right:8px;padding:8px;border-radius:18px;}
+  .search-row{padding-left:12px;padding-right:12px;gap:6px;}
+  .search-in{padding-left:32px;font-size:calc(13px*var(--tx,1));}
+  .kseg{width:36px;height:36px;}
+  .sort-row,.qp-chips,.row-scroll,.rz-scroll{padding-left:12px;padding-right:12px;}
+  .filt-row .fchip{padding:8px 8px;font-size:calc(12px*var(--tx,1));gap:6px;}
+  .sort-btn{padding:8px 8px;}
+  .row-head,.row-div,.dt-label{padding-left:12px;padding-right:12px;}
+  .billboard,.rz-sec>.rz-head{margin-left:0;}
+  /* 5 targets across 292px of usable width — shrink the chrome, never the labels. */
+  .nav{padding:9px 6px calc(var(--safe-b) + 9px);border-radius:18px 22px 0 0;}
+  .nbtn{min-width:44px;padding:6px 6px;}
+  .nbtn.add{width:54px;height:54px;min-width:0;font-size:calc(27px*var(--tx,1));}
+}
+
+/* ── A PHONE ON ITS SIDE ────────────────────────────────────────────────────
+   390px of height, and the chrome was taking 234 of it: header, search, filter
+   row and the resume card stacked exactly as they do in portrait, leaving one
+   sliver of a cover visible above the bar. Turning a phone sideways to see MORE
+   and getting less is the whole complaint.
+
+   Height is the scarce thing here and width is suddenly plentiful, so the
+   stacked rows become one row, the chrome loses its padding, and the bottom bar
+   drops its labels — the icons have been in the same five places since the app
+   was installed. Everything given back goes to the list.
+
+   Also last in the stylesheet, for the same reason the block above it is. */
+@media(orientation:landscape) and (max-height:520px){
+  .hdr{padding-top:calc(var(--safe-t) + 6px);}
+  .hdr-title{font-size:calc(17px*var(--tx,1));}
+  .hbtn{width:32px;height:32px;}
+  .hbtn .ico{width:15px;height:15px;}
+  /* Search and filters side by side. They are two SEPARATE bars — .topbar and
+     .topbar topbar-ctrl — so putting them on one line is a job for their common
+     parent, not for either of them. The wide-screen layout already solves this
+     with a grid; landscape is the same problem at a smaller size. */
+  #app{display:grid;grid-template-columns:minmax(0,1fr) auto;
+       grid-template-rows:auto auto auto minmax(0,1fr);column-gap:8px;}
+  .hdr{grid-column:1/-1;grid-row:1;}
+  .topbar{grid-column:1;grid-row:2;margin-right:0;padding:6px;margin-top:6px;border-radius:14px;}
+  .topbar-ctrl{grid-column:2;grid-row:2;margin-left:0;margin-top:6px;}
+  .fixbar.on{grid-column:1/-1;grid-row:3;}
+  .page{grid-column:1/-1;grid-row:4;min-height:0;}
+  .search-row{padding:0;}
+  .ctrl-row{padding:0;}
+  .search-in{padding-top:8px;padding-bottom:8px;}
+  .billboard,.bb-slide{min-height:150px;}
+  .hero-title{font-size:calc(17px*var(--tx,1));}
+  .hero-cta{margin-top:8px;padding:8px 12px;}
+  .row-head,.rz-head{padding-bottom:8px;}
+  .row-sec{margin-top:8px;}
+  /* Icons only. In portrait the label earns its 14px; lying down it costs a
+     sixth of the visible list. */
+  .nav{padding:5px 10px calc(var(--safe-b) + 5px);border-radius:14px 14px 0 0;}
+  .nbtn small{display:none;}
+  .nbtn{padding:8px 8px;}
+  .nbtn.add{width:42px;height:42px;font-size:calc(21px*var(--tx,1));}
+  .nbtn .ico{width:21px;height:21px;}
+}
+
+
+/* ── DESKTOP: the nav stands up ──────────────────────────────────────────────
+   Five equal columns stretched across fourteen hundred pixels is a phone's
+   bottom bar wearing a desktop's clothes: the targets end up a hand apart, the
+   labels float in space, and the whole thing reads as a layout that was never
+   asked about this screen. On a wide window the same five buttons become a rail
+   down the left — where every desktop app that has ever had one puts it — and
+   the page gets its width back.
+
+   Width is the obvious test and the wrong one on its own. A rail needs vertical
+   room for five stacked items: a phone in landscape is about 930 wide but only
+   430 tall, where a rail would cram and the bottom bar is genuinely the better
+   answer. A tablet in landscape — wide AND tall — should get the rail, and so
+   should a desktop window, but not one someone has squashed to a letterbox.
+   So the rule asks for both: 1100px across and 600px down. Anything short of
+   either keeps the bar it was designed around, and nothing above this line
+   changes. */
+/* Asked for: a phone on its side gets the desktop layout.
+   I had argued a landscape phone was too short for a rail, and that was wrong —
+   measured rather than assumed, six 46px buttons with their gaps and padding come
+   to about 304px, and a landscape iPhone is 430 tall. It fits with room to spare.
+   The thresholds are what the rail actually NEEDS: enough width for content
+   beside it, and enough height for the stack. 820 by 380 is that, and it takes in
+   every landscape phone, every tablet either way up, and every desktop window
+   that is not a letterbox. */
+@media (min-width:820px) and (min-height:380px){
+  /* THE RAIL, BUILT TO THE REFERENCE.
+     A capsule that floats clear of the window edge and is sized by its contents,
+     vertically centred. Icons in round slots, no labels — names live in tooltips,
+     which is what a pointer is for. Groups separated by a hairline rather than by
+     a gap, and a fold control at the foot, which is the one part of that rail
+     that is a control rather than decoration.
+     The accent is var(--a) throughout, so it is whatever theme is on. */
+  .nav, :root.two-pane .nav{
+    top:50%;bottom:auto;left:18px;right:auto;transform:translateY(-50%);
+    width:max-content;min-width:0;max-width:none;height:auto;
+    grid-auto-rows:max-content;
+    gap:2px;padding:8px 8px;
+    background:var(--bg2);border:1px solid var(--bn2);border-radius:99px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 20px 46px -22px rgba(0,0,0,.85);
+    transition:transform var(--dur-move) cubic-bezier(.2,.75,.3,1),opacity var(--dur-move);
+  }
+  /* Measured, after it looked wrong: the buttons were 78 wide and 46 tall while
+     the + was 46 square, so the selected circle sat inside a wider invisible
+     button and every hover lit a different-sized box. The base .nbtn carries
+     justify-self:stretch and width:100% for the phone bar, where filling an equal
+     track is exactly right; here it stretched each button to the column and left
+     width:46px losing an argument it looked like it had won.
+     So the column is pinned to the size of a button, and the button is pinned in
+     all three ways a grid item can be stretched. One square, one circle, nothing
+     behind either. */
+  .nav{grid-template-columns:46px;justify-items:center;}
+  .nav .nbtn{position:relative;flex-direction:column;gap:0;padding:0;border-radius:50%;
+    background:none;justify-self:center;align-self:center;
+    width:46px;min-width:46px;max-width:46px;height:46px;min-height:46px;
+    /* THE MARKER WAS BEING DRAWN AND THEN THROWN AWAY.
+       .nbtn carries overflow:hidden so the phone bar can ellipsis a long label.
+       The rail has no labels, and it hangs two things OUTSIDE the button — the
+       selected marker at the window edge, and the hover label beside it — so
+       that one inherited property was quietly clipping both. The rail has told
+       you which section you are in since the day it was built; nobody has ever
+       seen it do so. */
+    overflow:visible;}
+  .nav .nbtn small{display:none;}
+  .nav .nbtn>span{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:transparent;transition:background-color var(--dur-move),transform var(--dur-move) cubic-bezier(.2,.75,.3,1);}
+  .nav .nbtn .ico{width:21px;height:21px;}
+  .nav .nbtn.on{color:var(--t1);}
+  /* No scale on the selected circle. At 1.04 it became 49px inside a 46px button,
+     which is three pixels of overhang on every edge — exactly the kind of thing
+     that reads as "wonky" without being nameable. The circle IS the button. */
+  .nav .nbtn.on>span{background:var(--bg4);}
+  /* THE MARKER BESIDE THE THING IT MARKS. It used to sit at the window edge,
+     27px from its own icon with the capsule's border in between, which is far
+     enough that it reads as a stray mark on the screen rather than as a pointer
+     at one button — there was nothing to say it belonged to the icon nearest it
+     rather than to the rail as a whole.
+     It sits in the capsule's own padding now, a few pixels off the circle. Close
+     enough to be that icon's, inside the capsule so it travels with it.
+     right:auto and the explicit height undo the phone bar's rule rather than
+     fighting it — both set left, and an over-constrained box is resolved by
+     writing direction, which is not a thing to leave to chance. */
+  .nav .nbtn.on::before,.nav .nbtn.on:not(.add)::before{content:"";position:absolute;left:-6px;right:auto;top:50%;transform:translateY(-50%);
+    width:3px;height:20px;border-radius:2px;background:var(--a);animation:none;}
+  .nav .nbtn.add.on::before{display:none;}
+
+  /* A label that appears beside the icon, instead of the browser's own tooltip —
+     which arrives a second late, in the system font, wherever it likes. This is
+     the app's: its type, its colours, instant, and pinned where the eye already is. */
+  .nav .nbtn[data-tip]::after{
+    content:attr(data-tip);
+    position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%) translateX(-4px);
+    padding:6px 8px;border-radius:10px;white-space:nowrap;
+    background:var(--bg4);color:var(--t1);border:1px solid var(--bn2);
+    font-family:var(--fd);font-size:calc(12px*var(--tx,1));font-weight:700;letter-spacing:0;
+    box-shadow:var(--elev-float);
+    opacity:0;pointer-events:none;transition:opacity var(--dur-press),transform var(--dur-press);z-index:70;
+  }
+  /* Hairlines, not boxes. Two groups and then the fold. */
+  .nav .nbtn#nav-settings,.nav .nbtn.rail-fold{margin-top:8px;}
+  /* A HAIRLINE HAS TO BE DRAWN ON SOMETHING STRAIGHT.
+     These were a box-shadow on the button's own top edge, and a box-shadow
+     follows its element's border-radius — the element being a circle, so the
+     divider came out as a 46px ARC floating above each group. It read as a
+     smudge or a rendering fault, which is the worst kind of wrong: nobody
+     reports it, they just think the app looks broken.
+     The icon's own slot carries it instead. A pseudo-element is a box of its
+     own and does not inherit the circle. */
+  .nav .nbtn#nav-settings>span::before,.nav .nbtn.rail-fold>span::before{
+    content:'';position:absolute;top:-7px;left:50%;transform:translateX(-50%);
+    width:20px;height:1px;background:var(--bn2);}
+  /* Hidden until the width where it has a job. Below that the rail is icons
+     already, so folding it could only mean hiding the navigation, and a control
+     whose only function is to take the navigation away is not one to offer. */
+  .nav .nbtn.rail-fold{display:none;color:var(--t3);}
+  .nav .nbtn.rail-fold .ico{width:17px;height:17px;}
+  /* The rail had its own circle, so squaring the + in the bar left this one
+     round — the same control with two shapes depending on how wide the window
+     happened to be. Same key, same corner, either way. */
+  .nav .nbtn.add{width:46px;height:40px;min-width:0;font-size:calc(21px*var(--tx,1));margin:4px auto;border-radius:14px;
+    background:var(--a);color:var(--aFg);box-shadow:none;}
+  #app{padding-left:104px;padding-bottom:0;}
+  .billboard,.rz-sec>.rz-head{margin-left:0;}
+
+  /* Folded: the capsule SHRINKS to the chevron rather than sliding away.
+     The first attempt slid it off-screen and pinned the chevron back with
+     position:fixed, which does not work: .nav carries a transform for its own
+     vertical centring, and a transform makes an element the containing block for
+     any fixed descendant. So the tab travelled with the rail it was supposed to
+     escape and ended up at x:-87 — a sidebar that vanishes with no way back,
+     which is the one thing the comment above it said not to build.
+     Shrinking needs no trick and cannot strand the control. */
+  /* FOLDED NOW MEANS ICONS, NOT GONE. It used to hide every button but the
+     chevron: the fold control's entire effect was to remove the navigation and
+     leave a single mystery tab behind. Collapsing a labelled sidebar to its
+     icons is what the control is for, and it is also the state this rail was in
+     before labels existed, so folded is the old rail exactly.
+     The chevron turns to point the other way, because it now offers the opposite
+     of what it just did. */
+  :root.rail-folded .nav .nbtn.rail-fold .ico{transform:rotate(180deg);}
+}
+/* THE RAIL, LABELLED, once there is room for it.
+   Five unlabelled glyphs is what a phone does because a phone has no room. A
+   1280px desktop has three hundred spare pixels down one side and was still
+   making you hover each icon in turn to find out what it was — the names existed
+   the whole time, in the tooltip, a second late and one at a time.
+   So above 1100 the rail becomes what the space allows: icon and name on a row,
+   nothing hidden. The LABEL IS THE TOOLTIP'S OWN TEXT, taken from data-tip and
+   laid inline rather than floated, so there is one source for what each button
+   is called and no markup had to change to say it twice.
+   Below 1100 none of this applies and the rail stays icons, because at that width
+   a 190px sidebar is taking room the content needs more. */
+@media (min-width:1100px) and (min-height:380px){
+  .nav .nbtn.rail-fold{display:flex;}
+  :root:not(.rail-folded) .nav, :root:not(.rail-folded).two-pane .nav{
+    grid-template-columns:1fr;justify-items:stretch;padding:12px;border-radius:26px;}
+  :root:not(.rail-folded) .nav .nbtn{
+    flex-direction:row;justify-content:flex-start;gap:12px;
+    width:100%;min-width:188px;max-width:none;border-radius:14px;
+    justify-self:stretch;padding-right:12px;}
+  /* the floating tooltip, set down. Same text, same type, no longer a second late */
+  :root:not(.rail-folded) .nav .nbtn[data-tip]::after{
+    position:static;transform:none;opacity:1;z-index:auto;transition:none;
+    background:none;border:none;box-shadow:none;padding:0;
+    font-size:calc(13px*var(--tx,1));font-weight:700;letter-spacing:-.02em;color:inherit;}
+  /* the group hairline is positioned against the BUTTON, not the icon slot, so
+     widening it here spans the row instead of floating over the icon alone */
+  :root:not(.rail-folded) .nav .nbtn#nav-settings>span::before,
+  :root:not(.rail-folded) .nav .nbtn.rail-fold>span::before{width:calc(100% - 10px);}
+  :root:not(.rail-folded) .nav .nbtn.add{
+    width:100%;height:44px;min-width:0;margin:4px 0;border-radius:14px;
+    justify-content:flex-start;gap:12px;padding-left:12px;font-size:calc(17px*var(--tx,1));}
+  :root:not(.rail-folded) #app{padding-left:232px;}
+}
+@media (min-width:820px) and (min-height:380px) and (hover:hover){
+  .nav .nbtn:hover>span{background:var(--bg3);}
+  .nav .nbtn.on:hover>span{background:var(--bg4);}
+  /* The label slides out from under the icon as it appears. A tooltip that simply
+     blinks on reads as a browser's; one that comes from somewhere reads as the
+     app's. */
+  .nav .nbtn[data-tip]:hover::after,.nav .nbtn[data-tip]:focus-visible::after{
+    opacity:1;transform:translateY(-50%) translateX(0);}
+}
+
+/* ── SIGNS OF LIFE ───────────────────────────────────────────────────────────
+   Everything here moves transform or opacity only, which the compositor handles
+   without touching layout. That is not a detail: the complaint right before this
+   was lag, and an app that stutters while it animates feels worse than one that
+   never animated at all. Nothing here runs continuously — each thing happens
+   once, when something actually changed.
+
+   The global prefers-reduced-motion rule near the top already flattens all of it
+   for anyone who has asked for that. */
+
+/* A shelf deals itself out rather than appearing fully formed. The delay is tiny
+   and stops after the first handful — a twelfth card waiting a quarter second to
+   show up is not charm, it is lag with a bow on it. */
+@keyframes cardDeal{from{opacity:0;transform:translateY(9px) scale(.985);}to{opacity:1;transform:none;}}
+.pcard,.rz-card{animation:cardDeal .32s cubic-bezier(.2,.75,.3,1) backwards;}
+.pcard:nth-child(1),.rz-card:nth-child(1){animation-delay:0ms;}
+.pcard:nth-child(2),.rz-card:nth-child(2){animation-delay:22ms;}
+.pcard:nth-child(3),.rz-card:nth-child(3){animation-delay:44ms;}
+.pcard:nth-child(4),.rz-card:nth-child(4){animation-delay:66ms;}
+.pcard:nth-child(5),.rz-card:nth-child(5){animation-delay:88ms;}
+.pcard:nth-child(6),.rz-card:nth-child(6){animation-delay:110ms;}
+.pcard:nth-child(n+7),.rz-card:nth-child(n+7){animation-delay:130ms;}
+
+/* A pointer gets to feel the artwork lift toward it. A thumb never hovers, so
+   this costs phones nothing at all. */
+@media (hover:hover){
+  .pcard{transition:transform var(--dur-move) cubic-bezier(.2,.75,.3,1);}
+  .pcard:hover{transform:translateY(-4px) scale(1.015);}
+  .rz-card{transition:transform var(--dur-move) cubic-bezier(.2,.75,.3,1);}
+  .rz-card:hover{transform:translateY(-3px);}
+}
+
+/* The rail's selected circle grows into place instead of blinking on. */
+.nav .nbtn>span{transition:background-color var(--dur-move);}
+
+.nav .nbtn.on::before{animation:markIn .26s cubic-bezier(.2,.75,.3,1) backwards;}
+@keyframes markIn{from{opacity:0;transform:translateY(-50%) scaleY(.3);}to{opacity:1;transform:translateY(-50%) scaleY(1);}}
+
+/* The number you are counting toward is the one thing on the detail sheet worth
+   drawing an eye to when it changes. */
+@keyframes epBump{0%{transform:none;}42%{transform:scale(1.14);}100%{transform:none;}}
+.ep-bumped{animation:epBump .26s cubic-bezier(.2,.75,.3,1);}
+
+/* ── MATERIAL ────────────────────────────────────────────────────────────────
+   The difference between a dark interface that looks designed and one that looks
+   generated is almost entirely whether its surfaces behave like surfaces. Flat
+   panels on a flat ground, all the same value, reads as a wireframe someone
+   filled in. What the reference does — and it is the only thing it really does —
+   is light everything from above: one hairline of light along the top edge of
+   every raised thing, one soft shadow beneath it, and a ground that is darker
+   than everything standing on it.
+
+   None of it costs anything to draw. No blur, no filter, no compositing layer —
+   an inset box-shadow and an outset one, which is the cheapest possible way to
+   buy depth and matters here because the open complaint is lag. */
+:root{
+  --lift-1:inset 0 1px 0 rgba(255,255,255,.055), 0 8px 20px -14px rgba(0,0,0,.85);
+  --lift-2:inset 0 1px 0 rgba(255,255,255,.075), 0 16px 34px -20px rgba(0,0,0,.9);
+  --edge-hi:inset 0 1px 0 rgba(255,255,255,.06);
+}
+/* Raised things: the decks, the cards, the panels that hold controls. */
+.dt-deck,.stat-card,.src-fold,.sv-heronum{box-shadow:var(--lift-1);}
+.sheet,.lock-card{box-shadow:var(--lift-2);}
+/* Artwork is already a picture, so it only wants the hairline — a shadow under a
+   cover competes with the cover. */
+.pcard-img,.rz-card{box-shadow:var(--edge-hi);}
+
+/* A section of the page is a surface too, not just a gap between headings. The
+   ground goes a step darker underneath so the shelves read as sitting ON it. */
+.rz-sec{background:linear-gradient(180deg,color-mix(in srgb,var(--bg2) 45%,transparent) 0%,transparent 72%);}
+
+/* ── A MARK OF THE HAND ──────────────────────────────────────────────────────
+   The dotted corner is the one piece of pure ornament the reference carries, and
+   it is why its panels look made rather than emitted. Two shapes, three percent
+   opacity, in the corner where nothing else ever goes — present enough to notice
+   on the second look, never enough to read as noise. */
+.dt-deck,.stat-card{position:relative;overflow:hidden;}
+.dt-deck::after,.stat-card::after{
+  content:"";position:absolute;right:9px;bottom:9px;width:30px;height:16px;
+  background-image:radial-gradient(currentColor .5px,transparent .5px);
+  background-size:5px 5px;opacity:.14;color:var(--t3);pointer-events:none;
+}
+
+/* ── FINISHING SOMETHING ─────────────────────────────────────────────────────
+   A tracker has exactly one emotional peak and this is it. Everything else in
+   here is bookkeeping; this is the moment the bookkeeping was for. It gets more
+   care than it strictly needs, which is the only real difference between
+   software somebody made and software that was merely assembled.
+
+   A stamp lands: over-scaled and tilted, then settling square, the way a stamp
+   actually behaves when a hand brings it down. Two hundred and sixty
+   milliseconds, once, transform and opacity only. */
+@keyframes stampDown{
+  0%  {opacity:0;transform:translate(-50%,-50%) scale(1.9) rotate(-13deg);}
+  55% {opacity:1;transform:translate(-50%,-50%) scale(.94) rotate(2.5deg);}
+  100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-4deg);}
+}
+@keyframes stampGlow{from{opacity:.55;}to{opacity:0;}}
+.fin-stamp{
+  position:fixed;left:50%;top:50%;z-index:900;pointer-events:none;
+  font-family:var(--fd);font-size:calc(40px*var(--tx,1));font-weight:800;letter-spacing:.06em;
+  color:var(--a);border:3px solid var(--a);border-radius:14px;padding:8px 20px;
+  background:color-mix(in srgb,var(--bg) 82%,transparent);
+  animation:stampDown .26s cubic-bezier(.2,.9,.3,1) forwards;
+  text-transform:uppercase;
+}
+.fin-stamp::after{
+  content:"";position:absolute;inset:-18px;border-radius:26px;
+  background:radial-gradient(closest-side,var(--glow),transparent);
+  animation:stampGlow .5s ease-out forwards;
+}
+.fin-stamp.go{animation:stampDown .26s cubic-bezier(.2,.9,.3,1) forwards, stampOut .22s ease-in .62s forwards;}
+@keyframes stampOut{to{opacity:0;transform:translate(-50%,-50%) scale(1.06) rotate(-4deg);}}
+
+/* The dot after the wordmark is the app's pulse. It beats while something is
+   actually being sent, and sits still the rest of the time — a status light that
+   means something, not decoration that is always moving. */
+.hdr-title::after{
+  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--a);margin-left:6px;vertical-align:middle;
+  transition:opacity var(--dur-sheet);opacity:.85;
+}
+:root.syncing .hdr-title::after{animation:pulseDot 1.1s ease-in-out infinite;}
+@keyframes pulseDot{0%,100%{opacity:.3;transform:scale(.85);}50%{opacity:1;transform:scale(1.15);}}
+
+/* ── THE OPENING ─────────────────────────────────────────────────────────────
+   The first version had three beats in two seconds and read as a loading screen
+   with ambitions. What makes a console boot feel like hardware is PATIENCE: a
+   long dark, one light that behaves like it has mass, a climax that overexposes,
+   and a held beat before it lets you go. Nearly five seconds, and the logo is the
+   payoff rather than the middle.
+
+   The spark, the sweep and the bloom are three elements and a glow. Everything
+   moves on transform and opacity; the one filter is on a single 120px element at
+   the climax, which is the cheapest place in the whole app to afford one. */
+.wlc{position:fixed;inset:0;z-index:999;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  background:#000;
+  animation:wlcOut .75s cubic-bezier(.4,0,.2,1) 4.05s forwards;}
+@keyframes wlcOut{to{opacity:0;transform:scale(1.06);visibility:hidden;}}
+
+/* 1. A point of light, holding in the dark long enough to be noticed. */
+.wlc-spark{position:absolute;width:5px;height:5px;border-radius:50%;
+  background:#fff;box-shadow:0 0 18px 5px var(--glow),0 0 50px 14px var(--ag);
+  opacity:0;transform:scale(.2);
+  animation:wlcSpark 1.5s cubic-bezier(.16,.9,.3,1) .25s forwards;}
+@keyframes wlcSpark{
+  30%{opacity:1;transform:scale(1);}
+  72%{opacity:1;transform:scale(.82);}
+  100%{opacity:1;transform:scale(1.05);}
+}
+
+/* 2. It draws out into a beam — fast out, slow settle, like something released. */
+.wlc-sweep{position:absolute;height:2px;width:min(86vw,620px);border-radius:2px;
+  background:linear-gradient(90deg,transparent,var(--a) 18%,#fff 50%,var(--a) 82%,transparent);
+  box-shadow:0 0 26px 3px var(--glow);
+  opacity:0;transform:scaleX(0);
+  animation:wlcSweep 1.1s cubic-bezier(.12,.85,.25,1) 1.55s forwards;}
+@keyframes wlcSweep{
+  0%{opacity:0;transform:scaleX(0);}
+  22%{opacity:1;}
+  70%{opacity:1;transform:scaleX(1);}
+  100%{opacity:0;transform:scaleX(1) scaleY(26);}
+}
+
+/* 3. The overexposure the beam collapses into. One filter, 120px, once. */
+.wlc-bloom{position:absolute;width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(closest-side,#fff,var(--a) 42%,transparent 72%);
+  filter:blur(8px);opacity:0;transform:scale(.3);
+  animation:wlcBloom 1.25s cubic-bezier(.2,.8,.25,1) 2.25s forwards;}
+@keyframes wlcBloom{
+  18%{opacity:.95;transform:scale(2.6);}
+  100%{opacity:0;transform:scale(5.5);}
+}
+
+/* 4. The wordmark arrives out of the flare, wearing the chromatic edge the app
+      uses as its signature exactly once — on this. */
+.wlc-mark{position:relative;font-family:var(--fd);font-size:calc(40px*var(--tx,1));font-weight:800;
+  letter-spacing:-.02em;color:var(--t1);opacity:0;transform:scale(1.14);
+  animation:wlcMark 1.0s cubic-bezier(.16,.95,.26,1) 2.45s forwards;}
+.wlc-mark b{color:var(--t1);font-weight:inherit;} .wlc-mark i{font-style:normal;color:var(--t3);}
+.wlc-mark u{text-decoration:none;color:var(--a);}
+@keyframes wlcMark{
+  0%{opacity:0;transform:scale(1.14);text-shadow:-6px 0 var(--a),6px 0 #4af;filter:blur(3px);}
+  55%{opacity:1;}
+  100%{opacity:1;transform:scale(1);text-shadow:none;filter:none;}
+}
+
+/* 5. The name, last, after the logo has been allowed to stand on its own. */
+.wlc-who{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:700;letter-spacing:0;
+  color:var(--t2);opacity:0;transform:translateY(7px);
+  animation:wlcWho .6s cubic-bezier(.16,.9,.3,1) 3.25s forwards;}
+@keyframes wlcWho{to{opacity:1;transform:none;}}
+
+/* A ring leaving the bloom, so the flare has somewhere to go. */
+.wlc-ring{position:absolute;width:150px;height:150px;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--a) 55%,transparent);
+  opacity:0;transform:scale(.5);
+  animation:wlcRing 1.7s cubic-bezier(.16,.9,.3,1) 2.4s forwards;pointer-events:none;}
+@keyframes wlcRing{22%{opacity:.6;}to{opacity:0;transform:scale(4.2);}}
+
+@media(prefers-reduced-motion:reduce){
+  .wlc{animation:wlcFadeOut .4s ease 1.5s forwards!important;}
+  @keyframes wlcFadeOut{to{opacity:0;visibility:hidden;}}
+  .wlc-line{display:none!important;}
+  .wlc-ring{display:none!important;}
+  .wlc-mark{transform:none!important;opacity:0;
+    animation:wlcFadeIn .45s ease .1s forwards!important;}
+  .wlc-who{transform:none!important;opacity:0;
+    animation:wlcFadeIn .45s ease .5s forwards!important;}
+  @keyframes wlcFadeIn{to{opacity:1;}}
+}
+
+/* ── THE ROSTER ──────────────────────────────────────────────────────────────
+   A list of people, not a wall of buttons. The actions for a member live on that
+   member's row and appear when you ask for them, which is also what stops two
+   sets of Remove buttons being on screen at the same time. */
+.adm-row{padding:12px 12px;}
+.adm-head{display:flex;align-items:center;gap:8px;}
+.adm-who{flex:1;min-width:0;cursor:pointer;}
+.adm-who .src-sub{margin-top:2px;}
+/* The affordance is quiet until it is useful: it only lifts on hover, and it is
+   the one thing on the row that is not the person's name. */
+.adm-more{flex:0 0 auto;width:32px;height:32px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  background:transparent;border:1px solid var(--bn2);color:var(--t3);
+  transition:background-color var(--dur-move),color var(--dur-move);}
+.adm-more .ico{width:15px;height:15px;}
+.adm-more:active{transform:scale(.94);}
+@media (hover:hover){.adm-more:hover{background:var(--bg3);color:var(--t1);}}
+.adm-row.open .adm-more{background:var(--bg4);color:var(--t1);border-color:transparent;}
+/* Closed by default, and laid out properly when open rather than wrapping into
+   the row above it. */
+.adm-acts{display:none;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:8px;
+  border-top:1px solid var(--bn2);}
+.adm-row.open .adm-acts{display:flex;}
+/* Removing somebody is the one thing on this screen that cannot be undone, so it
+   stands apart from the rest instead of sitting in the middle of them. */
+.adm-acts .fr-danger{margin-left:auto;}
+
+/* ── SOURCES: THE ANSWER IS VISIBLE ──────────────────────────────────────────
+   A filled mark on the live choice. Without one, a column of options is a column
+   of suggestions and the screen cannot answer its own question. */
+.src-choice{display:block;width:100%;text-align:left;border-radius:14px;
+  background:var(--bg2);border:1px solid var(--bn2);margin-top:8px;overflow:hidden;
+  transition:border-color var(--dur-move),background-color var(--dur-move);}
+.src-choice.on{border-color:color-mix(in srgb,var(--a) 52%,transparent);background:var(--ag);}
+.src-choice-top{display:flex;align-items:flex-start;gap:12px;width:100%;
+  padding:12px 12px;background:none;border:0;text-align:left;}
+.src-choice-solo{display:flex;align-items:flex-start;gap:12px;padding:12px 12px;}
+.src-mark{flex:0 0 auto;width:18px;height:18px;margin-top:2px;border-radius:50%;
+  border:2px solid var(--t3);transition:border-color var(--dur-move),box-shadow var(--dur-move);}
+.src-choice.on .src-mark{border-color:var(--a);box-shadow:inset 0 0 0 3px var(--a);}
+.src-choice-txt{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.src-choice .src-name{font-size:calc(15px*var(--tx,1));font-weight:700;color:var(--t1);}
+.src-choice .src-sub{font-size:calc(12px*var(--tx,1));color:var(--t3);}
+/* The sites belong to the choice they configure, so they sit inside it rather
+   than floating between the two and belonging to neither. */
+.src-choice-body{padding:0 12px 12px 42px;margin:0;}
+/* The setup card states a fact rather than offering a choice, so it carries no
+   radio mark — and without one the 42px that clears the mark is just a limp. */
+.src-setup .src-choice-body,.src-setup .src-choice-top{padding-left:12px;}
+/* The setup for "play inside WatchList" sits in that choice, so it reads as its
+   detail rather than as a rival option — and stays out of the way until the
+   choice is the one being made. Open by default it was taller than the other two
+   options put together, which is a strange amount of room for the option you had
+   not picked. */
+.src-own{display:none;border-top:1px solid var(--bn2);padding-top:12px;margin-top:4px;}
+.src-choice.on .src-own,.src-choice.show-own .src-own{display:block;animation:fadeUp .26s ease both;}
+.src-own .urlin{width:100%;box-sizing:border-box;}
+@media(prefers-reduced-motion:reduce){.src-choice.on .src-own,.src-choice.show-own .src-own{animation:none;}}
+/* 360 wide: six buttons at a 6px gap left the wordmark 8px short, so it clipped.
+   Declared last so it wins over the narrow-phone block above. */
+@media (max-width:370px){.hdr .hdr-actions{gap:2px;}}
+
+/* Text size. Reading text follows --tx up to 200%. The chrome that cannot wrap (the wordmark, the
+   filter chips, the bottom-bar labels) follows --tc, which stops at
+   130%, so it stays one line and on screen while everything you read gets as large as asked. */
+:root{--tc:min(var(--tx,1),1.3);}
+.hdr-title{font-size:21px;}
+.search-in{font-size:calc(16px*var(--tc));}
+/* Icons are drawn in em, so they follow the text. In a fixed-size button that would push them out of it: keep them to the capped scale, and only when a size has been chosen, so the default is untouched. */
+/* A banner with a button beside its text leaves the text a sliver at large sizes: let the button drop below. */
+html[style*="--tx"] .nudge{flex-wrap:wrap;}
+html[style*="--tx"] .nudge-t{flex:1 1 60%;}
+html[style*="--tx"] .nudge-go{margin-left:auto;}
+html[style*="--tx"] .hbtn .ico,html[style*="--tx"] .nbtn .ico{width:calc(1.25em*var(--tc)/var(--tx,1));height:calc(1.25em*var(--tc)/var(--tx,1));}
+.nbtn small{font-size:calc(10px*var(--tc));}
+html[style*="--tx"] .nbtn small{letter-spacing:0;}
+.fchip,.sort-btn{font-size:calc(12px*var(--tc));}
+.filt-row .fchip{font-size:calc(13px*var(--tc));}
+.fchip .fn{font-size:calc(10px*var(--tc));}

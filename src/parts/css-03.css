@@ -1,0 +1,1049 @@
+/* Parts of a whole, drawn as parts of a whole. */
+.sv-ring-wrap{display:flex;align-items:center;gap:16px;}
+.sv-ring{width:132px;height:132px;flex-shrink:0;transform:rotate(-90deg);}
+.sv-ring circle{fill:none;stroke-width:15;stroke-linecap:butt;
+  transition:stroke-dashoffset .9s cubic-bezier(.2,1,.3,1),opacity var(--dur-move);}
+.sv-ring-teeth{display:none;transition:none;}
+.sv-ring-mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;}
+.sv-ring-box{position:relative;width:132px;height:132px;flex-shrink:0;}
+.sv-ring-n{font-family:var(--fd);font-size:calc(34px*var(--tx,1));font-weight:800;letter-spacing:-.045em;line-height:1;color:var(--t1);}
+.sv-ring-l{font-size:calc(12px*var(--tx,1));font-weight:600;color:var(--t3);letter-spacing:0;margin-top:4px;}
+.sv-key{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.sv-keyrow{display:flex;align-items:center;gap:8px;padding:8px 8px;border-radius:10px;min-height:44px;cursor:pointer;
+  transition:background var(--dur-move);}
+.sv-keyrow:active{background:var(--bg3);}
+.sv-keyrow i{width:10px;height:10px;border-radius:99px;flex-shrink:0;}
+.sv-keyrow b{flex:1;font-size:calc(13px*var(--tx,1));font-weight:700;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sv-keyrow u{text-decoration:none;font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;color:var(--t2);}
+.sv-keyrow em{font-style:normal;font-size:calc(10px*var(--tx,1));font-weight:700;color:var(--t3);width:34px;text-align:right;}
+.sv-keyrow .chev{color:var(--t3);display:inline-flex;transition:transform var(--dur-move);}
+.sv-keyrow .chev .ico{width:15px;height:15px;}
+.sv-keyrow.open .chev{transform:rotate(90deg);}
+.sv-keyrow.open{background:var(--bg3);}
+
+/* A distribution, drawn as a distribution. */
+/* The tallest bar's count sits above it, so the chart has to own that space or
+   the number lands in the heading of the section above. */
+.sv-hist{display:flex;align-items:flex-end;gap:8px;height:116px;margin-top:20px;}
+.sv-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;cursor:pointer;}
+/* A chart needs a floor. Without one the bars hung in space and an empty band
+   had to be drawn as a stub three pixels tall just to show it was there — which
+   reads as a broken bar, not as a zero. The axis says zero; the column then
+   simply has nothing above it. */
+.sv-col .barbox{position:relative;flex:1;width:100%;display:flex;align-items:flex-end;
+  border-bottom:1px solid var(--bn2);}
+/* The count belongs to its bar, so it rides on top of it. Left in the column's
+   normal flow it was pushed to the ceiling by the box below it, and five
+   numbers sat in a row along the top of the chart, each one a long way from the
+   bar it was counting. */
+.sv-col .cn{position:absolute;left:0;right:0;text-align:center;margin-bottom:6px;
+  transition:bottom .8s cubic-bezier(.2,1,.3,1);}
+.sv-col .bar{width:100%;border-radius:10px 10px 0 0;background:linear-gradient(180deg,var(--a2),var(--a));
+  height:0;transition:height .8s cubic-bezier(.2,1,.3,1),filter var(--dur-move);}
+/* Five bars in one accent tell you how many, never which. The rating bands run
+   worst to best, so the colour can carry that: the band is dimmer at 1-2 and
+   full strength at 9-10, which is readable before a single number is. Only the
+   ratings chart gets it — months have an order but not a better and a worse,
+   and shading them would be inventing a result. */
+.sv-hist.ramp .sv-col .bar{opacity:calc(.52 + var(--t,1) * .48);}
+.sv-col.dim .bar{height:0!important;}
+.sv-col:active .bar{filter:brightness(1.25);}
+.sv-col .cn{font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:800;color:var(--t2);line-height:1;pointer-events:none;}
+.sv-col .cl{font-size:calc(10px*var(--tx,1));font-weight:700;color:var(--t3);}
+.sv-col.dim .bar{background:var(--bg4);}
+
+/* A ranking, drawn with weight instead of eight bars of the same length. */
+.sv-cloud{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;}
+.sv-tag{display:inline-flex;align-items:baseline;gap:6px;padding:8px 12px;border-radius:99px;
+  background:var(--bg3);border:1px solid var(--bn2);color:var(--t2);font-weight:700;font-size:calc(12px*var(--tx,1));cursor:pointer;
+  transition:transform var(--dur-press),border-color var(--dur-move),background var(--dur-move);}
+.sv-tag:active{transform:scale(.95);}
+.sv-tag s{text-decoration:none;font-family:var(--fd);font-size:calc(10px*var(--tx,1));font-weight:800;color:var(--t3);}
+.sv-tag.t1{font-size:calc(17px*var(--tx,1));padding:8px 16px;color:var(--aFg);background:var(--a);border-color:transparent;}
+.sv-tag.t1 s{color:var(--aFg);opacity:.72;}
+.sv-tag.t2{font-size:calc(13px*var(--tx,1));padding:8px 16px;color:var(--a2);background:var(--ag);border-color:color-mix(in srgb,var(--a) 34%,transparent);}
+.sv-tag.t2 s{color:var(--a2);opacity:.7;}
+
+/* Storage is maintenance, so it reads like maintenance and sits at the end. */
+.sv-fold{margin:20px 16px 0;}
+.sv-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;
+  font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t3);padding:8px 0;}
+.sv-fold>summary::-webkit-details-marker{display:none;}
+.sv-fold>summary .ico{width:14px;height:14px;}
+.sv-fold>summary b{margin-left:auto;font-size:calc(12px*var(--tx,1));font-weight:700;color:var(--t3);}
+.sv-fold .sv-store{margin:0;}
+
+/* Sections arrive rather than appear, one after another. Nothing moves for
+   anybody who has asked the system for less motion. */
+.sv-sec,.sv-face{opacity:0;transform:translateY(10px);animation:svIn .5s cubic-bezier(.2,1,.3,1) forwards;}
+@keyframes svIn{to{opacity:1;transform:none;}}
+@media(prefers-reduced-motion:reduce){
+  .sv-sec,.sv-face{animation:none!important;opacity:1;transform:none;}
+  .sv-mosaic i{animation:none!important;opacity:1;}
+  .sv-ring circle,.sv-col .bar{transition:none!important;}
+}
+/* A scrim is there to make text readable, not to set a mood. This one started
+   dimming at the very top and reached 0.93 — so most of the picture was under
+   shade to protect a title sitting in the bottom third. It now stays clear until
+   the text does, and the title carries a shadow of its own for the rest. */
+/* A HERO THAT IS LIT, NOT JUST DIMMED.
+   Still art reads as a flat panel until something in the frame has direction.
+   Two layers do it, and neither costs a repaint: a key light in the title's own
+   colour from the top-left, and a film grain over everything. The light is
+   `screen`, so it only ever adds — .hero-shade below still owns the darkening,
+   and the two are not fighting over the same pixels.
+   Both collapse to nothing when AniList never sent a colour, rather than
+   falling back to a generic glow, which is the version of this that looks
+   machine-made. */
+.hero-grade{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(130% 110% at 12% -10%,
+    color-mix(in oklab, var(--sc,transparent) 78%, transparent) 0%,
+    color-mix(in oklab, var(--sc,transparent) 34%, transparent) 30%,
+    color-mix(in oklab, var(--sc,transparent) 8%, transparent) 54%,
+    transparent 72%);}
+/* The light drifts across the frame. Only the live slide: five carousel slides
+   each running their own animation is five compositor layers kept awake for
+   four that nobody is looking at. */
+.bb-slide.bb-live .hero-grade{animation:heroLight 34s ease-in-out infinite alternate;}
+@keyframes heroLight{
+  from{transform:translate3d(0,0,0) scale(1);opacity:.92;}
+  to{transform:translate3d(3.5%,2%,0) scale(1.08);opacity:1;}
+}
+@media(prefers-reduced-motion:reduce){.bb-slide.bb-live .hero-grade{animation:none;}}
+/* Static noise, 180px tile, drawn once by the renderer and never animated.
+   Grain is what stops a gradient reading as a gradient. */
+.hero-grain{position:absolute;inset:0;pointer-events:none;opacity:.055;
+  mix-blend-mode:overlay;background-repeat:repeat;background-size:180px 180px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='.5'/></svg>");}
+.hero-shade{position:absolute;inset:0;background:
+  linear-gradient(to top,rgba(8,8,10,.95) 0px,rgba(8,8,10,.9) 130px,rgba(8,8,10,.55) 205px,rgba(8,8,10,.12) 275px,transparent 330px);}
+[data-art=cinematic] .hero-shade{background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(8,8,10,0.10) 34%,rgba(8,8,10,0.52) 62%,rgba(8,8,10,0.88) 100%);}
+[data-art=cinematic] .hero-bg-img,[data-art=cinematic] .hero-bg{filter:saturate(1.08);}
+.hero-body{position:relative;padding:16px 16px;width:100%;}
+.hero-kicker{font-size:calc(12px*var(--tx,1));font-weight:600;color:rgba(255,255,255,.72);margin-bottom:8px;}
+.hero-title{font-size:clamp(24px,5.2vw,34px);font-weight:800;letter-spacing:-.045em;line-height:1.02;
+  font-variation-settings:'opsz' 72,'wght' 800;
+  text-wrap:balance;text-shadow:0 2px 14px rgba(0,0,0,.6);}
+.hero-meta{font-size:calc(12px*var(--tx,1));color:rgba(255,255,255,0.75);font-weight:600;margin-top:6px;}
+/* THE NAME IT WAS GIVEN.
+   AniList hands back title.native for every show and the app has been storing
+   it as `titleNa` since the day covers were added — and spending it only on
+   building source URLs. Nothing ever showed it. A tracker full of anime that
+   never once says 葉送のフリーレン looks like a tracker for anything else.
+   Set at reading weight, not display: it is the title's other name, not a
+   second heading competing with the first. */
+.title-jp{font-family:var(--fjp);font-weight:400;letter-spacing:0;line-height:1.35;
+  font-feature-settings:'palt' 1;}
+.hero-title + .title-jp{font-size:calc(13px*var(--tx,1));color:rgba(255,255,255,.72);margin-top:4px;
+  text-shadow:0 1px 8px rgba(0,0,0,.85);}
+.dt-title + .title-jp{font-size:calc(13px*var(--tx,1));color:var(--t2);margin-top:6px;}
+.hero-prog{margin-top:8px;display:flex;align-items:center;gap:8px;}
+.hero-prog .pbar{flex:1;}
+.hero-prog span{font-size:calc(12px*var(--tx,1));font-weight:700;color:rgba(255,255,255,0.85);}
+.hero-prog span.is-left{color:#fff;font-weight:800;}
+.hero-cta{
+  margin-top:12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:rgba(255,255,255,0.94);color:#0a0a0c;font-size:calc(13px*var(--tx,1));font-weight:800;
+  padding:8px 16px;border-radius:99px;min-height:38px;
+}
+/* ── THE SETUP-KIT WELCOME ──────────────────────────────────────────────────
+   Somebody else prepared this app for the person reading it, and the screen
+   should feel like being handed something rather than like a dialog box.
+   One card, centred, nothing else on screen to do. */
+.kit-gate{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;
+  padding:calc(var(--safe-t) + 24px) 22px calc(var(--safe-b) + 24px);
+  background:var(--bg);}
+.kit-gate.on{display:flex;}
+.kit-card{width:100%;max-width:420px;text-align:left;animation:fadeUp .42s cubic-bezier(.2,1,.3,1) both;}
+.kit-mark{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--a) 18%,var(--bg3));color:var(--a2);margin-bottom:16px;}
+.kit-mark .ico{width:20px;height:20px;}
+.kit-title{font-family:var(--fd);font-size:calc(26px*var(--tx,1));font-weight:800;letter-spacing:-.045em;line-height:1.2;
+  font-variation-settings:'opsz' 48,'wght' 800;margin-bottom:8px;}
+.kit-body{font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);margin-bottom:20px;}
+.kit-go{width:100%;padding:12px 0;border-radius:14px;background:var(--a);color:var(--aFg);
+  font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;letter-spacing:-.02em;}
+.kit-go:active{transform:scale(.99);}
+.kit-alt{width:100%;padding:12px 0;margin-top:8px;border-radius:14px;background:transparent;
+  color:var(--t3);font-size:calc(13px*var(--tx,1));font-weight:600;}
+.kit-note{margin-top:12px;font-size:calc(12px*var(--tx,1));color:var(--t3);min-height:16px;}
+/* What the link will actually carry, listed from the payload itself rather
+   than written out by hand — a summary maintained separately from the thing
+   it summarises is a summary that goes stale and starts lying. */
+.kit-mirror{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px;}
+.kit-mirror span{font-size:calc(12px*var(--tx,1));font-weight:700;letter-spacing:0;padding:6px 8px;border-radius:6px;
+  background:var(--bg3);border:1px solid var(--bn2);color:var(--t2);}
+[data-retro] .kit-mirror span{border-radius:2px;}
+[data-retro] .kit-go,[data-retro] .kit-alt,[data-retro] .kit-mark{border-radius:2px;}
+
+/* ── BILLBOARD (auto-rotating spotlight) ── */
+.billboard{position:relative;margin:12px 16px 6px;border-radius:26px;overflow:hidden;min-height:240px;box-shadow:var(--elev-overlay);animation:fadeUp .4s ease both;}
+.bb-track{display:flex;min-height:240px;transition:transform var(--dur-sheet) cubic-bezier(.22,1,.28,1);}
+.bb-track.dragging{transition:none;}
+.bb-slide{position:relative;flex:0 0 100%;min-height:240px;display:flex;align-items:flex-end;cursor:pointer;overflow:hidden;}
+/* ONLY the visible slide animates. The billboard renders up to five spotlight
+   items plus a clone at each end for the infinite loop — seven full-size images.
+   Every one of them was running an infinite scaling animation AND carrying
+   will-change:transform, which pins a rasterised copy at the animation's largest
+   scale in GPU memory permanently. Seven of those on a phone is why images
+   flicker as layers get evicted and re-rastered, why scrolling drags, and why
+   Safari eventually kills the page outright. Off-screen slides now sit still and
+   cost nothing. */
+.bb-slide .hero-bg-img{animation:none;will-change:auto;}
+.bb-slide.bb-live .hero-bg-img{animation:kenburns 24s ease-in-out infinite alternate;will-change:transform;}
+@media(prefers-reduced-motion:reduce){.bb-slide.bb-live .hero-bg-img{animation:none;will-change:auto;}}
+/* 2.5D. The Ken Burns above owns `transform`; this uses `translate`, which is a
+   separate property and composes with it rather than replacing it — so the
+   drift and the parallax can both run on the same element without one of them
+   silently winning. Art and words move opposite ways against the scroll, which
+   is the whole of the effect: a still frame with two planes in it stops being
+   a picture of a thing and starts being a thing. */
+.bb-slide .hero-bg-img,.bb-slide .hero-bg{translate:0 calc(var(--pz,0) * 18px);}
+.bb-slide .hero-body{translate:0 calc(var(--pz,0) * -9px);}
+@media(prefers-reduced-motion:reduce){
+  .bb-slide .hero-bg-img,.bb-slide .hero-bg,.bb-slide .hero-body{translate:none;}
+}
+/* ── THE KEY VISUAL ────────────────────────────────────────────────
+   A 240px band with the name written across the middle of it is a banner, and
+   a banner is a label for the thing rather than the thing. The frame a show is
+   actually sold with is a portrait: art from edge to edge, and the words down
+   in the bottom third where a poster puts them. 4:5, so the art leads and the
+   next shelf still shows under it.
+   Portrait phone only, on purpose. A landscape phone has no height to give
+   this — the rule further down already cuts the hero to a 132px strip there —
+   and at tablet width the wide banner is the right crop for the space. */
+@media (orientation:portrait) and (max-width:759px){
+  [data-art=cinematic] .billboard{aspect-ratio:4/5;min-height:0;max-height:min(58dvh,520px);}
+  [data-art=cinematic] .bb-track,[data-art=cinematic] .bb-slide{height:100%;min-height:0;}
+  /* A cover is composed with the subject high in it, so the tenth of the height
+     this frame has to lose comes off the bottom rather than the face. */
+  [data-art=cinematic] .bb-slide .hero-bg-img{object-position:center 18%;}
+  /* Twice the frame, so twice the fall. The two planes have further to separate
+     before the words reach the top of the screen. */
+  [data-art=cinematic] .bb-slide .hero-bg-img,
+  [data-art=cinematic] .bb-slide .hero-bg{translate:0 calc(var(--pz,0) * 30px);}
+  [data-art=cinematic] .bb-slide .hero-body{translate:0 calc(var(--pz,0) * -14px);}
+  @media(prefers-reduced-motion:reduce){
+    [data-art=cinematic] .bb-slide .hero-bg-img,
+    [data-art=cinematic] .bb-slide .hero-bg,
+    [data-art=cinematic] .bb-slide .hero-body{translate:none;}
+  }
+  /* The top half stays off the artwork entirely, then the shade arrives fast
+     and finishes dark enough to read white text on. A gradient that starts at
+     the top edge is a dimmer switch left on the picture. */
+  [data-art=cinematic] .hero-shade{background:linear-gradient(180deg,
+    rgba(0,0,0,0) 0%,rgba(8,8,10,.04) 44%,rgba(8,8,10,.34) 62%,
+    rgba(8,8,10,.74) 78%,rgba(8,8,10,.95) 100%);}
+  /* THE LIGHT GETS QUIETER WHEN THE FRAME GETS BIGGER.
+     The grade was cut for a 240px band, where it fell mostly on sky. Over a
+     full key visual the same gradient covers the subject as well and the
+     picture goes flat and mauve — a wash, which is the opposite of a key
+     light. Smaller, nearer the corner, and much weaker: the art already has
+     colour of its own here, and this is only meant to say where the light is
+     coming from. */
+  [data-art=cinematic] .bb-slide .hero-grade{
+    background:radial-gradient(96% 64% at 14% -8%,
+      color-mix(in oklab, var(--sc,transparent) 44%, transparent) 0%,
+      color-mix(in oklab, var(--sc,transparent) 18%, transparent) 34%,
+      color-mix(in oklab, var(--sc,transparent) 5%, transparent) 58%,
+      transparent 74%);}
+  [data-art=cinematic] .hero-body{padding:16px 20px 20px;}
+  /* The title has a poster to sit on now, not a strip — but a poster's name is
+     not the loudest thing on it, and the sizes above this one start costing the
+     art a line at a time. Three lines is the hard stop: "That Time I Got
+     Reincarnated as a Slime" is a real title on a real list, and without a cap
+     one like it decides how tall the words are, which decides how much of the
+     picture is left. */
+  [data-art=cinematic] .bb-slide .hero-title{font-size:clamp(26px,6.8vw,36px);
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+  /* THE PILL GOES. Not for room — although it is the 50px that was keeping the
+     words out of the bottom third — but because the whole frame already opens
+     the title, and a white button in the corner of a key visual is the one
+     element that makes it read as a card with a picture on it rather than as
+     the picture. Nothing is lost: the tap target is 357×446. It is still there
+     on every wider shape, where the hero IS a card. */
+  [data-art=cinematic] .bb-slide .hero-cta{display:none;}
+}
+.bb-cd{position:absolute;top:12px;left:14px;z-index:4;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;max-width:calc(100% - 28px);
+  padding:6px 12px;border-radius:99px;font-size:calc(12px*var(--tx,1));font-weight:700;letter-spacing:0;color:#fff;
+  background:rgba(8,8,11,.8);
+  border:1px solid rgba(255,255,255,.13);font-variant-numeric:tabular-nums;}
+.bb-cd .ico{width:12px;height:12px;}
+.bb-cd.is-out{color:var(--a2);border-color:color-mix(in srgb,var(--a) 55%,transparent);}
+.bb-count{position:absolute;bottom:15px;right:16px;z-index:4;padding:4px 8px;border-radius:99px;
+  font-size:calc(12px*var(--tx,1));font-weight:700;color:#fff;background:rgba(8,8,11,.62);
+
+  border:1px solid rgba(255,255,255,.13);font-variant-numeric:tabular-nums;}
+.bb-count span{opacity:.6;font-weight:600;}
+.bb-dots{position:absolute;bottom:15px;right:16px;z-index:4;display:flex;gap:6px;}
+/* Dots under a carousel are the stock gesture. These are the same information
+   as a row of measures: equal segments, the one you are on inked. */
+.bb-dots{gap:6px;}
+.bb-dot{width:16px;height:2px;border-radius:0;background:rgba(255,255,255,0.34);transition:background-color var(--dur-sheet) cubic-bezier(.2,1,.3,1),opacity var(--dur-sheet);cursor:pointer;}
+.bb-dot.on{background:#fff;}
+.row-div{font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t3);padding:48px 16px 4px;}
+
+/* ── CONTINUE WATCHING RAIL ── */
+/* Continue-watching: framed as its own band (hairline top + bottom), a row of
+   uniform cinematic cards with one consistent glassy play button. */
+/* ── QUICK PICKS (help me decide) ── */
+.qp-sec{margin:16px 0 4px;}
+.qp-head{flex:0 0 auto;align-self:center;font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t3);}
+.qp-chips{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 16px 2px;scroll-padding:18px;}
+.qp-chips::-webkit-scrollbar{display:none;}
+.qp-chip{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:8px 0;border:0;background:none;color:var(--a2);font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;cursor:pointer;transition:opacity var(--dur-press) ease;}
+@media (hover:hover) and (pointer:fine){.qp-chip:hover{opacity:.75;}}
+.qp-chip:active{transform:scale(.95);}
+.qp-chip svg{width:15px;height:15px;color:var(--a);stroke-width:2.2;}
+.rz-sec{margin-top:16px;padding:16px 0 16px;border-top:1px solid var(--b1);border-bottom:1px solid var(--b1);animation:fadeUp .4s ease both;}
+.billboard + .rz-sec{margin-top:8px;}
+/* Same index entry as every other shelf — it used to wear a three-pixel accent
+   bar of its own, which meant the two kinds of shelf on one page announced
+   themselves in two different languages. */
+.rz-head{display:flex;align-items:center;gap:8px;padding:0 16px 12px;font-family:var(--fd);font-size:calc(21px*var(--tx,1));font-weight:800;letter-spacing:-.045em;color:var(--t1);
+  font-variation-settings:'opsz' 34,'wght' 800;}
+
+
+.rz-scroll{display:flex;gap:12px;overflow-x:auto;padding:0 16px 2px;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;}
+.rz-scroll::-webkit-scrollbar{display:none;}
+.rz-card{flex:0 0 clamp(212px,60vw,264px);scroll-snap-align:center;position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--bg4);box-shadow:var(--elev-float);text-align:left;}
+.rz-card:active{transform:scale(.98);}
+.rz-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.rz-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--fd);font-size:calc(40px*var(--tx,1));font-weight:800;color:var(--t3);background:linear-gradient(135deg,var(--bg4),var(--bg2));}
+.rz-scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.78) 0%,rgba(0,0,0,.16) 34%,rgba(0,0,0,0) 52%);}
+[data-art=cinematic] .rz-scrim{background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.34) 40%,rgba(0,0,0,0) 66%);}
+.rz-title,.hero-title,.hero-kicker,.rz-sub,.hero-meta{text-shadow:0 1px 8px rgba(0,0,0,.85);}
+.rz-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.66);color:#fff;display:flex;align-items:center;justify-content:center;transition:transform var(--dur-move),background-color var(--dur-move);}
+.rz-play .ico{width:20px;height:20px;fill:currentColor;margin-left:2px;}
+.rz-card:active .rz-play{transform:translate(-50%,-50%) scale(1.1);background:rgba(255,255,255,.28);}
+.rz-meta{position:absolute;left:13px;right:13px;bottom:12px;}
+.rz-title{font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:800;color:#fff;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.65);}
+.rz-sub{font-size:calc(12px*var(--tx,1));font-weight:600;color:rgba(255,255,255,.82);margin-top:2px;text-shadow:0 1px 4px rgba(0,0,0,.6);}
+/* Top-left, not bottom-left. It shared the bottom edge with the title, so every
+   title started behind a chip and truncated that much earlier — "EP 2 ERO
+   -Starting Life in Another Worl…". The corner it moves to is empty. */
+.rz-ep{position:absolute;left:9px;top:9px;z-index:3;padding:4px 8px;border-radius:6px;
+  font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;color:#fff;background:rgba(8,8,11,.88);}
+.rz-at{position:absolute;right:9px;bottom:calc(4px + 9px);z-index:3;padding:4px 8px;border-radius:6px;
+  font-size:calc(10px*var(--tx,1));font-weight:700;color:#fff;background:rgba(8,8,11,.88);font-variant-numeric:tabular-nums;}
+.rz-at span{opacity:.6;}
+/* The bar means position INSIDE the episode when we know it — which is what a bar
+   across the bottom of a still means everywhere else — and falls back to progress
+   through the series when we don't. */
+.rz-bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(0,0,0,.4);}
+.rz-fill{height:100%;background:var(--a2);}
+/* ── ROWS ── */
+/* A long list is mostly off screen, and the browser was laying out and painting
+   every band of it anyway. content-visibility lets it skip the ones nobody can
+   see; contain-intrinsic-size gives it a height to assume for them so the
+   scrollbar does not jump as they come into view. Only the bands — not the
+   individual cards, which live inside horizontal rails that need their real
+   widths. */
+.row-sec{margin-top:16px;content-visibility:auto;contain-intrinsic-size:auto 420px;}
+/* ── THE INDEX ───────────────────────────────────────────────────────────────
+   A shelf head was a big bold name with a small number beside it, which is how
+   every streaming grid in the world announces a row. This is a list you keep,
+   not a storefront, so a shelf announces itself the way an entry in a catalogue
+   does: the number it was given, its name, then a rule running out to the
+   margin with the count sitting on the end of it.
+
+   The rule is not trim. Where a shelf has progress in it, it is FILLED to how
+   far through that shelf you are — so the one line organising the page is also
+   the one measuring it, and the ornament is the data. A shelf with nothing
+   watched in it simply gets a plain hairline, which is the honest answer. */
+.row-head{display:flex;align-items:baseline;gap:8px;padding:0 16px 12px;}
+.row-head::after,.rz-head::after{
+  content:'';order:2;flex:1 1 auto;min-width:16px;height:1px;align-self:center;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--rc,var(--a)) 76%,transparent) 0 var(--fill,0%),var(--bn) var(--fill,0%) 100%);
+}
+.row-title{order:1;font-family:var(--fd);font-size:calc(21px*var(--tx,1));font-weight:800;letter-spacing:-.045em;white-space:nowrap;
+  /* Bricolage carries an optical-size axis and nothing was using it. A display
+     face cut for 34pt has tighter joins and finer hairlines than the same face
+     cut for 14 — which is the difference between type that was set and type
+     that was merely sized. */
+  font-variation-settings:'opsz' 34,'wght' 800;}
+/* The index mark. Body face, tabular, in the shelf's own colour and small
+   enough to be a mark rather than a second heading. */
+.row-title::before,.rz-head::before{
+  content:var(--shelf-n,"");order:0;flex:none;
+  font-family:var(--fb);font-size:calc(12px*var(--tx,1));font-weight:700;letter-spacing:.06em;
+  font-variant-numeric:tabular-nums;font-variation-settings:normal;
+  color:var(--rc,var(--a));opacity:.8;
+}
+.row-title::before{margin-right:8px;vertical-align:1.5px;}
+/* The index used to be `counter(shelf)`. On the phone every mark read 00.
+   The obvious suspect was `content-visibility:auto` on .row-sec skipping the
+   subtree that increments the counter — but that was measured and is NOT it:
+   Chrome resolves the counter correctly at the bottom of a page whose every
+   earlier section is skipped. The phone runs WebKit, not Chrome, so the cause
+   is still open.
+   What is not open is that a CSS counter cannot be tested. getComputedStyle
+   returns the unresolved `counter(...)` function, never the number that paints,
+   so nothing here could ever assert what the user actually sees — which is why
+   a wrong number shipped and stayed. A shelf's index is a fact about the page,
+   not about what happens to be visible, so renderHome stamps it on and ::before
+   reads it back. Now a test can read it too; shelf-index-test does. */
+.row-count{order:3;font-family:var(--fb);font-size:calc(12px*var(--tx,1));font-weight:600;color:var(--t3);font-variant-numeric:tabular-nums;letter-spacing:0;align-self:center;}
+
+.row-scroll{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 6px;scroll-padding:18px;}
+.pcard{flex:0 0 var(--card-w,104px);cursor:pointer;transition:transform var(--dur-move) cubic-bezier(.32,.72,.28,1);}
+.pcard:active{transform:scale(0.94);}
+/* Artwork is the one thing in here with real colour, so let it throw a little of
+   its own light when you reach for it. Pointer devices only — there is no hover
+   on a phone, and a touch already has the press scale. */
+@media (hover:hover){
+  .pcard:hover{transform:translateY(-4px);}
+  .pcard:hover .pcard-img{
+    border-color:color-mix(in srgb,var(--a) 45%,transparent);
+    box-shadow:0 16px 30px -12px rgba(0,0,0,.62),0 0 0 1px color-mix(in srgb,var(--a) 22%,transparent),0 8px 26px -10px var(--glow);
+  }
+}
+.pcard-img{
+  /* 1:1.42, the poster ratio the covers are cropped to. */
+  /* Six, not fourteen. A 104px cover with a 14px corner is a phone icon; the
+     same picture with a 6px corner is a printed plate, and the difference is
+     most of what separates a catalogue from an app grid. Artwork in a row is a
+     print and takes the tag step of the scale; artwork that fills the screen
+     (hero, billboard) stays a soft frame. That contrast is the system. */
+  width:var(--card-w,104px);height:calc(var(--card-w,104px) * 1.42);border-radius:6px;object-fit:cover;display:block;
+  background:var(--bg4);box-shadow:var(--elev-float);
+  transition:box-shadow var(--dur-move),border-color var(--dur-move);
+}
+/* Bottom-left, opposite the status tag: the corner your eye reaches last on a
+   card it has already decided to look at. */
+.pcard-new{
+  position:absolute;left:7px;bottom:7px;z-index:2;
+  padding:4px 8px;border-radius:99px;
+  font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:0;line-height:1.5;
+  background:var(--a);color:var(--aFg);
+  font-variant-numeric:tabular-nums;
+}
+.pcard-ph{
+  width:var(--card-w,104px);height:calc(var(--card-w,104px) * 1.42);border-radius:6px;background:linear-gradient(160deg,var(--bg4),var(--bg3));
+  display:flex;align-items:center;justify-content:center;
+  font-size:calc(34px*var(--tx,1));font-weight:800;color:var(--t3);letter-spacing:-.045em;
+}
+.pcard-wrap{position:relative;}
+/* UNDER THE COVER, A PLATE. A cover that had not arrived left a sized but empty
+   frame, so a shelf still loading was a row of dark rectangles. The title's
+   initial on the surface colour sits beneath the picture, which is drawn over it
+   when it comes; it is the same plate a title with no cover gets. */
+.pcard-wrap::before{content:attr(data-ph);position:absolute;left:0;top:0;
+  width:var(--card-w,104px);height:calc(var(--card-w,104px) * 1.42);border-radius:6px;
+  background:var(--bg3);display:flex;align-items:center;justify-content:center;
+  font-family:var(--fd);font-size:calc(34px*var(--tx,1));font-weight:800;color:var(--t3);letter-spacing:-.045em;}
+.pcard-wrap>.pcard-img,.pcard-wrap>.pcard-ph{position:relative;}
+.pcard-wrap>.pcard-img{background:transparent;}
+/* Back to where it started, which is where it belonged: hard into the card's
+   top-left corner, its own corner mitred to match the card's. Two detours to get
+   here — a glyph that had to be learned, then a floating pill that sat off the
+   corner — and the original was the right answer both times. */
+.pcard-badge{
+  position:absolute;top:0;left:0;display:inline-flex;align-items:center;gap:6px;
+  font-size:calc(10px*var(--tx,1));font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  padding:6px 8px 8px 8px;border-radius:6px 0 10px 0;
+  background:rgba(8,8,11,0.84);
+}
+.pcard-badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;}
+.pcard-badge .ico{display:none;}
+.pcard-badge{max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* A shelf called Plan to Watch put PLAN on every card in it, and the Watching
+   filter put WATCHING on all of them — a dark notch over the artwork, repeated
+   until it is pattern rather than information, and covering the part of the
+   cover it sits on for nothing. The tag is hidden where the heading above has
+   already said it, and kept wherever statuses genuinely mix: Favorites, the
+   genre shelves, and All. It then means something every time it appears. */
+[data-onestatus] .pcard-badge{display:none;}
+/* Present for a screen reader, gone for an eye. */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;}
+/* The note that matched, under the title, with your words marked. Two lines at
+   most — it is a reason, not the note itself. */
+.pcard-note{display:flex;gap:6px;margin-top:4px;font-size:calc(12px*var(--tx,1));line-height:1.35;color:var(--t3);}
+.pcard-note .ico{width:11px;height:11px;flex:none;margin-top:4px;opacity:.7;}
+.pcard-note span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.pcard-note mark{background:var(--ag);color:var(--a2);border-radius:2px;padding:0 2px;font-weight:700;}
+.pcard-sub{font-size:calc(12px*var(--tx,1));font-weight:600;color:var(--t3);margin-top:4px;font-variant-numeric:tabular-nums;}
+.pcard-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* The figures lead the line they are on: everything else there is an estimate. */
+.pc-ep{color:var(--t2);font-weight:700;}
+/* The one figure on a card that is an invitation rather than a reading, so it
+   is the one that gets the accent. */
+.pc-left{color:var(--a2);font-weight:800;}
+.pcard-fav{position:absolute;top:5px;right:7px;font-size:calc(13px*var(--tx,1));text-shadow:0 1px 6px rgba(0,0,0,0.6);}
+/* Small and square, sitting in the corner of the artwork. It is a second target
+   on a card whose whole face is already a target, so it stays quiet until the
+   card is hovered — and on a touch screen, where there is no hover, it is simply
+   always there. */
+/* Bumping an episode was: open the card, find the stepper, tap, close. Four
+   moves for the thing done most often. It lives on the card now, opposite the
+   recommend button so the two can never collide, and only while something is in
+   progress — a plan or a finished show has no next one. */
+.pcard-bump{position:absolute;left:5px;bottom:5px;z-index:4;height:30px;min-width:34px;padding:0 8px;
+  display:flex;align-items:center;justify-content:center;border-radius:6px;
+  background:rgba(8,8,11,.82);border:1px solid rgba(255,255,255,.16);color:#fff;
+  font-weight:800;font-size:calc(12px*var(--tx,1));line-height:1;cursor:pointer;
+  opacity:0;transform:translateY(3px);transition:opacity var(--dur-press) ease,transform var(--dur-press) ease,background-color var(--dur-press);}
+.pcard-bump:focus-visible{opacity:1;transform:none;}
+@media (hover:hover) and (pointer:fine){.pcard:hover .pcard-bump{opacity:1;transform:none;}}
+@media (hover:hover) and (pointer:fine){.pcard-bump:hover{background:var(--a);border-color:transparent;color:var(--aFg);}}
+@media(hover:none){.pcard-bump{opacity:1;transform:none;}}
+[data-retro] .pcard-bump{border-radius:2px;}
+.pcard-seas{position:absolute;bottom:7px;right:7px;display:inline-flex;align-items:center;gap:4px;font-size:calc(10px*var(--tx,1));font-weight:800;padding:4px 8px 4px 6px;border-radius:99px;background:rgba(10,10,14,0.82);color:#fff;box-shadow:var(--elev-raise);}
+.pcard-seas .ico{width:11px;height:11px;}
+.b-watching{color:#ffc766;}
+.b-finished{color:#7fe6ac;}
+.b-plan{color:#9dc6ff;}
+.b-dropped{color:#c9c7d0;}
+.pcard .pbar{margin:8px 2px 0;}
+.pcard-title{
+  /* A title is a name, not a caption. The body face at 11.5/600 gave every show
+     the weight of a footnote; the display face at 13/700 with tight tracking
+     makes the artwork and its name feel like one object. */
+  font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;letter-spacing:-.02em;line-height:1.35;margin-top:8px;color:var(--t1);
+  /* The opposite end of the same axis: a title four pixels tall wants the
+     sturdier cut, not the display one. */
+  font-variation-settings:'opsz' 14,'wght' 700;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  /* Reserve both lines always: a one-line title next to a two-line one left the
+     row's cards at different heights and the strip read as ragged. */
+  min-height:calc(2 * 1.28em);
+}
+/* A rounded four-pixel track with a gradient running through it is the single
+   most generated-looking object a dark UI can own. A measurement is a line:
+   two pixels, square ends, one flat colour, and the number itself carried in
+   tabular figures on the card where it can actually be read. */
+.pbar{height:2px;border-radius:0;background:rgba(255,255,255,0.14);overflow:hidden;}
+.pfill{height:100%;border-radius:0;background:var(--a);transition:width var(--dur-sheet) cubic-bezier(.32,.72,.28,1);}
+/* On a fresh set of cards the bar grows to where you are instead of arriving
+   already full — the one number on the card that is about you, drawn. */
+body.first-paint .pfill,body.content-in .pfill{animation:barGrow .62s cubic-bezier(.2,1,.3,1) backwards;animation-delay:.14s;}
+@keyframes barGrow{from{width:0;}}
+/* The show you are actually in the middle of breathes; the ones you are not
+   don't. One dot, slow enough to read as alive rather than as an alert. */
+.pcard-badge.b-watching::before{animation:dotBreathe 2.6s ease-in-out infinite;}
+@keyframes dotBreathe{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.78);}}
+@media(prefers-reduced-motion:reduce){.pcard-badge.b-watching::before{animation:none;}}
+
+/* ── SEARCH GRID ── */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 12px;padding:16px 20px;}
+.grid .pcard{flex:none;width:100%;}
+.grid .pcard-img,.grid .pcard-ph{width:100%;height:auto;aspect-ratio:104/148;}
+/* The plate under a cover that has not arrived is sized like the cover, in the grid too; at the
+   shelf width it sat as a narrow tile beside full-width posters. */
+.grid .pcard-wrap::before{width:100%;height:auto;aspect-ratio:104/148;}
+.empty{text-align:center;padding:52px 24px;color:var(--t2);animation:fadeUp .4s ease both;}
+.empty-icon{font-size:calc(46px*var(--tx,1));margin-bottom:12px;opacity:0.9;filter:drop-shadow(0 6px 16px var(--glow));}
+.empty p{font-size:calc(15px*var(--tx,1));line-height:1.5;}
+.empty .hero-cta{margin-top:20px;background:var(--a);color:var(--aFg);}
+/* Secondary to Import, not a rival to it: quiet until you need it, which is
+   exactly the moment you realise the list you're looking at isn't gone. */
+.empty-alt{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:8px 16px;border-radius:99px;
+  background:transparent;border:1px solid var(--edge);color:var(--t2);font:inherit;font-size:calc(13px*var(--tx,1));font-weight:600;
+  cursor:pointer;transition:color var(--dur-move) ease,border-color var(--dur-move) ease,background var(--dur-move) ease;}
+@media (hover:hover) and (pointer:fine){.empty-alt:hover{color:var(--t);border-color:color-mix(in srgb,var(--a) 45%,var(--edge));background:color-mix(in srgb,var(--a) 7%,transparent);}}
+.empty-alt svg,.empty-alt i{width:15px;height:15px;}
+[data-retro] .empty-alt{border-radius:2px;}
+
+/* ── BOTTOM NAV ── */
+/* A floating pill, not a bar welded to the bottom edge. The list scrolls under
+   and past it, which is the point of the blur — an edge-to-edge slab with a
+   hairline on top reads as a shelf the content stops at. */
+.nav{
+  /* Docked, not floating. A detached pill leaves a strip of page under it that
+     does nothing, and on a phone that strip is exactly where your thumb rests.
+     Attached to the edge it gets the full safe area, the corners it keeps are
+     the two that face the content, and the list runs underneath it rather than
+     stopping short. */
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  /* Equal columns, not space-around. Distributing the leftover space meant the
+     two wider labels ("Settings", "Sources") pushed their neighbours: measured
+     centre-to-centre gaps of 88.3 / 88.3 / 91.5 / 94.5, and the + landed 6.2px
+     left of the bar's own centre. Identical tracks put every one where it
+     belongs.
+
+     The COUNT is odd on purpose, and that is the whole argument. The + is the
+     only filled, accented object in the bar, so the eye goes to it first and
+     measures the bar from it. In an even number of tracks there is no middle
+     track to put it in: adding Cloud made six, the + sat in track 3 of 6 with
+     two items to its left and three to its right, and the bar's true centre
+     fell on the gap beside it. Nothing was misaligned by a pixel — it was the
+     arrangement that was lopsided, which is worse, because there is nothing to
+     nudge. Five tracks, two either side, + in the middle.
+
+     Sources is the one you reach for while using the app — a show opens in
+     the wrong place and you want the list of services right then, not two taps
+     into Settings. Cloud is what left. It is set up once and then never
+     touched, and it did not lose its warning: the Settings tile carries the
+     live status line and turns red the moment a backup stops landing, so the
+     thing you must not miss still comes and finds you. */
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;
+  /* The + is the tallest thing in here, so the padding is what guarantees it has
+     room. overflow is spelled out because this button has been clipped before. */
+  padding:11px 10px calc(var(--safe-b) + 11px);
+  border-radius:26px 26px 0 0;overflow:visible;
+  background:var(--bg3);border-top:1px solid var(--bn2);
+  box-shadow:0 -10px 30px -14px rgba(0,0,0,.8);
+}
+/* The + overhangs the top of the bar on purpose, and on iPhone its top was being
+   sliced off flat. WebKit clips descendants to the border box of any element
+   carrying backdrop-filter — so the blur cannot live on .nav itself. It moves to
+   a layer behind the buttons, which blurs identically and clips nothing.
+   Absolutely positioned, so it never becomes a sixth grid item. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .nav{background:transparent;border-color:transparent;box-shadow:none;}
+  .nav::before{
+    content:'';position:absolute;inset:0;border-radius:inherit;z-index:-1;
+    background:color-mix(in srgb,var(--bg3) 74%,transparent);
+    border-top:1px solid var(--bn2);
+    box-shadow:0 -10px 30px -14px rgba(0,0,0,.8);
+    backdrop-filter:blur(24px) saturate(1.35);-webkit-backdrop-filter:blur(24px) saturate(1.35);
+  }
+  /* A single hairline of light along the top lip. It is what stops a blurred
+     bar reading as a smudge over the list — the edge is the only thing telling
+     you the panel is in front. */
+  .nav::after{
+    content:'';position:absolute;left:0;right:0;top:0;height:1px;z-index:-1;
+    border-radius:inherit;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.16) 22%,rgba(255,255,255,.16) 78%,transparent);
+  }
+}
+.nbtn{
+  /* Each of these sat in an equal grid track but shrank to fit its own label, so
+     the selected pill was as wide as the WORD — "Stats" got a visibly narrower
+     highlight than "Settings" next to it. The button fills its track and centres
+     its contents, so the pills match whatever they say. The + opts out below,
+     being a circle. */
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;justify-self:stretch;width:100%;
+  font-size:calc(17px*var(--tx,1));color:var(--t2);min-width:0;max-width:100%;overflow:hidden;padding:6px clamp(2px,1.8vw,12px);border-radius:18px;
+  transition:transform var(--dur-press),background-color var(--dur-move),color var(--dur-move);
+}
+.nbtn:active{transform:scale(0.88);}
+/* The fold belongs to the RAIL and nothing else. The bar is a five-column grid
+   and this is a sixth child, so on a phone it wrapped onto a row of its own
+   beneath the tab bar — a stray chevron under everything, which then toggled a
+   rail that does not exist at that width and so appeared to do nothing at all.
+   Shown again inside the rail's own media query, and nowhere else. */
+.nbtn.rail-fold{display:none;}
+.nbtn small{font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;
+  white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+/* Where you are is marked the same way a shelf is: with a rule. A tinted
+   lozenge behind the active tab is the single most copied object in mobile
+   design, and it was doing the job by shading a box rather than by pointing at
+   anything. Two pixels of accent across the top of the track says the same
+   thing in the app's own language, and leaves the icon to be an icon. */
+.nbtn{position:relative;}
+.nbtn.on{color:var(--a2);background:transparent;}
+.nbtn.on:not(.add)::before{
+  content:'';position:absolute;top:0;left:22%;right:22%;height:2px;
+  background:var(--a);
+}
+@media(prefers-reduced-motion:no-preference){
+  .nbtn.on:not(.add)::before{animation:navMark .34s cubic-bezier(.2,1,.3,1) both;}
+  @keyframes navMark{from{transform:scaleX(.25);opacity:0;}to{transform:none;opacity:1;}}
+}
+.nbtn.add{
+  justify-self:center;width:auto;    /* a circle, not a track-wide pill */
+  /* It used to break the top edge of the bar. That silhouette never sat right —
+     a circle half-in and half-out of a pill reads as a mistake however it is
+     aligned, and it was the third time it came back looking wrong. So it sits
+     INSIDE the bar with everything else, and earns its place by being filled and
+     accented rather than by sticking out. One line, five targets, no bulge. */
+  /* min-width:52px on .nbtn was beating width:44px, so this was 52 wide by 44
+     tall — a circle stretched into an ellipse. A round button has to opt out of
+     the shared sizing, not inherit half of it. */
+  /* Square, not round. A filled accent circle with a plus in it is the stock
+     mobile button — every app has one and none of them chose it. A key with the
+     same corner as the app's own controls belongs to this app instead, and
+     being the only filled thing in the bar is already all the emphasis it
+     needs, without a halo underneath it. */
+  /* The mark inside it was the character ＋, which is the one thing in this row
+     not drawn by the icon set. Set in the UI font it came out with thick square
+     terminals beside four Feather glyphs at stroke-width 2 and round caps, so
+     the key read as heavier and slightly cruder than its neighbours without it
+     being obvious why. Same icon system as everything else now. */
+  width:56px;height:46px;min-width:0;flex:none;align-self:center;border-radius:14px;background:var(--a);color:var(--aFg);line-height:1;
+  justify-content:center;padding:0;border:none;
+}
+.nbtn.add .ico{width:24px;height:24px;stroke-width:2.25;}
+.nbtn.add:active{transform:scale(.93);}
+.nbtn.add.on{background:var(--a);}
+
+/* ── HOME LAYOUT ── */
+.hl-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--bn2);}
+.hl-row:last-of-type{border-bottom:0;}
+.hl-row.off .hl-h,.hl-row.off .hl-p{opacity:.45;}
+.hl-move{display:flex;flex-direction:column;gap:2px;flex:none;}
+.hl-arrow{width:32px;height:30px;display:flex;align-items:center;justify-content:center;border:0;border-radius:10px;
+  background:var(--bg3);color:var(--t2);cursor:pointer;transition:background-color var(--dur-press),color var(--dur-press);}
+@media (hover:hover) and (pointer:fine){.hl-arrow:hover:not(:disabled){background:var(--ag);color:var(--a2);}}
+.hl-arrow:disabled{opacity:.25;pointer-events:none;}
+.hl-arrow .ico{width:15px;height:15px;}
+.hl-txt{flex:1;min-width:0;}
+.hl-h{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;color:var(--t1);letter-spacing:-.02em;}
+.hl-p{font-size:calc(12px*var(--tx,1));color:var(--t3);margin-top:2px;}
+/* A switch, because this is on/off and a checkbox would read as a form. */
+.hl-sw{flex:none;width:44px;height:26px;border-radius:99px;border:1px solid var(--bn2);background:var(--bg3);
+  position:relative;cursor:pointer;transition:background-color var(--dur-move),border-color var(--dur-move);}
+.hl-sw span{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--t3);
+  transition:transform var(--dur-move) cubic-bezier(.32,.72,.28,1),background-color var(--dur-move);}
+.hl-sw.on{background:color-mix(in srgb,var(--a) 32%,transparent);border-color:color-mix(in srgb,var(--a) 55%,transparent);}
+.hl-sw.on span{transform:translateX(18px);background:var(--a2);}
+.hl-reset{margin-top:16px;width:100%;padding:12px;border-radius:14px;border:1px solid var(--bn2);
+  background:none;color:var(--t2);font-family:inherit;font-size:calc(13px*var(--tx,1));font-weight:700;cursor:pointer;}
+@media (hover:hover) and (pointer:fine){.hl-reset:hover{color:var(--t1);background:var(--bg3);}}
+
+/* ── SHEETS ── */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:70;
+  /* Same clock as the sheet it sits behind, so the two arrive together. */
+  opacity:0;pointer-events:none;transition:opacity var(--dur-sheet) var(--ease-out);
+}
+.overlay.on{opacity:1;pointer-events:auto;}
+/* new-user onboarding: full-screen swipeable cards (setup sheets open on top) */
+.onb{position:fixed;inset:0;z-index:75;background:var(--bg);display:none;flex-direction:column;}
+.onb.on{display:flex;}
+.onb-skip{position:absolute;top:calc(var(--safe-t,0px) + 14px);right:16px;z-index:2;background:none;border:0;color:var(--t2);font-size:calc(15px*var(--tx,1));font-weight:600;padding:8px 8px;}
+.onb-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
+.onb-track::-webkit-scrollbar{display:none;}
+.onb-card{flex:0 0 100%;width:100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 32px;}
+.onb-ico{width:86px;height:86px;border-radius:26px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--oc) 18%,var(--bg2));border:1px solid color-mix(in srgb,var(--oc) 34%,transparent);color:var(--oc);margin-bottom:24px;box-shadow:0 18px 44px -12px color-mix(in srgb,var(--oc) 60%,transparent);}
+.onb-ico .ico{width:38px;height:38px;}
+.onb-imp{display:inline-block;font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--oc);background:color-mix(in srgb,var(--oc) 15%,transparent);border:1px solid color-mix(in srgb,var(--oc) 40%,transparent);padding:4px 12px;border-radius:99px;margin-bottom:12px;}
+.onb-title{font-family:var(--fd);font-size:calc(26px*var(--tx,1));font-weight:800;letter-spacing:-.045em;color:var(--t1);margin-bottom:12px;line-height:1.2;}
+.onb-body{font-size:calc(15px*var(--tx,1));line-height:1.5;color:var(--t2);max-width:340px;margin-bottom:24px;}
+.onb-body b{color:var(--t1);font-weight:700;}
+.onb-cta{background:var(--oc);color:#0c0c10;border:0;border-radius:14px;padding:16px 24px;font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;box-shadow:0 12px 30px -8px color-mix(in srgb,var(--oc) 70%,transparent);}
+.onb-cta:active{transform:scale(.97);}
+.onb-note{margin-top:16px;font-size:calc(12px*var(--tx,1));color:var(--t3);max-width:300px;line-height:1.5;}
+.onb-foot{display:flex;align-items:center;justify-content:space-between;padding:14px 24px calc(var(--safe-b,0px) + 20px);gap:16px;}
+.onb-dots{display:flex;gap:8px;align-items:center;}
+.onb-dot{width:7px;height:7px;border-radius:50%;background:var(--bg5);transition:width var(--dur-move),background-color var(--dur-move);}
+.onb-dot.on{background:var(--a2);width:22px;border-radius:99px;}
+.onb-next{background:var(--a);color:var(--aFg,#fff);border:0;border-radius:99px;padding:12px 28px;font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;box-shadow:0 8px 22px -6px var(--glow);white-space:nowrap;}
+/* The setup card carries four rows, so it gets the width and stops centring. */
+.onb-card.wide{justify-content:flex-start;padding-top:min(11vh,86px);}
+.onb-list{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px;margin-top:6px;text-align:left;}
+.onb-task{display:flex;align-items:center;gap:12px;padding:12px 12px;border-radius:14px;
+  background:var(--bg2);border:1px solid var(--b1);}
+.onb-task-ic{flex:0 0 auto;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  background:var(--bg4);color:var(--t2);}
+.onb-task-ic .ico{width:16px;height:16px;}
+.onb-task-txt{flex:1;min-width:0;}
+.onb-task-t{font-size:calc(13px*var(--tx,1));font-weight:800;color:var(--t1);line-height:1.2;}
+.onb-task-s{margin-top:2px;font-size:calc(12px*var(--tx,1));line-height:1.35;color:var(--t3);}
+.onb-task-go{flex:0 0 auto;padding:8px 12px;min-height:38px;border-radius:10px;border:1px solid var(--b2);
+  background:var(--bg4);color:var(--t1);font-size:calc(12px*var(--tx,1));font-weight:800;cursor:pointer;white-space:nowrap;}
+.onb-task-done{flex:0 0 auto;font-size:calc(12px*var(--tx,1));font-weight:800;color:var(--fin);white-space:nowrap;}
+.onb-task.done{background:var(--finbg);border-color:color-mix(in srgb,var(--fin) 30%,transparent);}
+.onb-task.done .onb-task-ic{background:color-mix(in srgb,var(--fin) 20%,transparent);color:var(--fin);}
+/* Pictures of the real thing, drawn from the app's own tokens rather than
+   screenshots that go stale the first time anything moves. */
+.onb-art{width:100%;max-width:340px;margin-bottom:20px;}
+.oa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 12px;}
+.oa-card{display:flex;flex-direction:column;gap:6px;}
+.oa-poster{position:relative;display:block;height:var(--h,58px);border-radius:10px;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--oc) 34%,var(--bg4)),var(--bg4));}
+.oa-badge{position:absolute;left:6px;top:6px;width:6px;height:6px;border-radius:50%;}
+.oa-badge.w{background:var(--wat);} .oa-badge.f{background:var(--fin);} .oa-badge.p{background:var(--pln);}
+.oa-line{display:block;height:6px;border-radius:99px;background:var(--bg5);width:78%;}
+/* Drawn like the real card's bar: a flat two-pixel line, not a rounded gradient pill. */
+.oa-bar{display:block;height:2px;border-radius:0;background:var(--bg5);overflow:hidden;}
+.oa-bar i{display:block;height:100%;background:var(--a);}
+.oa-bar.big{height:2px;margin-top:8px;}
+.oa-time .oa-row{display:flex;gap:12px;align-items:flex-start;}
+.oa-time .oa-poster{width:52px;flex:0 0 auto;}
+.oa-meta{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;}
+/* A block inside a flex column with align-items:flex-start shrinks to its
+   content, and this one has none — the progress bar was rendering at zero width
+   and reading as absent. It stretches. */
+.oa-meta .oa-bar{align-self:stretch;}
+.oa-title{display:block;height:9px;border-radius:99px;background:var(--bg5);width:80%;margin-bottom:8px;}
+.oa-pill{display:inline-block;padding:4px 8px;border-radius:99px;font-size:calc(12px*var(--tx,1));font-weight:800;
+  color:var(--a2);background:var(--ag);border:1px solid color-mix(in srgb,var(--a) 34%,transparent);}
+.oa-sub{margin-top:8px;font-size:calc(12px*var(--tx,1));color:var(--t3);}
+.oa-rec{display:flex;flex-direction:column;gap:8px;text-align:left;}
+.oa-msg{display:block;padding:12px 12px;border-radius:14px;font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);
+  background:var(--bg2);border:1px solid var(--b1);}
+.oa-msg b{color:var(--t1);font-weight:800;}
+.oa-msg em{display:block;margin-top:4px;color:var(--t3);font-style:italic;}
+.oa-msg.you{background:var(--ag);border-color:color-mix(in srgb,var(--a) 26%,transparent);margin-left:20px;}
+/* Its opposite number carried the class and no rule, so only one side of the
+   exchange leaned. Two bubbles that both sit flush read as a list; two that lean
+   away from each other read as a conversation, which is the entire point of the
+   picture. */
+.oa-msg.them{margin-right:20px;}
+@media (max-height:680px){
+  .onb-art{margin-bottom:12px;} .onb-card.wide{padding-top:56px;}
+  .onb-task{padding:8px 12px;} .onb-task-s{display:none;}
+}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:80;max-height:90dvh;overflow-y:auto;overflow-x:hidden;
+  background:var(--bg2);border-radius:26px 26px 0 0;border-top:1px solid var(--b3);
+  padding:10px 22px calc(var(--safe-b) + 24px);
+  box-shadow:0 -20px 60px rgba(0,0,0,0.5);
+  transform:translateY(calc(100% + 100px));transition:transform var(--dur-sheet) cubic-bezier(.2,1,.28,1);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .sheet.on{background:color-mix(in srgb,var(--bg2) 82%,transparent);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);}
+}
+.sheet.on{transform:translateY(0);}
+.sheet-handle{width:40px;height:5px;border-radius:99px;background:var(--b3);margin:8px auto 12px;
+  position:relative;touch-action:none;cursor:grab;}
+/* The grip is 5px tall and the finger is not. The reach is 44px; nothing moves. */
+.sheet-handle::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:120px;height:44px;}
+.sheet-handle:active{cursor:grabbing;}
+/* While the finger is down the sheet IS the finger: no transition, or it trails. */
+.sheet.dragging{transition:none;}
+.sheet-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.sheet-title{font-size:calc(21px*var(--tx,1));font-weight:800;letter-spacing:-.02em;}
+/* The way out of every sheet in the app, and it was a 27px tap target — the
+   thing you reach for in a hurry, sized like a footnote. The label is the same
+   size; the padding is what grew, pulled back with a negative margin so the
+   header's layout does not move. */
+.sheet-cancel{font-size:calc(13px*var(--tx,1));font-weight:700;color:var(--t2);padding:11px 10px;margin:-11px -10px -11px 0;
+  min-height:40px;display:inline-flex;align-items:center;border-radius:10px;}
+.sheet-cancel:active{background:var(--b1);}
+
+/* ── DETAIL SHEET ── */
+.dt-top{display:flex;gap:16px;margin-bottom:16px;}
+/* per-title banner header behind the cover+title. Bleeds to the sheet padding edges; scrim fades into the sheet bg so title/meta stay legible. */
+.dt-top.has-banner{position:relative;padding-top:82px;z-index:0;}
+.dt-banner{position:absolute;top:-10px;left:-22px;right:-22px;height:150px;overflow:hidden;z-index:0;}
+.dt-banner-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;}
+.dt-banner-scrim{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,0.12) 0%,rgba(0,0,0,0.42) 46%,color-mix(in srgb,var(--bg2) 94%,transparent) 100%);}
+/* Scoped to the full-screen sheet, which is the only place a .dt-banner is ever
+   built — the 150px rule above it is the pre-fullscreen fallback the id-specific
+   block below overrides, not a second banner somewhere. Keeping the animation on
+   the id means an element matching that fallback can never start one by accident. */
+#detailSheet .dt-banner .hero-grade{animation:heroLight 34s ease-in-out infinite alternate;}
+@media(prefers-reduced-motion:reduce){#detailSheet .dt-banner .hero-grade{animation:none;}}
+/* Cinematic full-screen title page (id-specific: overrides the bottom-sheet + landscape-modal .sheet styles in every orientation) */
+#detailSheet{position:fixed;inset:0;width:auto;height:100dvh;max-height:none;border:none;border-radius:0;opacity:1;box-shadow:none;padding:0;background:var(--bg2);transform:translateY(100%);transition:transform var(--dur-sheet) cubic-bezier(.2,1,.28,1);}
+#detailSheet.on{transform:translateY(0);opacity:1;}
+#detailSheet .sheet-handle{display:none;}
+#detailBody{padding:0 22px calc(var(--safe-b) + 46px);}
+#detailSheet .dt-banner{top:0;left:-22px;right:-22px;height:min(48vh,360px);will-change:transform;}
+#detailSheet .dt-banner-scrim{background:linear-gradient(to bottom,rgba(0,0,0,.10) 0%,rgba(0,0,0,.32) 42%,color-mix(in srgb,var(--bg2) 97%,transparent) 100%);}
+@media (orientation:portrait) and (max-width:759px){
+  /* A cover is composed with the subject high in it, and this frame keeps about
+     three quarters of its height, so what it loses comes off the bottom rather
+     than the face. The top half stays clear of the scrim: the art is the reason
+     the header is this tall. */
+  #detailSheet .dt-banner .dt-banner-img{object-position:center 16%;}
+  #detailSheet .dt-banner-scrim{background:linear-gradient(to bottom,
+    rgba(0,0,0,0) 0%,rgba(0,0,0,.06) 40%,rgba(0,0,0,.34) 64%,
+    color-mix(in srgb,var(--bg2) 80%,transparent) 86%,
+    color-mix(in srgb,var(--bg2) 99%,transparent) 100%);}
+}
+#detailSheet .dt-top.has-banner{padding-top:calc(min(48vh,360px) - 92px);}
+#detailSheet .dt-top:not(.has-banner){padding-top:calc(var(--safe-t) + 62px);}
+.dt-back{position:fixed;top:calc(var(--safe-t) + 12px);left:14px;z-index:5;width:40px;height:40px;border-radius:14px;background:rgba(0,0,0,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);color:#fff;display:none;align-items:center;justify-content:center;}
+#detailSheet.on .dt-back{display:flex;}
+.dt-back:active{transform:scale(.92);}
+.dt-back .ico{width:20px;height:20px;}
+/* Password lock screen */
+.lockscreen{position:fixed;inset:0;z-index:200;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px;}
+.lockscreen.on{display:flex;}
+.lock-card{width:100%;max-width:340px;text-align:center;}
+.lock-emoji{font-size:calc(46px*var(--tx,1));margin-bottom:12px;}
+.lock-ico{width:64px;height:64px;margin:0 auto 16px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:var(--a);color:var(--aFg);}
+.lock-ico svg{width:30px;height:30px;stroke-width:2;}
+.lock-title{font-size:calc(21px*var(--tx,1));font-weight:800;letter-spacing:-.02em;margin-bottom:6px;color:var(--t1);}
+.lock-sub{font-size:calc(13px*var(--tx,1));color:var(--t2);margin-bottom:20px;}
+.join-trailer{margin:0 0 16px;text-align:center;}
+.join-trailer video{display:block;margin:0 auto 8px;width:auto;max-width:100%;max-height:38vh;aspect-ratio:390/844;border-radius:14px;background:var(--bg3);box-shadow:var(--elev-float);}
+.lock-in{width:100%;padding:12px 16px;border-radius:14px;border:1px solid var(--b2);background:var(--bg2);color:var(--t1);font-size:calc(17px*var(--tx,1));text-align:center;outline:none;box-sizing:border-box;}
+.lock-in+.lock-in,#joinFields .lock-in{margin-top:8px;}
+.join-hint{font-size:calc(12px*var(--tx,1));color:var(--t3);margin:6px 2px 0;}
+/* Admin on-screen card — themed, floats above the nav, dismissible */
+/* Under the sheet overlay (70), not over it: an announcement that floats across an open sheet
+   covers the rows the person is reading. */
+.admin-card{position:fixed;left:12px;right:12px;bottom:84px;z-index:65;max-width:520px;margin:0 auto;background:var(--bg2);border:1px solid var(--b2);border-radius:18px;padding:16px 16px 16px;box-shadow:var(--elev-overlay);}
+.admin-card-t{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;color:var(--t1);padding-right:24px;}
+.admin-card-b{font-size:calc(13px*var(--tx,1));color:var(--t2);margin-top:6px;line-height:1.5;}
+.admin-card-cta{margin-top:12px;width:100%;padding:12px;border:none;border-radius:10px;background:var(--a);color:var(--aFg);font-family:var(--fd);font-weight:800;font-size:calc(15px*var(--tx,1));cursor:pointer;}
+.admin-card-cta:active{transform:scale(.98);}
+.admin-card-x{position:absolute;top:9px;right:9px;width:28px;height:28px;border:none;border-radius:10px;background:var(--bg3);color:var(--t2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.admin-card-x svg{width:15px;height:15px;}
+.msg-tgt-seg{display:flex;gap:6px;}
+.msg-tgt{flex:1;padding:8px 6px;border:1px solid var(--b2);border-radius:10px;background:var(--bg3);color:var(--t2);font-family:var(--fd);font-weight:700;font-size:calc(13px*var(--tx,1));cursor:pointer;transition:transform var(--dur-press);}
+.msg-tgt:active{transform:scale(.97);}
+.msg-tgt.on{background:var(--a);color:var(--aFg);border-color:transparent;}
+.lock-in:focus{border-color:var(--a);box-shadow:0 0 0 3px var(--ag);}
+.lock-btn{width:100%;margin-top:12px;padding:12px;border-radius:14px;border:none;background:var(--a);color:var(--aFg);font-weight:800;font-size:calc(15px*var(--tx,1));cursor:pointer;}
+.lock-btn:active{transform:scale(.97);}
+.lock-err{color:#ff6b6b;font-size:calc(13px*var(--tx,1));font-weight:600;min-height:18px;margin-top:12px;}
+.lock-card.shake{animation:lshake .4s;}
+@keyframes lshake{10%,90%{transform:translateX(-2px);}20%,80%{transform:translateX(4px);}30%,50%,70%{transform:translateX(-8px);}40%,60%{transform:translateX(8px);}}
+.lock-alt{display:inline-flex;align-items:center;justify-content:center;margin-top:12px;padding:12px 12px;min-height:40px;
+  color:var(--t2);font-size:calc(13px*var(--tx,1));font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;border-radius:10px;}
+.lock-alt:active{opacity:.6;background:var(--b1);}
+/* A link inside a sentence keeps the sentence's line height, so it cannot be
+   grown like a button — the padding reaches past the text without moving it. */
+.inline-link{color:var(--a2);cursor:pointer;padding:6px 2px;margin:-6px -2px;text-decoration:underline;text-underline-offset:2px;}
+.lock-alt:active{opacity:.6;}
+.lock-btn2{width:100%;margin-top:8px;padding:12px;border-radius:14px;border:1px solid var(--b2);background:transparent;color:var(--t2);font-weight:700;font-size:calc(15px*var(--tx,1));cursor:pointer;}
+.rec-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:calc(21px*var(--tx,1));font-weight:800;letter-spacing:.06em;color:var(--t1);background:var(--bg3);border:1px solid var(--b2);border-radius:14px;padding:16px 12px;margin-bottom:16px;word-break:break-all;line-height:1.5;}
+.dt-top.has-banner .dt-cover-wrap,.dt-top.has-banner .dt-info{position:relative;z-index:1;}
+.dt-top.has-banner .dt-title{text-shadow:0 2px 12px rgba(0,0,0,0.55);}
+/* The poster is a progress medallion now: it owns a stacking context so the fill
+   clips to its corners. */
+.dt-cover-wrap{position:relative;width:110px;height:156px;flex-shrink:0;border-radius:18px;overflow:hidden;box-shadow:var(--elev-float);}
+.dt-cover{width:100%;height:100%;border-radius:18px;object-fit:cover;background:var(--bg4);border:1px solid var(--b2);display:block;}
+/* The waterline: a wash of this title's own accent rising from the bottom of the
+   artwork to how far in you are, with a bright edge where it stops. The height
+   comes from the same prog() the bar uses, so the two can never disagree. */
+.dt-level{
+  position:absolute;left:0;right:0;bottom:0;pointer-events:none;
+  /* The line is the information. The wash under it was tinting half the cover in
+     the theme's accent, which is exactly the "true colours aren't shown" problem
+     — so it drops to a hint, and the edge does the work. */
+  background:linear-gradient(to top,color-mix(in srgb,var(--a) 20%,transparent),transparent 62%);
+  border-top:2px solid var(--a2);
+  box-shadow:0 -6px 16px -8px var(--glow);
+  transition:height .55s cubic-bezier(.32,.72,.28,1);
+}
+/* Finished: there is no waterline left to draw. */
+.dt-level.full{border-top-color:transparent;}
+.dt-cover-ph{width:100%;height:100%;border-radius:18px;background:var(--bg4);border:1px solid var(--b2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:calc(34px*var(--tx,1));font-weight:800;color:var(--t3);}
+/* The facts used to live in this column too — beside a 110px poster inside a
+   sheet, that leaves about 220px on a phone. Long titles wrapped to three lines,
+   the runtime pill wrapped to two and changed width from title to title, and
+   .dt-fav's margin-top:auto pushed the button to the bottom of a column whose
+   height depended on the poster, so the gap above it moved every time. That was
+   the "squished" and the "inconsistent" in one. They live in .dt-strip now, at
+   full sheet width, and the column holds the title alone. */
+.dt-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px;}
+/* The facts, as a column of label/value pairs. Pills of different widths made
+   the same fact land somewhere different on every show; a label column does not
+   move. Tabular figures so the numbers line up down the page. */
+/* Quieter. These are reference facts you glance at, not the point of the screen
+   — a bordered panel in display type gave them the same weight as the thing you
+   came here to press. Now: no box, no display face, just an aligned list. */
+.dt-facts{
+  display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:baseline;
+  margin:4px 0 16px;
+}
+.dt-fk{
+  font-size:calc(12px*var(--tx,1));font-weight:600;letter-spacing:0;
+  color:var(--t3);white-space:nowrap;
+}
+.dt-fv{
+  font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t2);
+  font-variant-numeric:tabular-nums;min-width:0;
+}
+.dt-fv b{font-weight:700;color:var(--t1);}
+.dt-fv em{font-style:normal;color:var(--t3);}
+
+/* Everything you press, in one panel, low enough to reach. Scattered across the
+   sheet these read as unrelated controls; grouped, they read as the thing you
+   came here to do. */
+.dt-deck{
+  margin:0 0 16px;padding:16px;border-radius:18px;
+  background:color-mix(in srgb,var(--bg2) 82%,transparent);
+  border:1px solid var(--bn2);
+  box-shadow:var(--elev-overlay);
+}
+.dt-deck .dt-watch{margin-top:0;}
+.dt-deck .prog-row{margin:12px 0 0;}
+.dt-deck .dt-status{margin-top:12px;}
+.dt-deck .dt-fav{margin-top:12px;width:100%;justify-content:center;height:38px;
+  display:inline-flex;align-items:center;gap:8px;border-radius:14px;font-size:calc(12px*var(--tx,1));font-weight:700;}
+.dt-title{font-size:calc(21px*var(--tx,1));font-weight:800;letter-spacing:-.02em;line-height:1.2;text-wrap:balance;}
+.dt-meta{font-size:calc(12px*var(--tx,1));color:var(--t2);font-weight:600;margin-top:6px;line-height:1.5;}
+/* This lived in the fact strip for a while and borrowed its shape from it. When
+   the strip went, so did the padding, the radius and the height — leaving a
+   button with a border and nothing else. It owns its shape now. */
+.dt-fav{
+  align-self:flex-start;margin-top:8px;
+  display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;
+  border-radius:99px;font-size:calc(13px*var(--tx,1));font-weight:700;line-height:1;white-space:nowrap;
+  background:var(--bg4);border:1px solid var(--b2);color:var(--t2);cursor:pointer;
+  transition:background-color var(--dur-move),color var(--dur-move),border-color var(--dur-move),transform var(--dur-press);
+}
+.dt-fav:active{transform:scale(.96);}
+.dt-fav .ico{width:14px;height:14px;}
+/* Under the episode list. It was a raw bar butted straight against its own
+   caption at full width — no room, no restraint, and brighter than the artwork
+   above it. It reads as a footer to the list now: inset, quieter, with the
+   count beside it rather than crushed underneath. */
+.dt-epbar{display:flex;align-items:center;gap:12px;margin:12px 0 4px;}
+.dt-epbar .pbar{flex:1;height:4px;background:rgba(255,255,255,.10);}
+.dt-epbar .pfill{background:color-mix(in srgb,var(--a) 80%,transparent);}
+.dt-epbar span{flex:none;font-size:calc(12px*var(--tx,1));font-weight:700;color:var(--t3);font-variant-numeric:tabular-nums;}
+
+.dt-fav.on{background:var(--ag);border-color:var(--a);color:var(--a2);}
+.dt-label{font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t3);margin:16px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;row-gap:6px;min-width:0;}
+.dt-label>*{min-width:0;}
+.dt-label::after{content:'';flex:1;height:1px;background:var(--bn2);}
+.dt-status{display:flex;gap:6px;}
+.dpick{flex:1;padding:8px 0;border-radius:10px;font-size:calc(12px*var(--tx,1));font-weight:800;background:var(--bg4);border:1px solid var(--b2);color:var(--t3);transition:background-color var(--dur-press),border-color var(--dur-press),color var(--dur-press);}
+.dpick.on-plan{background:var(--plnbg);border-color:var(--pln);color:var(--pln);}
+.dpick.on-watching{background:var(--watbg);border-color:var(--wat);color:var(--wat);}
+.dpick.on-finished{background:var(--finbg);border-color:var(--fin);color:var(--fin);}
+.dpick.on-dropped{background:var(--drpbg);border-color:var(--drp);color:var(--drp);}
+.prog-row{display:flex;align-items:center;gap:12px;margin:0 0 16px;}
+.prog-btn{width:46px;height:46px;border-radius:14px;background:var(--bg4);border:1px solid var(--b2);font-size:calc(21px*var(--tx,1));font-weight:800;color:var(--t1);display:flex;align-items:center;justify-content:center;transition:transform var(--dur-press),background var(--dur-press),border-color var(--dur-press);}
+.prog-btn:active{background:var(--ag);border-color:var(--a);transform:scale(0.92);}
+/* Holding a stepper must not select the label or open a long-press menu. */
+.prog-btn{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+.prog-mid{flex:1;text-align:center;font-variant-numeric:tabular-nums;}
+.prog-num{font-size:calc(17px*var(--tx,1));font-weight:800;}
+/* A nudge in the direction you pressed. Short enough that holding the button
+   reads as a counter running, not as forty animations fighting. */
+@keyframes tickUp{from{transform:translateY(24%);opacity:.45;}to{transform:none;opacity:1;}}
+@keyframes tickDn{from{transform:translateY(-24%);opacity:.45;}to{transform:none;opacity:1;}}
+.prog-num{display:inline-block;will-change:transform;}
+.prog-num.tick-up{animation:tickUp .15s cubic-bezier(.2,1,.3,1);}
+.prog-num.tick-dn{animation:tickDn .15s cubic-bezier(.2,1,.3,1);}
+/* Finished: one sweep of light up the poster, the same direction the waterline
+   has been rising all along. */
+@keyframes doneSweep{
+  0%{opacity:0;transform:translateY(45%);}
+  30%{opacity:1;}
+  100%{opacity:0;transform:translateY(-115%);}
+}
+.dt-cover-wrap{position:relative;}
+.dt-cover-wrap.just-done::after{
+  content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;z-index:2;
+  background:linear-gradient(to top,transparent 0%,color-mix(in srgb,var(--a2) 42%,transparent) 45%,transparent 100%);
+  animation:doneSweep .95s cubic-bezier(.3,.9,.4,1);
+}
+@media (prefers-reduced-motion:reduce){
+  .prog-num.tick-up,.prog-num.tick-dn{animation:none;}
+  .dt-cover-wrap.just-done::after{animation:none;opacity:0;}
+}
+.prog-num span{color:var(--t3);font-weight:700;font-size:calc(13px*var(--tx,1));}
+.prog-row .pbar{height:5px;margin-top:8px;}
+/* Ten numbers, not five stars. They fill left-to-right like a scale rather than
+   sitting as ten separate choices, and the one you picked is the solid one — so
+   a glance reads "seven" without counting anything. */
+/* The number leads and the control follows it: what you rated it is the thing
+   worth reading, and the slider is only how you change it. */
+.rate-row{display:flex;align-items:baseline;gap:6px;margin:2px 0 6px;}
+.rate-out.none{color:var(--t3);font-weight:600;}
+.rate-out{font-family:var(--fd);font-size:calc(34px*var(--tx,1));font-weight:800;letter-spacing:-.02em;
+  color:var(--a2);font-variant-numeric:tabular-nums;line-height:1;}
+.rate-max{font-size:calc(13px*var(--tx,1));color:var(--t3);}
+.rate-clear{margin-left:auto;font-size:calc(12px*var(--tx,1));font-weight:700;color:var(--t3);
+  background:var(--bg3);border:1px solid var(--b2);border-radius:99px;padding:6px 12px;}
+.rate-clear:active{transform:scale(.96);}
+.rate-range{width:100%;-webkit-appearance:none;appearance:none;height:26px;background:transparent;}
+.rate-range::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:var(--bg4);border:1px solid var(--b2);}
+.rate-range::-moz-range-track{height:6px;border-radius:99px;background:var(--bg4);border:1px solid var(--b2);}
+.rate-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:26px;margin-top:-11px;
+  border-radius:99px;background:var(--a);border:2px solid var(--bg);box-shadow:0 4px 14px -4px var(--glow);}
+.rate-range::-moz-range-thumb{width:26px;height:26px;border:2px solid var(--bg);border-radius:99px;background:var(--a);}
+.rate-range:focus-visible{outline:2px solid var(--a2);outline-offset:4px;border-radius:99px;}
+.rate-ends{display:flex;justify-content:space-between;font-size:calc(12px*var(--tx,1));color:var(--t3);margin-top:-2px;}
+.rate-was{margin-top:8px;}
+.stat-of{font-size:calc(15px*var(--tx,1));color:var(--t3);margin-left:1px;}
+.stars{display:flex;gap:8px;justify-content:center;}
+.star{font-size:calc(27px*var(--tx,1));color:var(--t3);transition:transform var(--dur-press);}
+.star.on{color:#f5c518;text-shadow:0 0 12px rgba(245,197,24,0.35);}
+.star:active{transform:scale(1.25);}
+.chips{display:flex;flex-wrap:wrap;gap:6px;}
+/* A genre is a label, not a control: nothing happens when you tap it. An outlined
+   pill is how this app draws things you press, so these are flat tags instead. */
+.chip{font-size:calc(12px*var(--tx,1));font-weight:600;padding:4px 8px;border-radius:6px;background:var(--bg3);color:var(--t2);}

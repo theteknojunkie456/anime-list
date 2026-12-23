@@ -1,0 +1,1016 @@
+:root{
+  /* The lit edge every Retro-mode bevel, hairline, caption and cursor mixes
+     from. It defaults to whatever accent the current theme carries, which is what
+     lets the mode sit on ANY theme instead of dragging one palette along. */
+  --edge:var(--a);
+  /* The other colour on a card. Retro lights every cover from two directions —
+     a lit lip up-left and a hard offset down-right — and those are two different
+     colours, so they are two different tokens. Both default to the theme's
+     accent; either can be pinned. */
+  --edge2:var(--a);
+  /* How far the fanned cards tuck under each other. The row already sets its own
+     10px gap, so this is subtracted from that: at 30 the cards overlapped by 20px
+     and read as crowded rather than stacked, and on touch the pair left 2px
+     between covers, which is just cramped. 18 leaves a light overlap where
+     hovering can pull a card clear, and touch gets the plain gap back. */
+  --fan:18px;
+  /* The violet wash at the top of every screen. It used to be baked into
+     .ambient as a literal rgba, so no setting could reach it — "Glow off" left it
+     burning and a black theme was never black. Now it is a colour like any other:
+     applyAmbient() blanks it when the glow is off. */
+  /* Was a violet. A fixed purple haze across the top of every screen is the
+     most recognisable thing a generated dark UI wears, and it tinted the
+     chrome of an app whose only real colour is supposed to come from the
+     artwork. It is a near-neutral slate now: present enough to stop the top of
+     the page being a flat void, not a colour anybody has to live with. */
+  --uv:#6b7280;
+  /* Neutral, not near-neutral. These five carried a blue cast (#0a0a0c is bluer
+     than it is dark) which, under the violet wash above, made "black" read as
+     lit. Grey is grey now; the colour on screen comes from the accent and the
+     artwork, which is where colour was supposed to come from. */
+  /* Ink, with the faintest blue in it. Dead neutral greys read as a switched
+     off screen; a degree or two of cool makes the same darkness read as a
+     surface that is deliberately dark, and gives warm artwork something to sit
+     against. Five steps, each separable without a border doing the work. */
+  --bg:#0b0b0d;--bg2:#121215;--bg3:#17171b;--bg4:#1e1e23;--bg5:#26262c;
+  --b1:rgba(255,255,255,0.05);--b2:rgba(255,255,255,0.09);--b3:rgba(255,255,255,0.16);
+  /* Text ramp: three tiers that are all WCAG AA (≥4.5:1) on every surface they
+     land on, and still visibly distinct from each other (t1→t2→t3 step ~1.8×).
+     The old ramp failed both: t2 hit 3.9:1 on bg5 and t3 was 2.0:1 on bg —
+     effectively invisible. Nudging t3 alone to 4.5 collapsed it into t2, so the
+     whole ramp is rebuilt rather than patched. */
+  /* Measured on every surface in the ramp: worst case is t3 on bg5 at 4.55,
+     so even the dimmest label on the lightest panel clears AA. */
+  --t1:#edeef0;--t2:#b4b6bd;--t3:#8b8d96;
+  /* Accent darkened just enough (4.2:1 → 4.5:1) that white button text passes AA.
+     ~3% darker: the coral reads the same, the labels are legible. */
+  /* THE ACCENT. It was an alarm red, and it was doing decoration as well as
+     action: the chip, the rule, the dot, the play button, the waiting count and
+     the confirm button were all the same shout. Red is the colour for "you are
+     about to lose something", and when everything is red nothing is.
+
+     Jade reads calm, sits cool against artwork that is overwhelmingly warm, and
+     collides with none of the status colours. Measured: 7.95 as text on the
+     ground, and white on it fails at 2.48 — so the label on a filled button is
+     a deep teal-black, which is also simply better looking than white on teal. */
+  --aFg:#05201b;   /* foreground for text sitting ON --a; never white on this one */
+  --a:#2fb8a0;--a2:#56d6bd;--ag:rgba(47,184,160,0.13);--glow:rgba(47,184,160,0.16);
+  /* Display face carries titles; body face carries everything else. Splitting the
+     two is what gives type a voice — one family at one weight range is what makes
+     a UI read as generic. */
+  --fd:'Bricolage Grotesque','Manrope',-apple-system,sans-serif;
+  --fb:'Manrope',-apple-system,sans-serif;
+  /* Japanese titles. Hiragino ships with macOS and iOS — the only platforms
+     this app has — so the native name costs no bytes and no FOUT. */
+  --fjp:'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic Medium','Noto Sans JP',var(--fb);
+  /* Four states, pulled back from full saturation. They are labels on a card,
+     not signals in a cockpit, and at full strength four vivid hues in one grid
+     argue with the artwork and with each other. All four still clear AA. */
+  --fin:#54c08a;--finbg:rgba(84,192,138,0.11);
+  --wat:#d9a441;--watbg:rgba(217,164,65,0.11);
+  --pln:#6f9fe0;--plnbg:rgba(111,159,224,0.11);
+  --drp:#8e9099;--drpbg:rgba(142,144,153,0.13);
+  /* The top of every screen used to sit under a maroon fog — a near-black with
+     the accent mixed into it, which stained the search field, the filters and
+     the header of every page in the app. The wash is neutral now and barely
+     there; the colour at the top of the page comes from the artwork behind it,
+     which is what --amb was always for. */
+  --topgrad:linear-gradient(180deg,#131318 0%,#0b0b0d 100%);
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+  /* THE RADIUS SCALE. There were 23 distinct corner values in this file — 12,
+     13, 14 and 15 all doing the same job in different places. A 1px difference
+     is too small to read as a decision and just large enough to make everything
+     feel slightly misaligned. Five steps, each far enough from the next to be a
+     choice: 6 tags and poster art · 10 controls and wide art · 14 cards · 18
+     panels · 22/26 sheets and bars · 99 pills. Add to the scale, don't add
+     between it. */
+  --r:14px;--r2:10px;
+  /* neutral, theme-independent hairlines + soft depth (kept out of the per-theme accent tint) */
+  --bn:rgba(255,255,255,0.09);--bn2:rgba(255,255,255,0.055);
+  /* The elevation scale. DESIGN.md names three levels and the code had them as copy-pasted
+     literals -- the overlay one at three different alphas (.72/.75/.8), which is near-identical
+     shadows doing the work of one. --elev1 stays: it is a fourth, much subtler hairline used on
+     inputs and tiles. --elev2 was referenced nowhere and is gone. */
+  --elev1:0 1px 2px rgba(0,0,0,0.28);
+  --elev-raise:0 2px 8px -2px rgba(0,0,0,.45);
+  --elev-float:0 8px 24px -8px rgba(0,0,0,.6);
+  --elev-overlay:0 20px 48px -18px rgba(0,0,0,.75);
+  /* Spacing: one scale, so edges in a column land on the same line. Inside a
+     control 8/12, between items in a group 8, between groups 16/24. */
+  --s1:2px;--s2:4px;--s3:6px;--s4:8px;--s5:12px;--s6:16px;--s7:20px;--s8:24px;--s9:32px;
+  /* Motion: press feedback, things that move or resize, sheets and pages. */
+  --dur-press:120ms;--dur-move:200ms;--dur-sheet:340ms;
+  --ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);
+}
+/* ── RETRO ──────────────────────────────────────────────────────────────────
+   Cyberpunk, not vintage. The first attempt used a dusty violet ground, which
+   is the mistake: neon does not read as neon against a lit background. It needs
+   near-black to sit on, and it needs TWO of them arguing with each other —
+   magenta and cyan, the sign-and-rain pair — where every other theme in here
+   has one accent and behaves itself.
+
+   The greys are pulled toward cyan rather than neutral, so even the quiet text
+   belongs to the same night. */
+
+[data-theme=naruto]{--bg:#0b0908;--bg2:#12100e;--bg3:#1a1715;--bg4:#221e1b;--bg5:#2b2622;--b1:rgba(255,178,120,0.06);--b2:rgba(255,178,120,0.12);--b3:rgba(255,178,120,0.20);--t1:#f6efe8;--t2:#bdb2a8;--t3:#978d84;--aFg:#ffffff;--a:#c8500b;--a2:#ff8c3a;--ag:rgba(200,80,11,0.15);--glow:rgba(200,80,11,0.26);--fin:#4ade80;--finbg:rgba(74,222,128,0.11);--wat:#4fc3f7;--watbg:rgba(79,195,247,0.11);--pln:#a78bfa;--plnbg:rgba(167,139,250,0.11);--topgrad:linear-gradient(180deg,#221004 0%,#0b0908 100%);}
+/* Acid. Near-black ground, one electric green, and greys pulled a few degrees
+   toward it. The accent is bright enough that text ON it has to be dark, and
+   the status colours stay their usual selves so finished/watching/plan still
+   read as themselves rather than three shades of the same green. */
+[data-theme=acid]{--bg:#07070a;--bg2:#0c0d11;--bg3:#131519;--bg4:#1b1e23;--bg5:#24282e;--b1:rgba(180,255,57,0.07);--b2:rgba(180,255,57,0.14);--b3:rgba(180,255,57,0.22);--t1:#f2f6ea;--t2:#b4bcac;--t3:#8a9284;--aFg:#0a0f02;--a:#b4ff39;--a2:#cdff7a;--ag:rgba(180,255,57,0.13);--glow:rgba(180,255,57,0.24);--fin:#4ade80;--finbg:rgba(74,222,128,0.11);--wat:#4fc3f7;--watbg:rgba(79,195,247,0.11);--pln:#a78bfa;--plnbg:rgba(167,139,250,0.11);--topgrad:linear-gradient(180deg,#121b05 0%,#07070a 100%);}
+[data-theme=sasuke]{--aFg:#ffffff;--bg:#06060d;--bg2:#0b0b18;--bg3:#101022;--bg4:#16162c;--bg5:#1c1c36;--b1:rgba(130,90,255,0.06);--b2:rgba(130,90,255,0.13);--b3:rgba(130,90,255,0.24);--t1:#e6e2f8;--t2:#ada9c9;--t3:#8581aa;--a:#7730e8;--a2:#a07af8;--ag:rgba(119,48,232,0.15);--glow:rgba(119,48,232,0.28);--fin:#4ecba8;--finbg:rgba(78,203,168,0.11);--wat:#c084fc;--watbg:rgba(192,132,252,0.11);--pln:#818cf8;--plnbg:rgba(129,140,248,0.11);--topgrad:linear-gradient(180deg,#0a0420 0%,#06060d 100%);}
+[data-theme=luffy]{--aFg:#ffffff;--bg:#060c16;--bg2:#0b1420;--bg3:#101c2c;--bg4:#152438;--bg5:#1a2c44;--b1:rgba(210,50,50,0.06);--b2:rgba(210,50,50,0.13);--b3:rgba(210,50,50,0.24);--t1:#eeeae4;--t2:#b4bec8;--t3:#7996ac;--a:#d03838;--a2:#ff6060;--ag:rgba(208,56,56,0.13);--glow:rgba(208,56,56,0.22);--fin:#4ecb82;--finbg:rgba(78,203,130,0.11);--wat:#f5c842;--watbg:rgba(245,200,66,0.11);--pln:#3b9eff;--plnbg:rgba(59,158,255,0.11);--topgrad:linear-gradient(180deg,#140608 0%,#060c16 100%);}
+/* Sanji, rebuilt from the reference: the wine suit is the accent and the ground
+   is plum-black to sit under it, where before this was a cool navy with a
+   mustard accent — the one colour in the picture that isn't really there.
+   Second pass, after "needs more yellow": the blonde takes the accent and the
+   wine becomes the ground it sits against — which is the contrast the picture
+   actually has, a bright head of hair against a dark suit. Yellow now carries
+   every button, every active state and every progress bar, and the suit marks
+   Watching so both colours stay in play.
+   --aFg is near-black again (with a plum cast) because the accent is light.
+   Measured on every surface: worst body pair 8.48, dimmest label 4.99,
+   near-black on the accent 11.78, the wine status 5.31. */
+[data-theme=sanji]{--aFg:#1a0d14;--bg:#0d070b;--bg2:#170d14;--bg3:#20131b;--bg4:#2a1a24;--bg5:#35222e;--b1:rgba(240,201,46,0.07);--b2:rgba(240,201,46,0.15);--b3:rgba(240,201,46,0.28);--t1:#fbf3e4;--t2:#d3c0bc;--t3:#a89094;--a:#f0c92e;--a2:#ffdc5c;--ag:rgba(240,201,46,0.13);--glow:rgba(240,201,46,0.26);--fin:#5ed47a;--finbg:rgba(94,212,122,0.11);--wat:#e0568a;--watbg:rgba(224,86,138,0.13);--pln:#7aa6e0;--plnbg:rgba(122,166,224,0.11);--topgrad:linear-gradient(180deg,#3a0f24 0%,#0d070b 100%);}
+[data-theme=zoro]{--aFg:#140b06;--bg:#050e07;--bg2:#0a140c;--bg3:#0f1c12;--bg4:#142418;--bg5:#192c1e;--b1:rgba(38,158,64,0.07);--b2:rgba(38,158,64,0.14);--b3:rgba(38,158,64,0.26);--t1:#e6f4e8;--t2:#99c2a0;--t3:#579d65;--a:#26a040;--a2:#46c860;--ag:rgba(38,160,64,0.13);--glow:rgba(38,160,64,0.22);--fin:#4ecb82;--finbg:rgba(78,203,130,0.11);--wat:#e85050;--watbg:rgba(232,80,80,0.11);--pln:#5b9cf6;--plnbg:rgba(91,156,246,0.11);--topgrad:linear-gradient(180deg,#020e04 0%,#050e07 100%);}
+[data-theme=chopper]{--aFg:#140b06;--bg:#0c080f;--bg2:#150f1c;--bg3:#1c1428;--bg4:#231934;--bg5:#2a1e40;--b1:rgba(214,72,114,0.07);--b2:rgba(214,72,114,0.14);--b3:rgba(214,72,114,0.26);--t1:#fceef6;--t2:#d1a7c1;--t3:#ad7ba2;--a:#d84872;--a2:#f87098;--ag:rgba(216,72,114,0.13);--glow:rgba(216,72,114,0.24);--fin:#60d4a0;--finbg:rgba(96,212,160,0.11);--wat:#f5a040;--watbg:rgba(245,160,64,0.11);--pln:#7ab4f5;--plnbg:rgba(122,180,245,0.11);--topgrad:linear-gradient(180deg,#1a0610 0%,#0c080f 100%);}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overscroll-behavior-y:none;}
+/* THE PHONE LAYER.
+   user-scalable=no used to sit in the viewport tag, and it was there for one
+   reason: iOS zooms the page when you focus a field smaller than 16px and never
+   zooms back, so every tap into search left the layout cropped and adrift.
+   Forbidding zoom hid that and took pinch-to-zoom from anyone who needs it.
+   Sixteen pixels on a coarse pointer fixes the cause, so the ban is gone.
+   Only on a coarse pointer: the design's own sizes stand on a desktop. */
+html{-webkit-text-size-adjust:100%;}
+@media (pointer:coarse){
+  input,textarea,select{font-size:calc(16px*var(--tx,1));}
+}
+/* A tap that waits to see whether a second one is coming reads as lag even when
+   nothing is slow. This says these never double-tap-zoom, so the press lands at
+   once. */
+button,a,[role=button],.chip,.fchip,.src-chip{touch-action:manipulation;}
+body{
+  font-family:var(--fb);background:var(--bg);color:var(--t1);
+  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;
+}
+/* Titles speak in the display face. Everything used to be one family between 600
+   and 900 — when every element shouts, none of them is emphasised, which is a
+   large part of why the UI read as flat. */
+.hdr-title,.hero-title,.sv-title,.lock-title,.sheet-title,.dt-title,.row-title,
+.pick-t,.tut-h,.set-h,.bb-slide .hero-title,.rec-title{font-family:var(--fd);letter-spacing:-.02em;}
+input,textarea{user-select:text;-webkit-user-select:text;}
+/* Long-press on a card is this app's right-click. iOS answers a long press over
+   an image with its own Save Photo / Copy sheet, which fires first and swallows
+   the gesture — so the selection feature simply did not exist on a phone. Turn
+   the callout off everywhere a press means "select", and turn off the drag
+   ghost with it. */
+.pcard,.pcard *{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;}
+button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer;}
+/* Buttons got this and the fields next to them did not. A form control does not
+   inherit the page's font on its own, so every input, select and textarea that
+   had not remembered to say font-family:inherit itself was rendering in the
+   browser's Arial — including the password box on the lock screen, which is the
+   first thing anybody sees of this app. Most rules did remember; the ones that
+   forgot were invisible precisely because they looked like a normal text field.
+   A class that genuinely wants a different face still wins on specificity. */
+input,select,textarea{font-family:inherit;}
+img{-webkit-user-drag:none;}
+::-webkit-scrollbar{display:none;}
+::selection{background:var(--ag);color:var(--t1);}
+/* No radius here: it reshaped whatever was focused (a pill became a 10px box).
+   The outline follows the element's own corners. */
+:focus-visible{outline:2px solid var(--a2);outline-offset:2px;}
+button{transition:transform var(--dur-press) ease,background var(--dur-move) ease,border-color var(--dur-move) ease,color var(--dur-move) ease,opacity var(--dur-move) ease,box-shadow var(--dur-move) ease;}
+@media(hover:hover){
+  .hbtn:hover{background:var(--bg4);border-color:var(--b3);}
+  .pcard:hover{transform:translateY(-5px);}
+  .pcard:hover .pcard-img{box-shadow:var(--elev-float);border-color:var(--b3);}
+  .schip:hover,.nbtn:hover,.sort-row .schip:hover{color:var(--t1);}
+  .dact:hover,.spick:hover,.dpick:hover,.aitab:hover,.prog-btn:hover,.parse-btn:hover,.imp-all:hover{border-color:var(--b3);}
+  .submit-btn:hover,.autofill-btn:hover,.ai-run-btn:hover{filter:brightness(1.08);}
+  .hero:hover .hero-cta{transform:translateY(-1px);}
+  .cbtn:hover{filter:brightness(1.06);}
+}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:var(--dur-press)!important;}}
+
+/* ── SHELL ── */
+@property --amb{syntax:'<color>';inherits:true;initial-value:transparent;}
+/* The glow behind everything was a fixed pair of radials — the right idea, sat
+   perfectly still. One soft blob of the artwork's own colour now drifts across
+   it on a very long cycle, so the background reads as lit rather than painted.
+   Transform only: the gradient is rasterised once and moved on the GPU, so this
+   costs nothing per frame and never re-renders the blur. */
+.ambient::before{
+  content:'';position:absolute;left:-25%;top:-16%;width:150%;height:86%;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--amb) 24%,transparent),transparent 76%);
+  will-change:transform;animation:ambDrift 42s ease-in-out infinite alternate;
+}
+@keyframes ambDrift{
+  from{transform:translate3d(-4%,-2%,0) scale(1.02);}
+  to{transform:translate3d(6%,4%,0) scale(1.14);}
+}
+/* ── TWO PANES ──────────────────────────────────────────────────────────────
+   A bottom sheet is right on a phone: it comes from the thumb, it covers a
+   screen too small to show two things, and it goes away with a swipe. On a
+   1600px desktop the same gesture throws a curtain over a page with several
+   hundred pixels doing nothing on either side — and worse, it hides the list you
+   were choosing FROM at the exact moment you are comparing one title against it.
+   So above 1200px the detail is a column beside the list, not a sheet over it,
+   and the list stays live: keep clicking titles and the panel keeps up.
+
+   Only the detail sheet. Everything else modal — settings, theme, sources — is
+   genuinely a takeover and should stay one. */
+@media (min-width:1200px){
+  :root.two-pane #detailSheet{
+    top:0;bottom:0;left:auto;right:0;width:min(520px,42vw);max-height:none;
+    border-radius:0;border-top:0;border-left:1px solid var(--b3);
+    transform:translateX(100%);transition:transform var(--dur-sheet) cubic-bezier(.2,1,.28,1);
+    padding-top:calc(var(--safe-t) + 18px);
+    box-shadow:-24px 0 60px -24px rgba(0,0,0,.75);
+  }
+  :root.two-pane #detailSheet.on{transform:translateX(0);}
+  :root.two-pane #detailSheet .sheet-handle{display:none;}
+/* The sheet sets padding:0 so the banner can run edge to edge, which leaves the
+   LAST thing in it flush against the bottom of the screen — on a phone that is
+   the home indicator, and the closing paragraph read as cut off. A spacer gives
+   the end of the panel the same ground every other edge has, without giving the
+   banner a margin it must not have. */
+#detailSheet::after{content:'';display:block;height:calc(var(--safe-b) + 36px);}
+  /* The list gives up the width rather than sliding under the panel, so nothing
+     you were looking at is behind it. */
+  :root.two-pane #app{padding-right:min(520px,42vw);transition:padding-right var(--dur-sheet) cubic-bezier(.2,1,.28,1);}
+  :root.two-pane .nav{width:min(var(--measure,1180px),calc(100% - min(520px,42vw)));}
+  /* The backdrop is what makes a sheet modal. With the list still usable there
+     is nothing to dismiss, so it goes. */
+  :root.two-pane .overlay{opacity:0!important;pointer-events:none!important;}
+}
+
+/* ── RETRO, THE SHAPE OF IT ─────────────────────────────────────────────────
+   Squaring every corner is a signifier, not a design: it says "not rounded"
+   and stops there. The language this look is actually borrowing from is the
+   HUD — Deus Ex, 2077, every in-game panel — and its move is the NOTCH: a
+   corner cut off at 45°, as if the panel were milled rather than drawn. That is
+   ownable in a way that border-radius:0 never is.
+
+   The other half is restraint. Neon reads as neon because most of the frame is
+   dark and only one or two things are lit. The first attempt glowed everything
+   and misregistered every heading, which is how you get a costume instead of a
+   look. */
+/* The type. A pixel face is only crisp at the size it was drawn for and whole
+   multiples of it — VT323 is a terminal face drawn on a 16px grid, so it takes
+   the DISPLAY role
+   only (wordmark, section heads, card titles, readouts) and the body stays
+   Manrope. That is the pairing the game-UI writing all lands on: one expressive
+   face for the furniture, one plainly readable one for anything you actually
+   have to read. Setting the whole app in pixels is the mistake that makes a
+   retro skin unusable, and this app is mostly prose — titles, notes, times. */
+[data-retro]{
+  --fd:'VT323','Bricolage Grotesque',-apple-system,sans-serif;
+  --fb:'Pixelify Sans','Manrope',-apple-system,sans-serif;
+  /* The lit edge. Every bevel lip, hairline, caption, cursor and marching-ant in
+     this theme mixes from this ONE colour, so switching it repaints the whole
+     look rather than a handful of borders. Set on :root by setRetroEdge(). */
+  --edge:#22e8ff;
+}
+/* Every word in the app was a pixel font — titles, chips, nav, and also whole
+   paragraphs of explanation. Applied to everything, a treatment stops reading as
+   a treatment and starts reading as a constraint, and the part that suffers is
+   the part you actually READ rather than look at.
+   So: sentences only. Labels, titles, chips, counts, buttons and the nav keep
+   the pixels — they are furniture and they are short. Anything set as a
+   paragraph gets a face built for reading, which is most of what "overused" was
+   pointing at. */
+[data-retro] p,
+[data-retro] .ai-desc,
+[data-retro] .pt-hint,
+[data-retro] .nudge-t,
+[data-retro] .pcard-note,
+[data-retro] .pt-start-p{
+  font-family:'Manrope',-apple-system,sans-serif;
+}
+[data-retro]{
+  --notch:10px;
+  --cut:polygon(0 0,calc(100% - var(--notch)) 0,100% var(--notch),100% 100%,var(--notch) 100%,0 calc(100% - var(--notch)));
+}
+[data-retro] .pcard-img,[data-retro] .pcard-ph,
+[data-retro] .billboard{
+  border-radius:2px;clip-path:var(--cut);
+}
+/* A soft bloom under each card was the tell that this was a dark theme wearing a
+   costume: nothing in 1993 could blur. Every edge here is hard. The two offsets
+   are cyan up-left and magenta down-right, which is a hard drop shadow and a
+   split colour channel at the same time — one effect doing both jobs, and cheaper
+   than the blur it replaces because neither shadow has a radius. */
+[data-retro] .pcard-wrap{
+  filter:drop-shadow(3px 3px 0 color-mix(in srgb,var(--edge2) 42%,transparent)) drop-shadow(-2px -2px 0 color-mix(in srgb,var(--edge) 30%,transparent));
+}
+/* The artwork is sunk into the card the way an item sits in an inventory slot:
+   lit along the top-left lip, dark along the bottom-right. Two inset shadows, no
+   blur — that is the whole trick those interfaces used, and it still reads as
+   carved rather than drawn. Inset survives the corner cut; an outer shadow would
+   be clipped away by it. */
+[data-retro] .pcard-img,[data-retro] .pcard-ph{
+  box-shadow:
+    inset 2px 2px 0 0 color-mix(in srgb,var(--edge) 42%,transparent),
+    inset -2px -2px 0 0 rgba(0,0,0,.92),
+    inset 0 0 0 3px rgba(6,2,14,.55);
+}
+/* Covers used to keep their own colours, so a row of them fought the theme and
+   the list read as plain artwork in a dark app — the one screen the look never
+   reached. This drags every poster onto the same cyan-to-magenta floor while
+   leaving its LUMINANCE alone, so the picture is still the picture. Dial the
+   opacity, not the colours: .55 unifies, .3 is a hint, .8 is a duotone poster. */
+[data-retro] .pcard-wrap::before{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+  clip-path:var(--cut);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--edge) 62%,transparent) 0%,rgba(104,44,150,.40) 52%,color-mix(in srgb,var(--a) 62%,transparent) 100%);
+  mix-blend-mode:color;opacity:.42;
+}
+/* Every other place artwork appears. The look was written for .pcard and the app
+   has nine more surfaces that show a cover — the airing strip, the schedule, the
+   detail hero, the pickers — so the theme stopped at the edge of one component
+   and the rest of the screen stayed a modern dark app with a poster in it.
+   One list, one treatment.
+
+   saturate() is the whole reason a row of covers stops fighting the theme: those
+   references all live on a tight palette, and full-strength artwork is the one
+   thing on screen that refuses to. Turning it down lets the chrome lead without
+   touching the picture's brightness, so nothing becomes hard to recognise.
+   This is the number to tune: .6 sits back, .85 barely moves, .4 is severe. */
+[data-retro] .pcard-img,[data-retro] .rz-img,[data-retro] .pk-cover,
+[data-retro] .dt-cover,[data-retro] .sched-thumb,
+[data-retro] .pop-cover,[data-retro] .pick-img,
+[data-retro] .hero-bg-img,[data-retro] .rc-note-img{
+  /* Covers stay sharp. A mosaic filter samples an image; it does not draw one,
+     and what made sprites of this era good was authorship — a chosen palette, a
+     hard outline, a silhouette that reads small. Averaging 183 covers into blocks
+     produced detail-blind mush with none of that. The pixel craft lives in the
+     chrome instead, where it is actually authored: the type, the bevels, the
+     square keys, the readouts, the frames. The art stays art, and only sits back
+     a little so it joins the palette. */
+  /* No mosaic. Third attempt, third failure mode, and this one only appears on
+     the engine that matters: in WebKit an image carrying this filter paints
+     NOTHING — a blank rectangle where the cover should be. It looked correct in
+     every Chrome render because Blink resolves the filter fine, and this app is
+     used almost entirely on iPhones. Reproduced in a real WebKit build before
+     removing it, not inferred from a screenshot.
+     Covers keep only the desaturation that lets them sit in the palette. */
+  filter:saturate(.6) contrast(1.06);
+}
+/* The hero panel still sits back in the palette; only its image gets the blocks. */
+[data-retro] .billboard{filter:saturate(.72);}
+/* The carved lip, on those same surfaces. */
+[data-retro] .rz-img,[data-retro] .pk-cover,[data-retro] .dt-cover,
+[data-retro] .dt-cover-ph,[data-retro] .sched-thumb,[data-retro] .sched-thumb-ph,
+[data-retro] .pop-cover,[data-retro] .pick-img{
+  border-radius:2px;
+  box-shadow:
+    inset 2px 2px 0 0 color-mix(in srgb,var(--edge) 42%,transparent),
+    inset -2px -2px 0 0 rgba(0,0,0,.92);
+}
+/* Pointer devices only: the slot lights up as if the cursor were a torch. */
+@media (hover:hover){
+  [data-retro] .pcard:hover .pcard-img,[data-retro] .pcard:hover .pcard-ph{
+    box-shadow:
+      inset 2px 2px 0 0 color-mix(in srgb,var(--edge) 85%,transparent),
+      inset -2px -2px 0 0 rgba(0,0,0,.92),
+      inset 0 0 0 3px rgba(6,2,14,.55);
+  }
+  [data-retro] .pcard:hover .pcard-wrap::before{opacity:.34;}
+}
+[data-retro] .billboard{
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--edge) 22%,transparent),0 20px 60px -20px color-mix(in srgb,var(--a) 50%,transparent);
+}
+[data-retro] .rz-card{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--edge) 18%,transparent);}
+[data-retro] .pcard:active{transform:translateY(2px);}
+/* Scanlines, but faint. At full strength they fight the artwork instead of
+   sitting on it. */
+[data-retro] .pcard-wrap::after,[data-retro] .rz-card::before{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px);
+}
+/* The aberration is a signature, so it appears once: on the wordmark. Putting it
+   on every heading was the tell that it was a filter and not a decision.
+   Occasionally it slips, the way a tape does when the tracking drifts — rarely
+   enough that you are never sure you saw it. */
+[data-retro] .hdr-title{
+  text-shadow:-1.5px 0 color-mix(in srgb,var(--edge) 75%,transparent),1.5px 0 color-mix(in srgb,var(--a) 75%,transparent);
+  animation:vhsSlip 11s steps(1,end) infinite;
+}
+@keyframes vhsSlip{
+  0%,96.5%{transform:none;text-shadow:-1.5px 0 color-mix(in srgb,var(--edge) 75%,transparent),1.5px 0 color-mix(in srgb,var(--a) 75%,transparent);}
+  97%{transform:translateX(-2px) skewX(-6deg);text-shadow:-4px 0 color-mix(in srgb,var(--edge) 90%,transparent),4px 0 color-mix(in srgb,var(--a) 90%,transparent);}
+  97.6%{transform:translateX(3px);text-shadow:3px 0 color-mix(in srgb,var(--edge) 90%,transparent),-3px 0 color-mix(in srgb,var(--a) 90%,transparent);}
+  98.2%{transform:none;text-shadow:-1.5px 0 color-mix(in srgb,var(--edge) 75%,transparent),1.5px 0 color-mix(in srgb,var(--a) 75%,transparent);}
+}
+/* A tracking line crawls up the screen every few seconds — the artefact of a
+   tape being read, not an effect a browser skin would add. It sits above the
+   page and below every control, and it cannot be clicked. */
+[data-retro] .ambient::after{
+  content:'';position:fixed;left:0;right:0;height:78px;pointer-events:none;z-index:0;
+  background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--edge) 5.5%,transparent) 42%,rgba(255,255,255,.05) 50%,color-mix(in srgb,var(--a) 5%,transparent) 58%,transparent);
+  animation:vhsTrack 9s linear infinite;
+}
+@keyframes vhsTrack{
+  0%{transform:translateY(102vh);opacity:0;}
+  6%{opacity:1;}
+  70%{opacity:1;}
+  100%{transform:translateY(-90vh);opacity:0;}
+}
+/* Neither of these is worth making somebody motion-sick over. */
+@media(prefers-reduced-motion:reduce){
+  [data-retro] .hdr-title{animation:none;}
+  [data-retro] .ambient::after{display:none;}
+}
+/* THE FRIENDS / WATCH-PARTY HUB
+   A bottom sheet is right on a phone — it comes from the thumb and it covers a
+   screen too small to show two things. On a desktop the same sheet is a short
+   band pinned across the full width, so the content it holds (friends, party,
+   invites) gets a wide, shallow letterbox and reads as an afterthought. Above
+   900px it becomes what it actually is: a centred dialog, sized to its content
+   rather than to the width of the window.
+
+   Both show/hide states have to be redeclared, because the base .sheet animates
+   with translateY and a centred box needs translate(-50%,-50%) to stay centred —
+   inheriting one and overriding the other leaves it hanging off-centre. */
+@media (min-width:900px){
+  #hubSheet{
+    left:50%;right:auto;bottom:auto;top:50%;
+    width:min(760px,92vw);max-height:86dvh;
+    border-radius:18px;border:1px solid var(--b3);border-top:1px solid var(--b3);
+    box-shadow:var(--elev-overlay);
+    transform:translate(-50%,calc(-50% + 26px));
+  }
+  #hubSheet.on{transform:translate(-50%,-50%);}
+  #hubSheet .sheet-handle{display:none;}
+}
+/* The controls inside it were chips built for a dense settings list, which on a
+   phone is a target you have to aim at. 44px is the size a thumb actually hits. */
+@media (max-width:899px){
+  #hubSheet .src-chip,#hubSheet .fr-accept,#hubSheet .fr-x,#hubSheet .pk-btn{
+    min-height:44px;padding-left:16px;padding-right:16px;font-size:calc(15px*var(--tx,1));
+  }
+  #hubSheet .fr-x{min-width:44px;}
+}
+/* A recommendation reuses the title page's .dt-top / .dt-cover / .dt-info, but
+   without the .dt-cover-wrap that gives the cover its size there — so the cover
+   fell back to width:100%;height:100% and filled the sheet, squeezing the title
+   and the note into a clipped column a few characters wide. Here it is a
+   thumbnail beside the text, which is what the layout assumes. */
+/* PIXELATING PROGRESS
+   Doing every cover up front costs real time on a long list. Hiding that makes
+   the app feel broken; showing it makes it a wait, which people are fine with as
+   long as it ends and they can see it ending. Docked above the nav, out of the
+   way of the thumb, and it removes itself the moment it is done. */
+/* ARCHIVE */
+.ar-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bn2);cursor:pointer;}
+.ar-row img,.ar-ph{width:36px;height:51px;object-fit:cover;border-radius:6px;flex:none;background:var(--bg4);
+  display:flex;align-items:center;justify-content:center;font-family:var(--fd);color:var(--t3);}
+.ar-t{flex:1;min-width:0;font-size:calc(13px*var(--tx,1));color:var(--t1);}
+.ar-sub{font-size:calc(12px*var(--tx,1));color:var(--t3);margin-top:2px;}
+.ar-tick{width:22px;height:22px;border-radius:6px;border:1px solid var(--b2);flex:none;
+  display:flex;align-items:center;justify-content:center;color:var(--aFg);}
+.ar-row.on .ar-tick{background:var(--a);border-color:var(--a);}
+.ar-bar{display:flex;gap:8px;margin-top:12px;}
+/* NATURAL SELECTION */
+.ns-modes{display:flex;gap:6px;margin:2px 0 8px;}
+.ns-mode{flex:1;padding:8px;border-radius:10px;font-size:calc(12px*var(--tx,1));font-weight:800;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  background:var(--bg3);border:1px solid var(--bn2);color:var(--t3);}
+.ns-mode .ico{width:13px;height:13px;}
+.ns-mode.on{color:var(--t1);border-color:var(--a);background:var(--ag);}
+/* Half this list never matched a database, so half the cards had no cover — and
+   a card with no cover was just a paragraph with a button under it. Every card
+   gets art: the real poster, or a tinted plate with the title's initial and the
+   kind it is, so the two sides of a round always look like two things. */
+.ns-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--a) 26%,var(--bg4)) 0%,var(--bg4) 78%);color:var(--t3);}
+.ns-ph .ico{width:20px;height:20px;opacity:.5;}
+.ns-ph b{font-family:var(--fd);font-size:calc(26px*var(--tx,1));font-weight:800;line-height:1;color:color-mix(in srgb,var(--t1) 42%,transparent);}
+/* The facts were one grey run of middots that wrapped to three lines. Each is
+   its own chip now, with the icon for what it measures. */
+.ns-facts{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;}
+.ns-fact{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;
+  font-size:calc(10px*var(--tx,1));font-weight:700;line-height:1.35;background:var(--bg4);border:1px solid var(--bn2);color:var(--t3);}
+.ns-fact .ico{width:11px;height:11px;opacity:.8;flex:none;}
+.ns-fact.warn{color:var(--a2);background:var(--ag);border-color:color-mix(in srgb,var(--a) 30%,transparent);}
+.ns-card .ns-fact{font-size:calc(12px*var(--tx,1));padding:4px 8px;}
+.ns-card .ns-fact .ico{width:12px;height:12px;}
+/* Two side by side, even on a phone: the whole point is seeing them together,
+   so they stay in one row and the text shrinks rather than stacking. */
+.ns-vs{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch;}
+.ns-vs-card{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;
+  background:var(--bg3);border:1px solid var(--bn2);cursor:pointer;text-align:left;}
+.ns-vs-card:active{transform:scale(.98);}
+.ns-vs-art{position:relative;width:100%;height:clamp(120px,20vh,190px);display:block;background:var(--bg4);overflow:hidden;}
+.ns-vs-art img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;display:block;}
+.ns-vs-body{padding:8px 12px 12px;flex:1;display:flex;flex-direction:column;}
+.ns-vs-title{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:700;line-height:1.2;color:var(--t1);}
+/* Same height on both cards so the pair reads even, and a long one fades out at
+   the bottom instead of scrolling or stopping mid-sentence. */
+.ns-vs-syn{margin-top:8px;font-size:calc(12px*var(--tx,1));line-height:1.5;color:var(--t2);
+  height:clamp(72px,13vh,108px);overflow:hidden;
+  -webkit-mask-image:linear-gradient(180deg,#000 70%,transparent);mask-image:linear-gradient(180deg,#000 70%,transparent);}
+.ns-vs-pick{margin-top:auto;padding:8px;border-radius:10px;font-size:calc(12px*var(--tx,1));font-weight:800;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  background:var(--a);color:var(--aFg);text-align:center;box-shadow:0 6px 16px -8px var(--glow);}
+.ns-vs-pick .ico{width:13px;height:13px;}
+.ns-count{margin-left:auto;font-size:calc(12px*var(--tx,1));color:var(--t3);font-variant-numeric:tabular-nums;}
+.ns-stage{position:relative;min-height:clamp(300px,46vh,420px);margin:6px 0 12px;}
+.ns-card{
+  position:relative;border-radius:18px;overflow:hidden;background:var(--bg3);
+  border:1px solid var(--bn2);box-shadow:var(--elev-float);
+  will-change:transform,opacity;touch-action:pan-y;
+}
+.ns-art{position:relative;width:100%;height:clamp(150px,24vh,220px);display:block;background:var(--bg4);overflow:hidden;}
+.ns-art img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;display:block;}
+.ns-body{padding:12px 12px 12px;}
+.ns-title{font-family:var(--fd);font-size:calc(17px*var(--tx,1));font-weight:700;line-height:1.2;color:var(--t1);}
+
+/* Not clamped. This paragraph is the entire reason the question can be answered,
+   so cutting it off at six lines and hiding the rest behind a tap nobody knows
+   about defeats the point. Long ones scroll inside the card instead. */
+.ns-syn{margin-top:8px;font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);
+  max-height:min(34vh,300px);overflow-y:auto;overscroll-behavior:contain;}
+/* The verdict is stamped on the card as it goes, so the gesture says what it did. */
+.ns-stamp{position:absolute;top:14px;font-size:calc(13px*var(--tx,1));font-weight:800;letter-spacing:.06em;
+  padding:6px 12px;border-radius:6px;opacity:0;pointer-events:none;text-transform:uppercase;}
+.ns-stamp.keep{left:14px;color:var(--fin);border:2px solid var(--fin);background:var(--finbg);}
+.ns-stamp.drop{right:14px;color:#ff6b6b;border:2px solid #ff6b6b;background:rgba(255,107,107,.14);}
+.ns-acts{display:flex;gap:8px;margin-top:4px;}
+.ns-act{flex:1;padding:12px;border-radius:14px;font-size:calc(15px*var(--tx,1));font-weight:800;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--bg4);border:1px solid var(--bn2);color:var(--t1);}
+.ns-act.keep{color:var(--fin);border-color:color-mix(in srgb,var(--fin) 45%,transparent);}
+.ns-act.drop{color:#ff6b6b;border-color:rgba(255,107,107,.45);}
+.ns-done{text-align:center;padding:16px 4px 6px;}
+.ns-list{margin:8px 0 4px;max-height:34vh;overflow-y:auto;}
+.ns-row{display:flex;align-items:center;gap:8px;padding:8px 0;border:0;border-bottom:1px solid var(--bn2);width:100%;background:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;font:inherit;}
+.ns-row img{width:34px;height:48px;object-fit:cover;border-radius:6px;flex:none;background:var(--bg4);}
+.ns-row .t{flex:1;min-width:0;font-size:calc(13px*var(--tx,1));color:var(--t1);}
+.ns-row-x{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;color:var(--t3);}
+.ns-row-x svg{width:15px;height:15px;}
+.ns-row.off{opacity:.5;}
+.ns-row.off .t{text-decoration:line-through;color:var(--t3);}
+.ns-row.off img{filter:grayscale(1);}
+@media (prefers-reduced-motion:reduce){ .ns-card{transition:none!important;} }
+/* ── RETRO CHROME ───────────────────────────────────────────────────────────
+   The look reached the artwork and stopped. Everything AROUND the artwork was
+   still a modern dark app — a rounded search pill, round icon buttons, a soft
+   nav — because these rules squared the INNER elements while the shape you
+   actually see belongs to their wrapper. `.search-in` was 2px the whole time;
+   `.search-wrap` is the pill drawn around it.
+
+   The grammar is the one every reference shares, and it is older than neon: a
+   control is either raised or sunk, and it says which with two hard edges — lit
+   on the top-left, shadowed on the bottom-right. Inputs sink. Buttons rise.
+   Pressing one inverts it. No blur anywhere; nothing in 1995 could blur.
+   The cyberpunk is the lip colour only — cyan on the light edge — so the screen
+   reads as a tight palette with neon edges rather than a glow with a UI in it. */
+[data-retro] .search-wrap,[data-retro] .hbtn,[data-retro] .nbtn,
+[data-retro] .bb-slide,
+[data-retro] .nav{
+  border-radius:2px;
+}
+/* Sunk: the well you type into, and the strip you left something in. */
+[data-retro] .search-wrap{
+  box-shadow:
+    inset 2px 2px 0 0 rgba(0,0,0,.88),
+    inset -1px -1px 0 0 color-mix(in srgb,var(--edge) 30%,transparent);
+}
+/* Raised: anything you press. */
+[data-retro] .hbtn,[data-retro] .nbtn,[data-retro] .sort-btn,
+/* Pressed inverts the bevel — the control physically goes in. */
+[data-retro] .hbtn:active,[data-retro] .nbtn:active,
+[data-retro] .sort-btn:active{
+  box-shadow:
+    inset 2px 2px 0 0 rgba(0,0,0,.90),
+    inset -1px -1px 0 0 color-mix(in srgb,var(--edge) 30%,transparent);
+}
+/* The add key is the one saturated face on the screen, so it gets the hard
+   offset the cards get — a key standing proud of the bar, not a floating pill. */
+[data-retro] .nbtn.add{
+  box-shadow:
+    inset 1px 1px 0 0 rgba(255,255,255,.34),
+    inset -2px -2px 0 0 rgba(0,0,0,.55),
+    2px 2px 0 0 color-mix(in srgb,var(--edge) 30%,transparent);
+}
+[data-retro] .nbtn.add:active{
+  box-shadow:
+    inset 2px 2px 0 0 rgba(0,0,0,.55),
+    inset -1px -1px 0 0 rgba(255,255,255,.28);
+}
+/* The bar the keys sit on: a hard lit lip along the top, no blur, no fade. */
+[data-retro] .nav{
+  box-shadow:inset 0 2px 0 0 color-mix(in srgb,var(--edge) 28%,transparent);
+}
+/* The current tab is stated, not glowed: a hard cyan underline the width of the
+   key. One bright thing per screen and it is the thing you are looking at. */
+[data-retro] .nbtn.on{
+  box-shadow:
+    inset 1px 1px 0 0 color-mix(in srgb,var(--edge) 42%,transparent),
+    inset -2px -2px 0 0 rgba(0,0,0,.90),
+    inset 0 -3px 0 0 var(--edge);
+}
+/* Chrome: notched where it is a panel, lit only where it is active. */
+[data-retro] .search-in,[data-retro] .filt-row,[data-retro] .sort-btn,
+[data-retro] .qp-chip,[data-retro] .art-opt,[data-retro] .stc,
+[data-retro] .hero-cta,[data-retro] .fixbar.on,[data-retro] .paint-name{
+  border-radius:2px;
+}
+[data-retro] .nbtn.add,[data-retro] .paint-save,
+/* THE STATS SCREEN, IN RETRO.
+   Everything else in the app takes the notch and the lit edge; the stats screen
+   was rebuilt afterwards and nothing here knew about its parts, so it stayed
+   fully rounded while the screen you came from was milled. "Make it for
+   everything" means the parts added later too, and a screen that opts out of the
+   look is more conspicuous than one that never had it.
+
+   The ring is left alone on purpose. A circle drawn as a circle is not a missed
+   corner — notching it would be the costume this theme's own notes warn about. */
+[data-retro] .sv-face{border-radius:2px;clip-path:var(--cut);--notch:14px;}
+/* The gauge. Hidden everywhere else: outside this theme the ring is a ring. */
+[data-retro] .sv-ring-teeth{display:block;}
+/* Fully square, with the lit lip this theme puts on every raised edge. */
+[data-retro] .sv-col .bar{border-radius:0;box-shadow:inset 0 2px 0 0 color-mix(in srgb,var(--edge) 58%,transparent);}
+[data-retro] .sv-col .barbox{border-bottom-color:color-mix(in srgb,var(--edge) 42%,transparent);}
+[data-retro] .sv-mosaic i{border-radius:0;}
+[data-retro] .sv-tag{border-radius:2px;clip-path:var(--cut);--notch:7px;}
+[data-retro] .sv-chip{border-radius:2px;}
+[data-retro] .sv-keyrow{border-radius:2px;}
+[data-retro] .sv-keyrow i{border-radius:0;}
+[data-retro] .sv-store,[data-retro] .sv-store-track,[data-retro] .sv-store-fill{border-radius:2px;}
+[data-retro] .sv-back{border-radius:2px;clip-path:var(--cut);--notch:8px;}
+
+/* EVERYTHING ELSE THE THEME WAS STILL MISSING.
+   The bars and the ring were reported; they were two instances of one gap, so
+   this is the rest of it. Found by rendering seven screens in retro and listing
+   every visible box still carrying a soft radius, rather than by reading the
+   sheet and hoping — static reading had put the count at 179, most of them
+   already covered by an ancestor or never drawn at all. The real number was
+   fourteen.
+
+   Grouped by what each thing IS, because that is what decides the treatment:
+   panels take the notch, buttons take a smaller one, housings and segments just
+   go square. */
+
+/* Panels. */
+[data-retro] .hub-card{border-radius:2px;clip-path:var(--cut);--notch:14px;}
+[data-retro] .src-choice{border-radius:2px;clip-path:var(--cut);--notch:12px;}
+[data-retro] .src-opt{border-radius:2px;}
+[data-retro] .lnk-url{border-radius:2px;}
+[data-retro] .src-fold{border-radius:2px;}
+[data-retro] .nudge{border-radius:2px;clip-path:var(--cut);--notch:12px;}
+
+/* Buttons. */
+[data-retro] .nudge-go,[data-retro] .sheet-cancel,
+[data-retro] .sched-arrow,[data-retro] .src-tab,
+[data-retro] .sv-share,
+[data-retro] .hub-strip{border-radius:2px;clip-path:var(--cut);--notch:7px;}
+
+/* Housings and segmented controls: square, no notch. A notch on a 28px icon
+   tile is not a bevel, it is a chipped corner. */
+[data-retro] .hub-ico,[data-retro] .set-ico,[data-retro] .set-tile-ic,
+[data-retro] .kind-seg,[data-retro] .kseg{border-radius:2px;}
+
+/* The cover housing already got its carved lip and four rivets, under a comment
+   saying "all hard-edged" — on a box that was still rounded 18px. The comment
+   was right about the intent and the corners never followed. */
+[data-retro] .dt-cover-wrap{border-radius:0;}
+/* The readouts are furniture, so they take the display face like every other
+   number in this theme. The labels under them stay readable. */
+[data-retro] .sv-big,[data-retro] .sv-ring-n,[data-retro] .sv-mini b,
+[data-retro] .sv-col .cn,[data-retro] .sv-keyrow u{font-family:var(--fd);}
+/* Not everything is treated the same way, and that contrast is still the point —
+   but it is no longer round-versus-cut. A round pill is the one shape none of
+   these machines could draw: panels are CUT, controls are SQUARE and bevelled,
+   and those two read as one family from the same era. The blur glows that used
+   to sit under the add key and the active chip are gone with them; a hard offset
+   says "lit" without a radius, and glow was the thing making a black screen grey.
+   One blur survives, on the focused field, because focus should be the brightest
+   event on the screen and nothing else competes with it. */
+[data-retro] .hbtn{border-radius:2px;}
+[data-retro] .search-play{border-radius:2px;}
+[data-retro] .rz-card{clip-path:none;border-radius:2px;}
+[data-retro] .hero-cta{border-radius:2px;}
+[data-retro] .nbtn.add{--notch:8px;}
+[data-retro] .search-in{border-color:color-mix(in srgb,var(--edge) 20%,transparent);}
+[data-retro] .search-in:focus{border-color:var(--a);box-shadow:0 0 18px -4px var(--glow);}
+/* An active chip is stated by a hard lit edge, not a halo. */
+[data-retro] .fchip.on{border-radius:2px;box-shadow:inset 0 -2px 0 0 var(--a),inset 1px 1px 0 0 color-mix(in srgb,var(--edge) 35%,transparent);}
+[data-retro] .nav{border-radius:0;border-top:1px solid color-mix(in srgb,var(--edge) 35%,transparent);}
+/* The last of the pills. Squaring the big controls left the small ones behind,
+   and a lozenge next to a bevelled key is the one thing that still says 2026.
+   Dots included: a round dot is a circle, a square dot is a pixel. */
+[data-retro] .fchip,[data-retro] .chip,[data-retro] .s-chip,[data-retro] .src-chip,
+[data-retro] .sv-chip,[data-retro] .pt-chip,[data-retro] .chat-chip,
+[data-retro] .dt-eps-tag,[data-retro] .pcard-seas,[data-retro] .hero-air,
+[data-retro] .bb-count,[data-retro] .bb-dot,[data-retro] .wn-dot,
+[data-retro] .sched-today-pill,[data-retro] .sched-today-btn,
+[data-retro] .wt-tag,[data-retro] .upd-kind,[data-retro] .party-pill,
+[data-retro] .pt-live,[data-retro] .pt-sys,[data-retro] .fy-score,
+[data-retro] .th-back,[data-retro] .pk-btn,[data-retro] .pk-mood,
+[data-retro] .dt-next-go,[data-retro] .dt-seenall,[data-retro] .fixbar-b,
+[data-retro] .onb-next,[data-retro] .onb-imp,[data-retro] .bulk-b,
+[data-retro] .fr-accept,[data-retro] .recsel-done,[data-retro] .paint-done,
+[data-retro] .sheet-handle,[data-retro] .ct-tgl-track,[data-retro] .hl-sw,
+[data-retro] .call-person,[data-retro] .sv-store-track,[data-retro] .sv-store-fill{
+  border-radius:2px;
+}.kseg::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;}
+
+/* A card title at 13px was asking an 8px face for a size it does not have, which
+   is why the text was soft and the truncation "…" collapsed into a bar that read
+   as an underscore. 16px is two whole pixels per pixel: the letters land on the
+   grid and the ellipsis is three separate dots again. Tracking goes to zero
+   because a pixel face is already spaced on the grid. */
+[data-retro] .pcard-title{font-size:calc(15px*var(--tx,1));letter-spacing:0;line-height:1.2;}
+/* The truncation mark had to go rather than be corrected. -webkit-line-clamp
+   inserts its own "…", which cannot be styled or given a different face, and
+   a pixel face draws it as a single low bar that reads as an underscore at every
+   size — 16px sharpened the letters and left the bar exactly as it was. So the
+   clamp is swapped for a plain two-line clip: the title simply stops at the edge
+   of its box, which is what these interfaces did anyway, having no glyph to
+   spare for punctuation that means "there is more". */
+[data-retro] .pcard-title{
+  display:block;-webkit-line-clamp:none;
+  max-height:2.4em;overflow:hidden;text-overflow:clip;
+}
+/* The hero panel keeps its 26px in a rule further down; :root settles it. */
+:root[data-retro] .billboard{border-radius:2px;}
+/* A fanned deck. The rows used to sit in a neat line; overlapping them turns a
+   shelf into a stack of cases you flick through, which is what these rows always
+   were. The OVERLAP is for every device — it is the look, and it does not need a
+   pointer. What needs a pointer is the response to one: hovering pulls a card to
+   the front and lifts it while everything after it slides aside, so the card you
+   are reading is never the one half-covered by its neighbour. On a touch screen
+   there is no hover to give, so the fan simply sits there and a tap opens the
+   title as it always did. */
+[data-retro] .row-scroll .pcard{
+  position:relative;
+  margin-right:calc(var(--fan) * -1);
+  transition:transform var(--dur-move) cubic-bezier(.22,1,.28,1);
+}
+[data-retro] .row-scroll .pcard:last-child{margin-right:0;}
+/* Pulling the cards together does not narrow what hangs BELOW them, so each
+   title ran on under its neighbour's cover — "JUJUTSU KAISEMob Psycho 100". The
+   text is constrained to the part of the card that is actually still visible,
+   which is its width minus the overlap. */
+[data-retro] .row-scroll .pcard-title,
+[data-retro] .row-scroll .pcard-title ~ *{
+  width:calc(100% - var(--fan));
+}
+/* Anything pinned to a card's right edge is pinned to the part now tucked under
+   its neighbour, so on hover — when the card lifts above the fan — it appeared
+   to hang off the side. Both badges move in by the width of the overlap. */
+[data-retro] .row-scroll .pcard-seas{right:calc(7px + var(--fan));}
+/* A selected card has to sit above its neighbours, or the card fanned on top of
+   it covers the ring that says it is selected. */
+[data-retro] .row-scroll .pcard.sel{z-index:7;}
+@media (hover:hover) and (pointer:fine){
+  [data-retro] .row-scroll .pcard:hover{
+    z-index:6;
+    transform:translateY(-10px);
+  }
+  [data-retro] .row-scroll .pcard:hover ~ .pcard{
+    transform:translateX(var(--fan));
+  }
+}
+@media (hover:none){
+  :root{--fan:0px;}   /* the row's own 10px gap, and nothing tucked away */
+}
+/* Landscape and tablets turn .row-scroll into a fluid GRID. A fan is a property
+   of a strip you scroll sideways — applied to grid items the negative margin
+   just pulls every column out of alignment with its own track. No fan there. */
+@media (orientation:landscape), (min-width:760px){
+  :root{--fan:0px;}
+}
+@media (prefers-reduced-motion:reduce){
+  [data-retro] .row-scroll .pcard{transition:none;}
+  @media (hover:hover) and (pointer:fine){[data-retro] .row-scroll .pcard:hover ~ .pcard{transform:none;}}
+}
+[data-retro] .dact{border-radius:2px;box-shadow:inset 1px 1px 0 0 color-mix(in srgb,var(--edge) 34%,transparent),inset -2px -2px 0 0 rgba(0,0,0,.9);}
+[data-retro] .dact:active{box-shadow:inset 2px 2px 0 0 rgba(0,0,0,.9),inset -1px -1px 0 0 color-mix(in srgb,var(--edge) 28%,transparent);}
+/* The controls inside the panel, squared with the rest. The stepper keys and the
+   back button were the last circles in the theme — and a round key is the one
+   shape a machine with square pixels never made. */
+[data-retro] .dt-back,[data-retro] .prog-btn,[data-retro] .dt-watch,
+[data-retro] .dt-watchlink,[data-retro] .parse-btn,[data-retro] .dt-deck{
+  border-radius:2px;
+}
+[data-retro] .dt-back,[data-retro] .prog-btn{
+  box-shadow:inset 1px 1px 0 0 color-mix(in srgb,var(--edge) 42%,transparent),inset -2px -2px 0 0 rgba(0,0,0,.9);
+}
+[data-retro] .dt-back:active,[data-retro] .prog-btn:active{
+  box-shadow:inset 2px 2px 0 0 rgba(0,0,0,.9),inset -1px -1px 0 0 color-mix(in srgb,var(--edge) 30%,transparent);
+}
+/* SELECTION, in pixels. A 2px solid rounded ring is the browser's idea of focus,
+   and in a theme built from hard square edges it is the one thing that still
+   looks like 2026. A dashed outline at zero radius is a run of hard cyan dashes —
+   marching ants around the thing you picked, which is what a machine with no
+   antialiasing would have drawn. The offset keeps it clear of the corner cut. */
+[data-retro] :focus-visible{
+  outline:2px dashed var(--edge);outline-offset:3px;border-radius:0;
+}
+[data-retro] .hbtn:focus-visible,[data-retro] .dt-ch:focus-visible,
+[data-retro] .src-tab:focus-visible{
+  outline:2px dashed var(--edge);outline-offset:3px;
+}
+/* A selected card gets the same ring, plus a hard square tick instead of a dot. */
+/* A ring made of pixels, not a dashed outline. `dashed` is the browser's dash —
+   antialiased, rounded at the ends, and a different length in every engine. Four
+   repeating gradients give hard 3px blocks with 3px gaps: the same marching ants
+   those interfaces drew, at the same size on every screen, and it follows --edge
+   so it changes with the rest of the theme. Drawn on .pcard::before, which is
+   free — the wrap's two pseudo-elements are already the scanlines and the tint. */
+[data-retro] .pcard.sel .pcard-wrap{outline:none;}
+[data-retro] .pcard.sel{position:relative;}
+[data-retro] .pcard.sel::before{
+  content:'';position:absolute;inset:-4px;pointer-events:none;z-index:5;
+  background-image:
+    repeating-linear-gradient(90deg,var(--edge) 0 3px,transparent 3px 6px),
+    repeating-linear-gradient(90deg,var(--edge) 0 3px,transparent 3px 6px),
+    repeating-linear-gradient(180deg,var(--edge) 0 3px,transparent 3px 6px),
+    repeating-linear-gradient(180deg,var(--edge) 0 3px,transparent 3px 6px);
+  background-size:100% 2px,100% 2px,2px 100%,2px 100%;
+  background-position:left top,left bottom,left top,right top;
+  background-repeat:repeat-x,repeat-x,repeat-y,repeat-y;
+}
+/* The tick loses its circle: a square marker with a lit top-left lip. */
+[data-retro] .pcard.sel::after{border-radius:2px;box-shadow:inset 1px 1px 0 0 rgba(255,255,255,.4);}
+/* THE TITLE PANEL, as a status screen.
+   Square corners and a pixel face are a costume; what those interfaces actually
+   did was present a record — a framed window, a labelled readout, values in a
+   column you could scan, leader lines carrying your eye across the gap. That is
+   exactly the shape of this panel's content, so it costs nothing to say it
+   properly. */
+[data-retro] #detailSheet{
+  border:1px solid color-mix(in srgb,var(--edge) 34%,transparent);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.92),var(--elev-overlay);
+}
+/* A section head reads as a plate, not a whisper: cyan, spaced, with its rule
+   running out to the edge — the app already draws that rule, it was just grey. */
+[data-retro] .dt-label{
+  color:var(--pln);letter-spacing:.06em;text-transform:uppercase;font-size:calc(12px*var(--tx,1));
+}
+[data-retro] .dt-label::after{background:color-mix(in srgb,var(--edge) 30%,transparent);}
+/* The facts become a readout. Dotted leaders run under every row so the eye
+   crosses the gap from name to value the way it does on a character sheet, and
+   the values take the display face so a number reads as a measurement. */
+[data-retro] .dt-facts>*{
+  border-bottom:1px dotted color-mix(in srgb,var(--edge) 22%,transparent);
+  padding-bottom:6px;
+}
+[data-retro] .dt-facts>*:nth-child(even){
+  font-family:var(--fd);color:var(--t1);text-align:right;
+}
+[data-retro] .dt-facts>*:nth-child(odd){
+  color:var(--t3);letter-spacing:.06em;text-transform:uppercase;font-size:calc(12px*var(--tx,1));
+}
+/* Scanlines across the banner, matching the cards. */
+[data-retro] .dt-banner::after{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);
+}
+/* The hub is a window in this theme too, not a rounded card. */
+[data-retro] #hubSheet{border-radius:2px;border-color:color-mix(in srgb,var(--edge) 34%,transparent);}
+/* Leaving the theme has to UNDO the theme. The mosaic is scoped to Retro, so in
+   principle it stops applying on its own — but the browser keeps the filtered
+   layer it already rasterised, and covers stayed soft after switching away.
+   Stating filter:none for every other theme forces the repaint that drops it. */
+:root:not([data-retro]) .pcard-img,
+:root:not([data-retro]) .rz-img,
+:root:not([data-retro]) .pk-cover,
+:root:not([data-retro]) .dt-cover,
+:root:not([data-retro]) .sched-thumb,
+:root:not([data-retro]) .pop-cover,
+:root:not([data-retro]) .pick-img,
+:root:not([data-retro]) .hero-bg-img,
+:root:not([data-retro]) .rc-note-img,
+:root:not([data-retro]) .billboard{
+  filter:none;
+}
+/* THE FRIENDS-RECOMMEND ROW
+   These cards are .pcard like any other, so the fan picked them up — but they
+   carry a friend-coloured ring of their own that stayed a 14px lozenge, and six
+   rounded rings overlapping each other read as a pile of pills rather than a row
+   of covers. The ring squares up, the corner controls square up, and the badge
+   with them; the ring keeps the friend's colour, which is the one thing here that
+   must not follow the theme — it is how you tell who sent what. */
+[data-retro] .rec-card .rec-wrap{
+  outline:2px solid var(--fc);outline-offset:-2px;border-radius:2px;
+}
+[data-retro] .rec-flag,[data-retro] .rec-x,[data-retro] .rec-badge{border-radius:2px;}
+/* Their send/dismiss control sits at the same edge the fan tucks away. */
+[data-retro] .row-scroll .rec-x{right:calc(5px + var(--fan));}
+/* ── THE TITLE PANEL AS A FRAMED SCREEN ─────────────────────────────────────
+   Built from tokens, not literals. The first attempt used rgba() fills with
+   alpha, which is what broke it: a translucent background has no colour of its
+   own until it is composited, so every check — and every theme that redefines
+   these greys — saw text on an unknown ground. Opaque tokens mean the pane is a
+   real surface in the ramp, and it follows the theme instead of pinning it.
+
+   Each section's content becomes a pane. .dt-label sits immediately before its
+   block, so the adjacent sibling IS the pane; no wrapper is needed. */
+/* .dt-facts is emitted on its own — no .dt-label immediately before it — so the
+   sibling rule below could never match it and the readout was the one section
+   with no pane around it. It gets one directly. */
+[data-retro] .dt-facts{
+  border:1px solid var(--b2);
+  background:var(--bg3);
+  box-shadow:inset 1px 1px 0 0 rgba(0,0,0,.5);
+  padding:12px;
+}
+[data-retro] .dt-label + .dt-facts,
+[data-retro] .dt-label + .stars,
+[data-retro] .dt-label + .dt-eps,
+[data-retro] .dt-label + .chips,
+[data-retro] .dt-label + .dt-actions{
+  border:1px solid var(--b2);
+  background:var(--bg3);
+  box-shadow:inset 1px 1px 0 0 rgba(0,0,0,.5);
+  padding:12px;
+  margin-top:0;
+}
+/* The caption sits ON the frame: its plate is the panel's own surface, so it
+   knocks a hole in the rule behind it the way a labelled box is drawn when you
+   have one line weight and nothing to layer with. */
+/* Only a label that actually HAS a pane after it becomes a caption. Styling
+   every label this way left the ones with no frame — Genres was one — floating
+   with brackets round them and overlapping whatever came next. :has() asks the
+   question directly instead of guessing from the markup order. */
+[data-retro] .dt-label{color:var(--edge);}
+[data-retro] .dt-label:has(+ .dt-facts),
+[data-retro] .dt-label:has(+ .stars),
+[data-retro] .dt-label:has(+ .dt-eps),
+[data-retro] .dt-label:has(+ .chips),
+[data-retro] .dt-label:has(+ .dt-actions){
+  position:relative;z-index:1;
+  width:fit-content;
+  margin:16px 0 -9px 8px;
+  padding:0 8px;
+  background:var(--bg2);
+}
+[data-retro] .dt-label:has(+ .dt-facts)::before,
+[data-retro] .dt-label:has(+ .stars)::before,
+[data-retro] .dt-label:has(+ .dt-eps)::before,
+[data-retro] .dt-label:has(+ .chips)::before,
+[data-retro] .dt-label:has(+ .dt-actions)::before{
+  content:'[';margin-right:6px;color:var(--edge);opacity:.7;
+}
+[data-retro] .dt-label:has(+ .dt-facts)::after,
+[data-retro] .dt-label:has(+ .stars)::after,
+[data-retro] .dt-label:has(+ .dt-eps)::after,
+[data-retro] .dt-label:has(+ .chips)::after,
+[data-retro] .dt-label:has(+ .dt-actions)::after{
+  content:']';flex:none;height:auto;width:auto;background:none;
+  margin-left:6px;color:var(--edge);opacity:.7;
+}
+/* A command cursor. In every menu of this era the option you are on is pointed
+   at, not merely tinted — a tint alone does not survive a low-contrast screen,
+   and it is the one state that must never be ambiguous. */
+/* Only the selected option shows the cursor, so only it needs the room. Padding
+   every one of them stole width from four buttons to make space for one arrow,
+   and on a phone "To read" wrapped onto two lines because of it. */
+[data-retro] .dpick{position:relative;}
+[data-retro] .dpick[class*="on-"]{padding-left:20px;}
+[data-retro] .dpick[class*="on-"]::before{
+  content:'\25B6';position:absolute;left:7px;top:50%;transform:translateY(-50%);
+  font-size:calc(10px*var(--tx,1));color:var(--edge);
+}
+/* The episode block is an instrument housing: sunk, so the numbers inside read
+   as a display you are looking INTO rather than a card sitting on top. Its
+   surface is the deepest ground in the ramp, which is a token, so a future theme
+   moves it instead of fighting it. */
+[data-retro] .dt-deck{
+  background:var(--bg);
+  box-shadow:inset 2px 2px 0 0 rgba(0,0,0,.8),inset -1px -1px 0 0 var(--b2);
+}
+/* A title bar. Every reference frames its content in one — Win95 draws it, the
+   crawlers carve it, PC-98 rules a line beneath it. Sticky, so it behaves like
+   the window's edge rather than a strip that scrolls away, and ruled rather than
+   flat because a flat fill is a surface these machines could not hold. */
+[data-retro] #detailSheet::before{
+  content:'';display:block;position:sticky;top:0;z-index:4;
+  height:32px;margin:-10px -22px 12px;
+  background:var(--bg3);
+  background-image:repeating-linear-gradient(180deg,color-mix(in srgb,var(--edge) 10%,transparent) 0 1px,transparent 1px 3px);
+  border-bottom:1px solid var(--b2);
+  box-shadow:inset 0 1px 0 0 var(--b2),inset 0 -1px 0 0 rgba(0,0,0,.7);
+}
+/* The cover, bolted into its housing rather than floating on it: a carved lip
+   and four rivets, all hard-edged. */
+[data-retro] .dt-cover-wrap{
+  position:relative;padding:6px;background:var(--bg3);
+  box-shadow:inset 1px 1px 0 0 var(--b2),inset -2px -2px 0 0 rgba(0,0,0,.8);
+}
+[data-retro] .dt-cover-wrap::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(circle at 4px 4px,var(--edge) 0 1.4px,transparent 1.5px),
+    radial-gradient(circle at calc(100% - 4px) 4px,var(--edge) 0 1.4px,transparent 1.5px),
+    radial-gradient(circle at 4px calc(100% - 4px),var(--edge) 0 1.4px,transparent 1.5px),
+    radial-gradient(circle at calc(100% - 4px) calc(100% - 4px),var(--edge) 0 1.4px,transparent 1.5px);
+  opacity:.55;
+}

@@ -1,0 +1,1009 @@
+/* A run down the page: one rule, a dot per stop. */
+.order-list{list-style:none;display:flex;flex-direction:column;gap:0;position:relative;margin-top:2px;}
+.order-list::before{content:"";position:absolute;left:5px;top:10px;bottom:10px;width:1px;background:var(--b2);}
+.order-item{position:relative;display:flex;align-items:baseline;gap:8px;padding:8px 0;
+  font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t1);}
+.order-dot{position:relative;z-index:1;flex:0 0 auto;width:11px;height:11px;border-radius:50%;
+  background:var(--bg2);border:2px solid var(--t3);align-self:center;}
+.order-t{flex:1;min-width:0;font-weight:600;}
+/* Only when it is not the ordinary case — a row of "TV TV TV" says nothing. */
+.order-k{flex:0 0 auto;font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;color:var(--t3);}
+.order-d{flex:0 0 auto;font-size:calc(12px*var(--tx,1));color:var(--t3);font-variant-numeric:tabular-nums;}
+.order-item.ob-tv .order-dot{border-color:var(--a2);}
+.order-item.ob-ova .order-dot{border-color:var(--wat);}
+.order-item.ob-ova .order-k{color:var(--wat);}
+.order-item.ob-movie .order-dot{border-color:var(--pln);}
+.order-item.ob-movie .order-k{color:var(--pln);}
+.order-item.ob-special .order-dot{border-color:var(--fin);}
+.order-item.ob-special .order-k{color:var(--fin);}
+.order-item.ob-key .order-dot{background:var(--a2);border-color:var(--a2);}
+.order-item.ob-key .order-k{color:var(--a2);}
+/* A step you're told to skip is dimmed and struck, rather than shouting SKIP in
+   a coloured box as loudly as the ones you should watch. */
+.order-item.ob-skip{opacity:.55;}
+.order-item.ob-skip .order-t{text-decoration:line-through;text-decoration-color:var(--t3);}
+.order-item.ob-skip .order-dot{border-color:var(--t3);border-style:dashed;}
+.films-acc{margin-top:8px;}
+.films-acc summary{font-size:calc(12px*var(--tx,1));font-weight:700;color:var(--t2);padding:8px 0;cursor:pointer;list-style-position:inside;}
+.films-acc[open] summary{color:var(--a2);}
+.films-acc .order-list{margin-top:6px;}
+/* Was a thick accent bar down the left with a flat-left/rounded-right shape — the
+   textbook AI callout. A plain panel with a hairline says the same thing without
+   the tell. */
+.dt-note{font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t1);background:var(--bg3);border:1px solid var(--b1);border-radius:14px;padding:12px 12px;}
+/* The note is now the control that writes it, so it has to look touchable
+   without shouting — same box, a pointer, and it warms on hover. Empty reads as
+   an invitation rather than an error. */
+.dt-note{cursor:text;transition:border-color var(--dur-move) ease,color var(--dur-move) ease;}
+.dt-note:focus-visible{border-color:color-mix(in srgb,var(--a) 40%,var(--b1));}@media (hover:hover) and (pointer:fine){.dt-note:hover{border-color:color-mix(in srgb,var(--a) 40%,var(--b1));}}
+.dt-note-add{color:var(--t3);cursor:pointer;}
+.dt-moments{margin-top:12px;display:flex;flex-direction:column;gap:8px;}
+.dt-moment{display:flex;gap:12px;align-items:flex-start;font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t1);}
+.dt-moment-tag{flex:0 0 auto;min-width:92px;font-size:calc(11px*var(--tx,1));line-height:20px;color:var(--t3);font-variant-numeric:tabular-nums;}
+.dt-moment-txt{flex:1;min-width:0;overflow-wrap:anywhere;}
+.dt-moment-x{flex:0 0 auto;border:0;background:none;color:var(--t3);cursor:pointer;font-size:calc(16px*var(--tx,1));line-height:20px;padding:0 4px;}
+.dt-moment-add{display:flex;gap:8px;margin-top:12px;}
+.dt-moment-add input{flex:1;min-width:0;}
+@media (hover:hover) and (pointer:fine){.dt-note-add:hover{color:var(--t2);}}
+/* Rich detail (synopsis / meta / trailer / characters / more-like-this) */
+.dt-rich-load{color:var(--t3);font-size:calc(13px*var(--tx,1));display:flex;align-items:center;gap:8px;padding:12px 0;}
+.dt-rich-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin-top:12px;}
+/* Facts, not badges: one quiet line, separated by a dot, the way a credit reads. */
+.dt-rich-meta span{display:inline-flex;align-items:center;gap:4px;font-size:calc(12px*var(--tx,1));font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums;}
+.dt-rich-meta span+span::before{content:'';width:3px;height:3px;border-radius:50%;background:var(--t3);margin:0 8px;}
+.dt-rich-meta .ico{width:12px;height:12px;color:var(--a2);}
+.dt-synopsis{font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);margin-top:6px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;}
+.dt-synopsis.open{-webkit-line-clamp:unset;}
+.dt-trailer{display:inline-flex;align-items:center;gap:8px;margin-top:12px;height:42px;padding:0 16px;border-radius:14px;background:var(--ag);border:1px solid var(--a);color:var(--a2);font-family:var(--fd);font-weight:800;font-size:calc(13px*var(--tx,1));cursor:pointer;}
+.dt-trailer .ico{width:16px;height:16px;}
+.dt-watchlinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+.dt-watchlink{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:10px;background:var(--bg3);border:1px solid var(--b2);color:var(--t1);font-family:var(--fd);font-weight:800;font-size:calc(13px*var(--tx,1));cursor:pointer;}
+.dt-watchlink:active{transform:scale(.97);}
+.dt-watchlink .ico{width:13px;height:13px;color:var(--t3);}
+.dt-fold{margin-top:12px;border:1px solid var(--b1);border-radius:14px;background:var(--bg2);overflow:hidden;}
+.dt-deck .dt-fold{margin-top:4px;border:0;border-radius:0;background:transparent;}
+.dt-deck .dt-fold>summary{padding:12px 2px;}
+.dt-fold>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;align-items:center;gap:8px;font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;color:var(--t2);}
+.dt-fold>summary::-webkit-details-marker{display:none;}
+.dt-fold>summary b{color:var(--t1);font-weight:800;}
+.dt-fold>summary .ico{width:15px;height:15px;color:var(--t3);flex:0 0 auto;}
+.dt-fold-x{margin-left:auto;font-size:calc(12px*var(--tx,1));font-weight:700;color:var(--a2);}
+.dt-fold[open]>summary{border-bottom:1px solid var(--b1);}
+/* The inset used to be margin, which quietly broke every full-width child in
+   here: a button asking for width:100% measured the fold's whole content box
+   and then added 28px of margin OUTSIDE it, and overflow:hidden cut that 28px
+   off — taking the right end of "Check both sides", "Show my devices" and the
+   "Use this one" rows with it. box-sizing cannot help, because margins are not
+   part of the box. So the fold holds the inset as padding, where a child's 100%
+   is 100% of what is actually left, and the head reaches back out to the edges
+   it is supposed to span. */
+.dt-fold{padding:0 12px;}
+.dt-fold>summary{margin-left:-14px;margin-right:-14px;}
+.dt-fold>*:not(summary){margin-left:0;margin-right:0;}
+.dt-fold>*:last-child{margin-bottom:12px;}
+.dt-chs{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px;}
+.dt-ch{min-width:44px;height:38px;padding:0 8px;border-radius:10px;background:var(--bg3);border:1px solid var(--b1);color:var(--t2);font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:800;transition:background-color var(--dur-press),border-color var(--dur-press),color var(--dur-press);}
+.dt-ch.seen{opacity:.45;}
+.dt-ch.next{border-color:var(--a);background:var(--ag);color:var(--a2);}
+.dt-ch:active{transform:scale(.95);}
+.dt-ch:focus-visible{outline:2px solid var(--a2);outline-offset:2px;}
+/* A horizontal rail that stops 22px short of the screen reads as a finished row
+   with nothing after it. Bleeding it into the sheet's own padding — and paying
+   that padding back on the inside — keeps the first card aligned with everything
+   above while the row itself runs off the edge, which is what says "there is
+   more this way" without a single extra pixel of chrome. */
+.dt-eps{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;
+  margin-left:-22px;margin-right:-22px;padding:2px 22px 6px;scroll-padding-inline:22px;scrollbar-width:none;}
+.dt-eps::-webkit-scrollbar{display:none;}
+.dt-ep{flex:0 0 auto;width:150px;background:none;border:none;padding:0;cursor:pointer;text-align:left;scroll-snap-align:start;}
+.dt-ep-img{position:relative;width:150px;height:84px;border-radius:10px;background:var(--bg3) center/cover no-repeat;border:1px solid var(--b2);}
+.dt-ep-yt{position:absolute;left:8px;top:8px;width:26px;height:26px;border-radius:10px;background:var(--a);color:var(--aFg,#fff);display:flex;align-items:center;justify-content:center;box-shadow:var(--elev-raise);}
+.dt-ep-yt .ico{width:13px;height:13px;fill:currentColor;}
+.yt-overlay{position:fixed;inset:0;z-index:400;background:rgba(6,6,10,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;animation:ytin .18s ease-out;}
+@keyframes ytin{from{opacity:0}to{opacity:1}}
+.yt-box{width:100%;max-width:min(94vw,980px);}
+.yt-bar{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+.yt-lbl{flex:1;display:flex;align-items:center;gap:8px;font-family:var(--fd);font-weight:800;font-size:calc(15px*var(--tx,1));color:var(--t1);}
+.yt-lbl .ico{width:16px;height:16px;color:var(--a);}
+.yt-x{width:38px;height:38px;flex:0 0 auto;border:none;border-radius:14px;background:var(--bg3);color:var(--t1);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.yt-x:active{transform:scale(.94);}
+.yt-x .ico{width:18px;height:18px;}
+.yt-frame{position:relative;width:100%;aspect-ratio:16/9;max-height:100%;border-radius:18px;overflow:hidden;background:#000;box-shadow:var(--elev-overlay);}
+.yt-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}
+/* body.yt-open was being set and cleared all along with no rule behind it. What
+   it was for is plain: while a trailer is up, the page underneath must not
+   scroll — otherwise a drag on the overlay's backdrop moves the list behind it
+   and you come back to a different scroll position than you left. */
+body.yt-open{overflow:hidden;touch-action:none;}
+/* Sits behind the frame until the frame proves it works. */
+.yt-wait{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;padding:24px;text-align:center;background:#0b0b0f;color:var(--t2);font-size:calc(13px*var(--tx,1));line-height:1.5;}
+.yt-wait.loaded{display:none;}
+.yt-wait.failed{color:var(--t1);}
+.yt-out{padding:12px 16px;border-radius:14px;border:1px solid var(--a);background:var(--ag);color:var(--a2);
+  font-family:var(--fd);font-weight:800;font-size:calc(13px*var(--tx,1));cursor:pointer;}
+@media(prefers-reduced-motion:reduce){.yt-overlay{animation:none;}}
+.dt-ep-t{margin-top:6px;font:600 calc(12px*var(--tx,1))/1.35 var(--fb,system-ui);color:var(--t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.dt-ep:active{transform:scale(.97);}
+.dt-ep-next{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 12px;border-radius:10px;
+  background:var(--bg3);border:1px solid var(--bn2);font-size:calc(13px*var(--tx,1));color:var(--t2);}
+.dt-ep-next b{color:var(--t1);font-weight:700;}
+.dt-ep-next span{color:var(--t3);margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.dt-ep-next .ico{width:14px;height:14px;flex-shrink:0;color:var(--t3);}
+.dt-ep-next.is-out{border-color:color-mix(in srgb,var(--a) 40%,transparent);}
+.dt-ep-next.is-out .ico{color:var(--a2);}
+.dt-ep-jump{margin-left:auto;width:76px;flex:0 0 auto;background:var(--bg3);border:1px solid var(--b2);
+  border-radius:10px;color:var(--t1);font-family:inherit;font-size:calc(12px*var(--tx,1));padding:6px 8px;text-align:center;
+  text-transform:none;letter-spacing:0;-moz-appearance:textfield;}
+.dt-ep-jump::-webkit-outer-spin-button,.dt-ep-jump::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.dt-ep.focus .dt-ep-img{outline:2px solid var(--a2);outline-offset:2px;}
+.dt-eps-tag{margin-left:8px;font-size:calc(12px*var(--tx,1));font-weight:600;letter-spacing:0;color:var(--t3);border:1px solid var(--b2);border-radius:99px;padding:2px 8px;vertical-align:middle;}
+.dt-epgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px;margin-top:6px;}
+.dt-epn{height:42px;border-radius:10px;border:1px solid var(--b2);background:var(--bg3);color:var(--t2);font-family:var(--fd);font-weight:800;font-size:calc(15px*var(--tx,1));cursor:pointer;transition:transform var(--dur-press);}
+.dt-epn:active{transform:scale(.94);}
+.dt-epn.seen{color:var(--t3);background:var(--bg2);opacity:.65;}
+.dt-epn.next{background:var(--a);color:var(--aFg,#fff);border-color:transparent;box-shadow:0 4px 16px -4px var(--glow);}
+.dt-chars,.dt-recs{display:flex;gap:12px;overflow-x:auto;padding:8px 2px;margin:0 -2px;scrollbar-width:none;}
+.dt-chars::-webkit-scrollbar,.dt-recs::-webkit-scrollbar{display:none;}
+.dt-char{flex-shrink:0;width:74px;text-align:center;}
+.dt-char-img{width:74px;height:74px;border-radius:50%;background:var(--bg4) center/cover no-repeat;border:1px solid var(--b2);}
+.dt-char-n{font-size:calc(12px*var(--tx,1));font-weight:700;color:var(--t1);margin-top:6px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.dt-char-r{font-size:calc(10px*var(--tx,1));color:var(--t3);text-transform:capitalize;margin-top:1px;}
+.dt-rec{flex-shrink:0;width:104px;background:none;border:none;padding:0;text-align:left;cursor:pointer;}
+.dt-rec-img{width:104px;height:148px;border-radius:14px;background:var(--bg4) center/cover no-repeat;border:1px solid var(--b2);box-shadow:var(--elev-float);position:relative;transition:transform var(--dur-move);}
+.dt-rec:active .dt-rec-img{transform:scale(.95);}
+.dt-rec-img::after{content:'＋';position:absolute;right:5px;bottom:5px;width:24px;height:24px;border-radius:50%;background:var(--a);color:var(--aFg);font-size:calc(17px*var(--tx,1));font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:var(--elev-raise);}
+.dt-rec-t{font-size:calc(12px*var(--tx,1));color:var(--t2);line-height:1.35;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+/* RETRO, AS ONE LAYER.
+   The old approach redrew every cover through a canvas, one image at a time, and
+   that is what ran overnight stuck at "45396 / 45400". This is a single fixed
+   pane laid over the content: a pixel grid and a slight vertical bloom, drawn
+   once by the compositor and never touched again.
+   It starts at the top of the search bar (set from the real element, so it holds
+   at any width) and runs to the bottom, which leaves the WatchList mark above it
+   crisp. pointer-events:none, so nothing under it stops being pressable.
+   It is a SIBLING of the scroller, never an ancestor: a filter or a stacking
+   context wrapped around the page would make itself the containing block for the
+   fixed nav and every sheet, and they would all detach.
+   Honest about what it is: CSS can tint, line and bloom what is beneath it, but
+   there is no property that mosaics live pixels. This reads as a pixel screen
+   rather than genuinely resampling the page, which is the trade that keeps
+   scrolling smooth. */
+/* The image mosaic is OUT for now. Laying a cover out at 1/N and scaling it back
+   up did produce real blocks, but in the live grid it came out as a magnified
+   corner of each cover rather than the whole thing shrunk: the fractional
+   width/height interacts with object-fit and the grid's own aspect-ratio in a
+   way my isolated test did not reproduce, because that test used one card with
+   an explicit --card-w and the real grid sizes itself.
+   Verified wrong on real covers, so it comes out until it is verified right on
+   real covers. The bit settings and the scanline stay. */
+/* FLAT COLOUR, ON EVERY PIECE OF ARTWORK.
+   Real mosaicking is done by the canvas pass; this is the colour half. Each
+   channel snaps to a set number of steps, so gradients become flat bands. The
+   step counts are high enough that hues survive — too few and a skin tone lands
+   on magenta because red rounded up while green rounded down. */
+[data-retro] .pcard-img,[data-retro] .rz-img,[data-retro] .pk-cover,[data-retro] .dt-cover,[data-retro] .dt-banner-img,[data-retro] .hero-bg-img,[data-retro] .sd-art,[data-retro] .rtm-art,[data-retro] .ns-art img,[data-retro] .ns-vs-art img{
+  filter:url(#wl-pal10);
+}
+[data-retro][data-bits="8"] .pcard-img,[data-retro][data-bits="8"] .rz-img,[data-retro][data-bits="8"] .pk-cover,[data-retro][data-bits="8"] .dt-cover,[data-retro][data-bits="8"] .dt-banner-img,[data-retro][data-bits="8"] .hero-bg-img,[data-retro][data-bits="8"] .sd-art,[data-retro][data-bits="8"] .rtm-art,[data-retro][data-bits="8"] .ns-art img,[data-retro][data-bits="8"] .ns-vs-art img{
+  filter:url(#wl-pal4) saturate(1.1);
+}
+[data-retro][data-bits="16"] .pcard-img,[data-retro][data-bits="16"] .rz-img,[data-retro][data-bits="16"] .pk-cover,[data-retro][data-bits="16"] .dt-cover,[data-retro][data-bits="16"] .dt-banner-img,[data-retro][data-bits="16"] .hero-bg-img,[data-retro][data-bits="16"] .sd-art,[data-retro][data-bits="16"] .rtm-art,[data-retro][data-bits="16"] .ns-art img,[data-retro][data-bits="16"] .ns-vs-art img{
+  filter:url(#wl-pal6) saturate(1.06);
+}
+/* The small source has to be drawn as squares, not smoothed back into a blur. */
+/* The canvas pass can only touch an <img>. Character portraits, episode stills,
+   recommendation covers and the hero are painted as background-image, so they
+   take the CSS route instead — same look, no canvas, and it costs nothing. */
+[data-retro] .pcard-img,[data-retro] .rz-img,[data-retro] .pk-cover,[data-retro] .dt-cover,
+[data-retro] .dt-banner-img,[data-retro] .hero-bg-img,[data-retro] .sd-art,[data-retro] .rtm-art,
+[data-retro] .ns-art img,[data-retro] .ns-vs-art img,
+[data-retro] .fy-img,[data-retro] .pick-img,[data-retro] .ptrail-art,[data-retro] .rc-note-img,
+[data-retro] .sched-thumb,
+[data-retro] .dt-char-img,[data-retro] .dt-ep-img,[data-retro] .dt-rec-img,
+[data-retro] .hero-bg,[data-retro] .pop-cover,
+[data-retro] .sv-mosaic i{image-rendering:pixelated;}
+/* None: keep the scanlines, the bevels and the pixel type; leave the pictures
+   exactly as they are. */
+[data-retro][data-bits="off"] .pcard-img,[data-retro][data-bits="off"] .rz-img,[data-retro][data-bits="off"] .pk-cover,[data-retro][data-bits="off"] .dt-cover,[data-retro][data-bits="off"] .dt-banner-img,[data-retro][data-bits="off"] .hero-bg-img,[data-retro][data-bits="off"] .sd-art,[data-retro][data-bits="off"] .rtm-art,[data-retro][data-bits="off"] .ns-art img,[data-retro][data-bits="off"] .ns-vs-art img{filter:none;image-rendering:auto;}
+/* The storage slider. One control, its current value stated in words above it,
+   and the two ends labelled — a slider whose stops are unlabelled is a slider you
+   have to drag to understand. */
+.store-now{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:2px 0 8px;}
+.store-now-v{font-family:var(--fd);font-size:calc(26px*var(--tx,1));font-weight:800;letter-spacing:-.02em;color:var(--t1);}
+.store-now-k{font-size:calc(13px*var(--tx,1));color:var(--t3);}
+.store-range{width:100%;-webkit-appearance:none;appearance:none;height:26px;background:transparent;}
+.store-range::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:var(--bg4);border:1px solid var(--b2);}
+.store-range::-moz-range-track{height:6px;border-radius:99px;background:var(--bg4);border:1px solid var(--b2);}
+.store-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:26px;margin-top:-11px;
+  border-radius:99px;background:var(--a);border:2px solid var(--bg);box-shadow:0 4px 14px -4px var(--glow);}
+.store-range::-moz-range-thumb{width:26px;height:26px;border:2px solid var(--bg);border-radius:99px;background:var(--a);}
+.store-range:focus-visible{outline:2px solid var(--a2);outline-offset:4px;border-radius:99px;}
+.store-ends{display:flex;justify-content:space-between;margin-top:2px;font-size:calc(12px*var(--tx,1));color:var(--t3);}
+
+.bits-sw{flex:1;min-width:0;padding:8px 6px;border-radius:10px;font-size:calc(12px*var(--tx,1));font-weight:800;
+  background:var(--bg3);border:1px solid var(--bn2);color:var(--t3);cursor:pointer;white-space:nowrap;}
+.bits-sw.on{color:var(--t1);border-color:var(--a);background:var(--ag);}
+.retro-px{display:none;}
+[data-retro] .retro-px{
+  display:block;position:fixed;left:0;right:0;bottom:0;top:var(--rpx-top,132px);
+  z-index:59;pointer-events:none;
+  /* SCANLINES ONLY. The first version drew 1px lines every 2px in BOTH
+     directions, which is a mesh covering half of every pixel on screen — over
+     artwork that reads as a grey screen door, not as a pixel display, and it
+     fought the thing it was supposed to support. The mosaic on the images IS the
+     effect; this is a whisper of CRT on top of it, horizontal only. */
+  background-image:repeating-linear-gradient(to bottom,rgba(0,0,0,.10) 0 1px,transparent 1px 4px);
+  mix-blend-mode:multiply;
+}
+/* 8-BIT: the line you can actually see, because that era's screens showed it. */
+[data-retro][data-bits="8"] .retro-px{
+  background-image:repeating-linear-gradient(to bottom,rgba(0,0,0,.20) 0 1px,transparent 1px 3px);
+}
+[data-retro][data-bits="16"] .retro-px{
+  background-image:repeating-linear-gradient(to bottom,rgba(0,0,0,.13) 0 1px,transparent 1px 4px);
+}
+/* 64-BIT: barely a texture, plus the glow a good CRT put around bright things.
+   At this setting the blocks are the whole point and the screen gets out of the
+   way. */
+[data-retro][data-bits="64"] .retro-px{
+  background-image:repeating-linear-gradient(to bottom,rgba(0,0,0,.06) 0 1px,transparent 1px 5px);
+}
+[data-retro][data-bits="64"] .retro-px::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 80% at 50% 0%,rgba(255,255,255,.04),transparent 62%);
+  mix-blend-mode:screen;
+}
+/* The grid is the whole effect, and on a low-resolution screen the cells turn
+   into mush — they get a touch bigger where the pixels are physically larger. */
+@media (max-width:380px){[data-retro] .retro-px{background-size:auto;}}
+/* No reduced-motion variant: this pane does not move. It was a defensive habit
+   copied from the animated effects, and because it targeted [data-retro] it beat
+   the plain 16-bit rule while losing to the more specific 8 and 64 ones — so the
+   middle setting quietly rendered a different, thinner grid than the two either
+   side of it for anyone with reduced motion on. */
+/* THE WALKTHROUGH.
+   A ring around a real control rather than a picture of one. The dimming is a
+   single enormous box-shadow spreading out from the hole, which is why there is
+   no full-screen panel here: a panel would have to sit ON TOP of the thing it is
+   pointing at, and then you could not press it. Nothing here takes pointer
+   events except the card, so every control stays live and the step you are being
+   shown is the step you can actually do. */
+.wt{position:fixed;inset:0;z-index:96;display:none;pointer-events:none;}
+.wt.on{display:block;}
+.wt-hole{position:fixed;border-radius:18px;pointer-events:none;
+  box-shadow:0 0 0 9999px rgba(0,0,0,.74),0 0 0 3px var(--a),0 0 26px 4px var(--glow);
+  transition:top var(--dur-sheet) cubic-bezier(.2,1,.28,1),left var(--dur-sheet) cubic-bezier(.2,1,.28,1),
+             width var(--dur-sheet) cubic-bezier(.2,1,.28,1),height var(--dur-sheet) cubic-bezier(.2,1,.28,1);}
+.wt-card{position:fixed;pointer-events:auto;width:min(340px,calc(100vw - 28px));
+  padding:16px 16px 12px;border-radius:18px;background:var(--bg2);border:1px solid var(--b3);
+  box-shadow:var(--elev-overlay);transition:top var(--dur-sheet) cubic-bezier(.2,1,.28,1),left var(--dur-sheet) cubic-bezier(.2,1,.28,1);}
+.wt-step{font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--a2);}
+/* Flat, two pixels, the same measure the cards and shelf heads use. Not a pill,
+   not a glow: it is the same object as the rule under a shelf head, so the tour
+   is measured in the app's own language rather than in a borrowed one. */
+.wt-meter{height:2px;margin-top:8px;background:var(--bn2);overflow:hidden;}
+.wt-meter i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);
+  background:var(--a);transition:transform var(--dur-sheet) cubic-bezier(.2,1,.3,1);}
+.wt-t{margin-top:6px;font-family:var(--fd);font-size:calc(17px*var(--tx,1));font-weight:800;letter-spacing:-.02em;color:var(--t1);line-height:1.2;}
+.wt-b{margin-top:8px;font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);}
+.wt-b b{color:var(--t1);}
+/* A step you cannot skip says why, instead of just refusing to advance. */
+.wt-need{margin-top:8px;padding:8px 12px;border-radius:10px;font-size:calc(12px*var(--tx,1));line-height:1.5;
+  background:var(--ag);border:1px solid color-mix(in srgb,var(--a) 34%,transparent);color:var(--a2);}
+.wt-row{display:flex;align-items:center;gap:8px;margin-top:12px;}
+.wt-skip,.wt-back{background:none;border:0;color:var(--t3);font-size:calc(13px*var(--tx,1));font-weight:700;
+  padding:10px 10px;margin:-10px -4px;min-height:40px;border-radius:10px;cursor:pointer;}
+.wt-skip:active,.wt-back:active{background:var(--b1);}
+.wt-next{padding:8px 16px;min-height:40px;border-radius:10px;border:0;background:var(--a);color:var(--aFg);
+  font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;cursor:pointer;box-shadow:0 8px 20px -8px var(--glow);}
+.wt-next:disabled{background:var(--bg4);color:var(--t3);box-shadow:none;cursor:default;}
+/* Comes in from the side and stops short of the edge, so the list underneath is
+   still visible behind it — this is a reference you glance at, not a place you
+   go. On a phone there is no room for that, so it takes the width. */
+.sdrawer{position:fixed;top:0;right:0;bottom:0;z-index:88;width:min(420px,86vw);
+  display:flex;flex-direction:column;background:var(--bg2);border-left:1px solid var(--b3);
+  box-shadow:-24px 0 60px rgba(0,0,0,.55);transform:translateX(102%);
+  transition:transform var(--dur-sheet) cubic-bezier(.2,1,.28,1);overflow:hidden;}
+.sdrawer.on{transform:none;}
+@media (max-width:520px){.sdrawer{width:100%;}}
+.sd-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:calc(var(--safe-t) + 14px) 16px 12px;border-bottom:1px solid var(--b1);}
+.sd-h-t{flex:1;min-width:0;display:flex;align-items:center;gap:8px;
+  font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;color:var(--t1);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sd-h-t .ico{width:16px;height:16px;color:var(--a2);flex:none;}
+.sd-x{flex:0 0 auto;padding:11px 12px;margin:-11px -6px -11px 0;min-height:40px;display:inline-flex;align-items:center;
+  background:none;border:0;color:var(--t2);font-size:calc(13px*var(--tx,1));font-weight:700;border-radius:10px;cursor:pointer;}
+.sd-x:active{background:var(--b1);}
+#sdBody{flex:1;min-height:0;overflow-y:auto;padding:14px 16px calc(var(--safe-b) + 20px);}
+.sd-row{width:100%;display:flex;align-items:center;gap:12px;padding:8px;margin-bottom:8px;border-radius:14px;
+  background:var(--bg3);border:1px solid var(--b1);color:var(--t1);text-align:left;cursor:pointer;
+  transition:border-color var(--dur-move),background var(--dur-move);}
+.sd-row:active{transform:scale(.99);}
+.sd-row.cur{border-color:var(--a);background:var(--ag);}
+.sd-row > .ico{flex:none;width:16px;height:16px;color:var(--t3);}
+.sd-art{flex:0 0 auto;width:46px;height:66px;border-radius:6px;object-fit:cover;background:var(--bg4);display:block;}
+.sd-art.ph{display:flex;align-items:center;justify-content:center;font-family:var(--fd);font-weight:800;font-size:calc(17px*var(--tx,1));color:var(--t3);}
+.sd-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
+.sd-t{font-size:calc(13px*var(--tx,1));font-weight:800;line-height:1.35;color:var(--t1);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.sd-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
+.sd-kind{font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;color:var(--t3);}
+.sd-yr{font-size:calc(10px*var(--tx,1));color:var(--t3);font-variant-numeric:tabular-nums;}
+/* The whole point of the drawer: where each one stands, without opening it. */
+.sd-st{font-size:calc(10px*var(--tx,1));font-weight:800;padding:2px 8px;border-radius:99px;
+  background:var(--bg4);border:1px solid var(--bn2);color:var(--t3);white-space:nowrap;}
+.sd-st.finished{color:var(--fin);border-color:color-mix(in srgb,var(--fin) 40%,transparent);}
+.sd-st.watching{color:var(--wat);border-color:color-mix(in srgb,var(--wat) 40%,transparent);}
+.sd-st.plan{color:var(--pln);border-color:color-mix(in srgb,var(--pln) 40%,transparent);}
+.sd-st.dropped{color:var(--drp);}
+.sd-st.soon{color:var(--a2);border-color:color-mix(in srgb,var(--a) 34%,transparent);}
+.sd-here{flex:0 0 auto;font-size:calc(12px*var(--tx,1));font-weight:800;color:var(--a2);}
+/* Offered, never done for you. */
+.dt-rewatch{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 12px;border-radius:14px;
+  background:var(--ag);border:1px solid color-mix(in srgb,var(--a) 32%,transparent);}
+.dt-rewatch-ic{flex:0 0 auto;width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--a) 22%,transparent);color:var(--a2);}
+.dt-rewatch-ic .ico{width:15px;height:15px;}
+.dt-rewatch-c{flex:1;min-width:0;}
+.dt-rewatch-t{font-size:calc(13px*var(--tx,1));font-weight:800;color:var(--t1);line-height:1.35;}
+.dt-rewatch-s{margin-top:2px;font-size:calc(12px*var(--tx,1));color:var(--t2);line-height:1.35;}
+.dt-rewatch-go{flex:0 0 auto;padding:8px 12px;min-height:38px;border-radius:10px;border:0;
+  background:var(--a);color:var(--aFg);font-size:calc(12px*var(--tx,1));font-weight:800;cursor:pointer;white-space:nowrap;}
+.dt-rewatch-go:active{transform:scale(.97);}
+.dt-seasons{display:flex;flex-direction:column;gap:8px;}
+.dt-season{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--bg3);border:1px solid var(--b1);border-radius:14px;padding:8px 12px;transition:border-color var(--dur-move),background var(--dur-move);}
+.dt-season.cur{border-color:var(--a);background:var(--ag);}
+.dt-season:active{transform:scale(.99);}
+.dt-season img,.dt-season .ph{width:40px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--bg4);}
+.dt-season .ph{display:flex;align-items:center;justify-content:center;font-family:var(--fd);font-size:calc(17px*var(--tx,1));font-weight:800;color:var(--t3);}
+.dt-season-info{flex:1;min-width:0;}
+.dt-season-t{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:700;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dt-season-s{font-size:calc(12px*var(--tx,1));color:var(--t3);margin-top:2px;}
+.dt-season .ico{width:16px;height:16px;color:var(--t3);flex-shrink:0;}
+.dt-next{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:8px 8px 8px 12px;border-radius:14px;
+  background:var(--bg3);border:1px solid var(--bn2);}
+/* Label over title, not beside it. Side by side, a phone had to drop the label to
+   fit, and what was left was a clipped title with no reason to be there. Stacked,
+   both fit and the title gets two lines before it clips. */
+.dt-next-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.dt-next-k{font-size:calc(12px*var(--tx,1));font-weight:600;letter-spacing:0;color:var(--t3);}
+.dt-next-t{font-size:calc(13px*var(--tx,1));font-weight:600;line-height:1.35;color:var(--t1);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+/* Filled in the accent, this was a second primary button sitting directly above
+   the real one — two solid calls to action, four lines apart, and the louder of
+   the two was the smaller job. It states its offer quietly now and lets Start
+   Watching be the thing you press. */
+.dt-next-go{flex:0 0 auto;padding:8px 12px;border-radius:99px;background:transparent;
+  border:1px solid color-mix(in srgb,var(--a) 55%,transparent);color:var(--a2);
+  font-size:calc(12px*var(--tx,1));font-weight:700;transition:background-color var(--dur-move);}
+.dt-next-go:active{background:var(--ag);}
+.dt-next-x{flex:0 0 auto;display:flex;color:var(--t3);padding:4px;}
+.dt-next-x .ico{width:14px;height:14px;}
+
+.dt-season-here{font-size:calc(12px*var(--tx,1));font-weight:800;color:var(--a2);flex-shrink:0;}
+/* Marks a row that will put itself on your list when tapped, so the difference
+   between "open this" and "add and open this" is visible before you commit. */
+.dt-season-add{flex-shrink:0;display:flex;opacity:.6;}
+.dt-season-add .ico{width:15px;height:15px;color:var(--t2);}
+.dt-season{cursor:pointer;}
+.dt-seasons-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px;}
+.dt-seasons-head .dt-label{margin:0;}
+.dt-seenall{display:inline-flex;align-items:center;gap:6px;font-size:calc(12px*var(--tx,1));font-weight:800;color:var(--a2);background:var(--ag);border:1px solid var(--b2);border-radius:99px;padding:6px 12px;flex-shrink:0;}
+.dt-seenall .ico{width:13px;height:13px;}
+.dt-season.off{opacity:.66;}
+.dt-season.done{border-color:#34c472;background:rgba(52,196,114,0.09);opacity:1;}
+.dt-seen-btn{flex-shrink:0;width:30px;height:30px;border-radius:50%;border:2px solid var(--b3);display:flex;align-items:center;justify-content:center;background:transparent;color:var(--t3);transition:background var(--dur-move),border-color var(--dur-move),color var(--dur-move);}
+.dt-seen-btn.on{background:var(--fin);border-color:var(--fin);color:#08160d;}
+.dt-seen-btn .ico{width:15px;height:15px;}
+.dt-season-load{font-size:calc(12px*var(--tx,1));color:var(--t3);padding:8px 2px;display:flex;align-items:center;gap:8px;}
+.dt-season-load .ico{width:15px;height:15px;animation:spin .9s linear infinite;}
+.dt-season-up{font-size:calc(12px*var(--tx,1));font-weight:800;color:var(--wat);flex-shrink:0;white-space:nowrap;}
+.ai-insight-box{
+  font-size:calc(13px*var(--tx,1));line-height:1.5;border-radius:14px;padding:12px 12px;
+  background:linear-gradient(135deg,var(--ag),transparent 70%);border:1px solid var(--b2);
+}
+.ai-badge{font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--a2);margin-bottom:6px;}
+/* Watch button — the primary action on an anime, so it gets the accent and full width */
+.dt-watch{width:100%;margin-top:16px;padding:16px;border-radius:14px;border:none;background:var(--a);color:var(--aFg);font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 22px -6px var(--glow);transition:transform var(--dur-press);}
+/* A show that hasn't aired can't be started. The button stays where it is and
+   says when episode 1 lands, instead of disappearing (which reads as broken) or
+   offering to play nothing. */
+/* Beside Watch, not instead of it: the same width and shape so it reads as the
+   second half of one decision, quieter so it never competes with just watching. */
+.dt-together{width:100%;margin-top:8px;padding:12px;border-radius:14px;
+  background:var(--bg4);border:1px solid var(--b2);color:var(--t1);
+  font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;letter-spacing:-.02em;
+  display:flex;align-items:center;justify-content:center;gap:8px;transition:transform var(--dur-press),border-color var(--dur-move);}
+.dt-together .ico{width:16px;height:16px;color:var(--a2);}
+.dt-together:active{transform:scale(.98);}
+/* The live-party rail. Sits above every shelf on home because it is the one
+   thing there with a clock on it. Deliberately quiet — a card, not an alert —
+   since it appears unprompted and would wear thin as a red banner. */
+/* A member row carries a name, a status line and up to four controls. Inline on
+   a phone that leaves the name no room, so the controls drop to their own line
+   as soon as they would start squeezing it. */
+.adm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.adm-who{flex:1 1 11rem;min-width:0;}
+.adm-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto;}
+.adm-acts .src-tag{white-space:nowrap;}
+@media (max-width:430px){
+  .adm-who{flex:1 1 100%;}
+  .adm-acts{margin-left:0;}
+}
+.ptrail{margin:0 20px 16px;display:flex;flex-direction:column;gap:8px;}
+.ptrail-row{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;
+  background:var(--bg3);border:1px solid var(--b2);}
+.ptrail-art{width:38px;height:52px;flex:0 0 auto;border-radius:6px;object-fit:cover;background:var(--bg4);}
+.ptrail-txt{min-width:0;flex:1;}
+.ptrail-live{display:inline-flex;align-items:center;gap:6px;font-family:var(--fd);font-size:calc(10px*var(--tx,1));
+  font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--a2);}
+.ptrail-live .ico{width:11px;height:11px;}
+/* The dot is the only motion on the row: enough to read as "now", small enough
+   to ignore. Held still for anyone who asked the OS for less movement. */
+.ptrail-live::after{content:'';width:5px;height:5px;border-radius:50%;background:var(--a2);
+  animation:ptpulse 2s ease-in-out infinite;}
+@keyframes ptpulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.ptrail-live::after{animation:none}}
+.ptrail-who{margin-top:2px;font-size:calc(13px*var(--tx,1));color:var(--t2);line-height:1.35;
+  overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.ptrail-who b{color:var(--t1);font-weight:800;}
+.ptrail-go{flex:0 0 auto;min-height:44px;padding:8px 16px;border-radius:10px;border:none;background:var(--a);color:var(--aFg);
+  font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:800;letter-spacing:-.02em;transition:transform var(--dur-press);}
+.ptrail-go:active{transform:scale(.96);}
+.ptrail-go.on{background:var(--bg4);color:var(--t2);border:1px solid var(--b2);}
+.dt-watch:disabled{background:var(--bg4);color:var(--t2);border:1px solid var(--b2);box-shadow:none;cursor:default;}
+.dt-watch:disabled .ico{opacity:.7;}
+.dt-watch:active{transform:scale(.97);}
+.dt-pin-toggle{width:100%;margin-top:8px;padding:8px;background:none;border:none;color:var(--t2);font-family:inherit;font-size:calc(13px*var(--tx,1));font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:color var(--dur-move);}
+.dt-pin-toggle:active{color:var(--t1);}
+.dt-pin-toggle svg{width:14px;height:14px;}
+.dt-watch .ico{width:19px;height:19px;fill:currentColor;}
+/* Full-screen in-app player */
+/* Rotating a phone re-lays the entire app out in one go. Anything with a
+   transition animates THROUGH the new geometry instead of snapping to it —
+   on a player that fills the screen, that reads as the video tearing or
+   tilting. Motion is suppressed for the length of the rotation and restored
+   straight after. Animations (spinners) keep running; only transitions, which
+   are the ones interpolating toward stale geometry, are cut. */
+html.rotating *,html.rotating *::before,html.rotating *::after{transition:none!important;}
+/* The billboard's Ken Burns pan keeps compositing full-screen images behind the
+   player, where nobody can see them, for the whole length of an episode. */
+html.watching .bb-slide .hero-bg-img{animation-play-state:paused!important;}
+
+/* The tilt during a rotation is the VIDEO, not our chrome — reported that way,
+   and the frame that started this shows exactly that: upright UI, content at an
+   angle. A cross-origin iframe gets its own compositing layer, and iOS
+   re-projects that layer through its rotation animation while our chrome has
+   already re-laid out. We cannot reach inside the frame to stop it, and nothing
+   we do to our own layers changes what the compositor does to theirs.
+   So don't show it. The wrap behind is already black, playback and audio
+   continue untouched (opacity, not visibility — nothing is torn down), and the
+   video reappears once the geometry has settled. Half a second of black beats
+   half a second of a picture sliding at an angle. */
+html.rotating .pv-frame{opacity:0;}
+/* Belt and braces: even if the class is somehow set while iOS is presenting,
+   never hide the element it is presenting from. */
+html.rotating .pv-frame:fullscreen,html.rotating .pv-frame:-webkit-full-screen{opacity:1!important;}
+.playerview{position:fixed;inset:0;z-index:120;background:#000;display:flex;flex-direction:column;transform:translateY(100%);transition:transform var(--dur-sheet) cubic-bezier(.2,1,.28,1);}
+/* `none`, not `translateY(0)`. A position:fixed element that still carries a
+   transform is composited against a snapshotted viewport and becomes the
+   containing block for its fixed descendants — and iOS resizes the visual
+   viewport in stages through a rotation, so that layer lags or mis-scales while
+   the rest of the page has already moved. translateY(0) is a transform;
+   `none` is the identity, so the slide-in still animates from translateY(100%)
+   but nothing is left composited once it's open. */
+.playerview.on{transform:none;}
+.pv-top{flex-shrink:0;display:flex;align-items:center;gap:8px;
+  /* #app takes the left/right safe area in landscape, but the player is a fixed
+     overlay OUTSIDE #app, so it never did — which is why the back button, the
+     title and the episode controls ran into the rounded corners and the notch
+     the moment you turned the phone. The chrome insets; the video still fills
+     the screen edge to edge, which is the point of turning it. */
+  padding:calc(var(--safe-t) + 12px) max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left));background:linear-gradient(180deg,#161618 0%,#0a0a0c 100%);border-bottom:1px solid rgba(255,255,255,.06);}
+/* on the player's black surface the back button joins the glass button set (scoped so the share view's back is untouched) */
+.playerview .sv-back{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;transition:background var(--dur-move),transform var(--dur-press);}
+.playerview .sv-back:active{transform:scale(.9);background:rgba(255,255,255,.15);}
+.pv-title{flex:1;min-width:0;font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;letter-spacing:-.02em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* The episode number is also the control that corrects it — so it looks like a
+   control. A dashed underline under coloured text is the web's oldest "this
+   might be a link" hedge; a small filled chip just says press me. */
+.pv-title .pv-ep{margin-left:8px;color:var(--a2);font-weight:800;font-size:calc(12px*var(--tx,1));cursor:pointer;
+  display:inline-flex;align-items:center;padding:4px 8px;border-radius:99px;vertical-align:1px;
+  background:color-mix(in srgb,var(--a) 22%,transparent);border:1px solid color-mix(in srgb,var(--a) 34%,transparent);}
+.pv-title .pv-ep:active{transform:scale(.94);}
+/* ITS OWN ROW, under the header — see the markup for why. */
+.pv-epbar{flex-shrink:0;display:flex;align-items:center;gap:8px;
+  padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));
+  background:#0a0a0c;border-bottom:1px solid rgba(255,255,255,.06);}
+.pv-epbar[hidden]{display:none;}
+.pv-epbar-q{flex:1;min-width:0;font-size:calc(12px*var(--tx,1));font-weight:700;color:rgba(255,255,255,.62);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pv-epbar-step{flex:0 0 auto;display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);}
+.pv-epbar-b{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  background:transparent;border:0;color:#fff;cursor:pointer;transition:background var(--dur-move),transform var(--dur-press);}
+.pv-epbar-b .ico{width:16px;height:16px;}
+.pv-epbar-b:active{transform:scale(.9);background:rgba(255,255,255,.14);}
+.pv-epbar-n{min-width:34px;text-align:center;color:#fff;font-family:var(--fd);font-weight:800;font-size:calc(17px*var(--tx,1));font-variant-numeric:tabular-nums;}
+.pv-epbar-go{flex:0 0 auto;height:38px;padding:0 12px;border-radius:14px;border:0;background:var(--a);color:var(--aFg);
+  display:flex;align-items:center;gap:6px;font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:800;cursor:pointer;white-space:nowrap;
+  box-shadow:0 6px 16px -8px var(--glow);transition:transform var(--dur-press);}
+.pv-epbar-go .ico{width:15px;height:15px;}
+.pv-epbar-go:active{transform:scale(.96);}
+.pv-epbar-x{width:32px;height:32px;flex:0 0 auto;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  background:transparent;border:0;color:rgba(255,255,255,.5);cursor:pointer;}
+.pv-epbar-x .ico{width:15px;height:15px;}
+/* On a phone the question is the first thing to go — the stepper and the confirm
+   button are the parts you actually operate, and the button already names the
+   episode it will set. Truncating it to "Which ep…" helps nobody. */
+@media (max-width:520px){.pv-epbar-q{display:none;}.pv-epbar-step{flex:1;justify-content:center;}}
+.pv-ext{width:40px;height:40px;flex-shrink:0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;transition:background var(--dur-move),transform var(--dur-press);}
+.pv-ext .ico{width:18px;height:18px;}
+.pv-ext:active{transform:scale(.9);background:rgba(255,255,255,.15);}
+.pv-frame-wrap{flex:1;min-height:0;position:relative;background:#000;}
+.pv-frame{position:absolute;inset:0;width:100%;height:100%;border:0;}
+/* A site opened inside WatchList filled the pane edge to edge against black,
+   which reads as the app having been replaced rather than as something being
+   shown inside it. On a wide screen there is room to say otherwise: an inset,
+   a radius and a shadow make it an object on a surface, which is what it is.
+   `inset:0` resolves against the padding box, so padding the wrapper insets the
+   frame without touching the markup.
+
+   Phones keep every pixel. There the video IS the screen, and a decorative
+   border is just area taken from the thing being watched. */
+@media (min-width:900px){
+  .pv-frame-wrap{padding:12px 16px 16px;
+    background:radial-gradient(120% 90% at 50% 0%,#15151a 0%,#0a0a0c 72%);}
+  .pv-frame{border-radius:10px;background:#000;
+    box-shadow:0 18px 48px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.07);}
+}
+/* Fullscreen is fullscreen: nothing between the person and the picture. */
+.pv-frame:fullscreen,.pv-frame:-webkit-full-screen{border-radius:0;box-shadow:none;}
+.pv-pause{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;text-align:center;padding:24px;}
+.pv-pause.on{display:flex;}
+.pv-pause-ico{width:54px;height:54px;position:relative;}
+.pv-pause-ico::before,.pv-pause-ico::after{content:"";position:absolute;top:6px;bottom:6px;width:15px;border-radius:6px;background:#fff;}
+.pv-pause-ico::before{left:8px;}
+.pv-pause-ico::after{right:8px;}
+.pv-pause-t{font-family:var(--fd);font-size:calc(21px*var(--tx,1));font-weight:800;}
+.pv-pause-s{font-size:calc(13px*var(--tx,1));color:rgba(255,255,255,.7);max-width:260px;line-height:1.35;}
+.pv-host{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:12px 14px calc(var(--safe-b) + 12px);background:linear-gradient(0deg,#161618 0%,#0a0a0c 100%);border-top:1px solid rgba(255,255,255,.06);}
+.pv-host-main{flex:1;height:48px;border-radius:14px;background:var(--a);color:var(--aFg,#fff);border:0;font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px -8px var(--glow);}
+.pv-host-main.paused{background:#2fbf6b;box-shadow:0 8px 22px -8px rgba(47,191,107,.5);}
+.pv-host-next{height:48px;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;}
+.pv-host-chat{width:50px;height:48px;flex-shrink:0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;}
+.pv-host-main:active,.pv-host-next:active,.pv-host-chat:active{transform:scale(.96);}
+.pv-host-chat .ico{width:19px;height:19px;}
+.pv-nav{flex-shrink:0;padding:0 max(14px,env(safe-area-inset-right)) calc(var(--safe-b) + 12px) max(14px,env(safe-area-inset-left));background:linear-gradient(0deg,#161618 0%,#0a0a0c 100%);border-top:1px solid rgba(255,255,255,.06);}
+/* A hairline the full width of the bar: how far into the series this episode is,
+   read without counting. It sits ON the bar's top edge, so it costs no height. */
+.pv-nav-prog{height:2px;margin:0 calc(-1 * max(14px,env(safe-area-inset-left))) 0 calc(-1 * max(14px,env(safe-area-inset-right)));background:rgba(255,255,255,.08);overflow:hidden;}
+.pv-nav-prog span{display:block;height:100%;width:0;background:var(--a);border-radius:0 2px 2px 0;transition:width var(--dur-sheet) cubic-bezier(.2,1,.28,1);}
+.pv-nav-row{display:flex;align-items:center;gap:8px;padding-top:12px;}
+.pv-nav-arrow{width:50px;height:54px;flex-shrink:0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;transition:opacity var(--dur-move),transform var(--dur-press),background var(--dur-move);}
+.pv-nav-arrow .ico{width:22px;height:22px;}
+.pv-nav-arrow:active{transform:scale(.93);background:rgba(255,255,255,.15);}
+.pv-nav-arrow:disabled{opacity:.28;pointer-events:none;}
+.pv-nav-mark{flex:1;min-width:0;height:54px;border-radius:14px;background:var(--a);border:0;color:var(--aFg,#fff);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  box-shadow:0 8px 22px -8px var(--glow);transition:transform var(--dur-press);}
+.pv-nav-mark-t{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;letter-spacing:-.02em;line-height:1.2;white-space:nowrap;}
+.pv-nav-mark-s{font-size:calc(10px*var(--tx,1));font-weight:700;line-height:1;opacity:.72;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.pv-nav-mark-s:empty{display:none;}
+.pv-nav-mark:active{transform:scale(.98);}
+.pv-nav-mark:disabled{opacity:.5;pointer-events:none;}
+.dt-actions{display:flex;gap:8px;margin-top:8px;}
+/* Sized by their labels: in three equal thirds "Recommend" ran into its own edge. */
+.dt-actions .dact{flex:1 1 auto;padding:0 8px;gap:6px;}
+.dt-actions .dact.danger{flex:0 0 46px;}
+/* The bar is fixed to the bottom, so on a phone it rode up on top of the keyboard
+   and sat across the middle of the screen while you typed in search. */
+@media (pointer:coarse){ body:has(#searchIn:focus) .nav{display:none;} }
+/* One long word ("MARRIAGETOXIN") has nowhere to break and ran into the next card. */
+.pcard-title{overflow-wrap:anywhere;}
+/* These had no horizontal padding and were not flex, so the space between an
+   icon and its label was a collapsed text space — tight enough to touch the
+   letters on the busiest button. A row with a real gap, real side padding, and
+   one height across all four. */
+.dact{
+  flex:1 1 0;min-width:0;height:46px;padding:0 8px;border-radius:14px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font-size:calc(12px*var(--tx,1));font-weight:800;line-height:1;
+  background:var(--bg4);border:1px solid var(--b2);color:var(--t1);
+  white-space:nowrap;overflow:hidden;
+}
+.dact .ico{width:14px;height:14px;flex:none;}
+.dact.ai-act{color:var(--a2);border-color:var(--ag);background:var(--ag);}
+/* Icon-only, so it is a square of the same height rather than a slab of some
+   other width sitting beside three that match each other. */
+.dact.danger{color:#ff6b6b;flex:0 0 46px;padding:0;}
+/* "Recommend" is the longest label and a phone is the narrowest case: at 390px
+   the side padding was being eaten before the word was. The padding gives way
+   first, then the gap, and only then the type. */
+@media (max-width:440px){.dact{padding:0 6px;gap:6px;}}
+@media (max-width:360px){.dact{font-size:calc(10px*var(--tx,1));gap:6px;padding:0 4px;}.dact .ico{width:13px;height:13px;}}
+
+/* ── FORMS ── */
+.fgroup{margin-bottom:16px;}
+.flabel{display:block;font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t2);margin-bottom:8px;}
+.finput,.ftextarea{
+  width:100%;padding:12px 12px;border-radius:14px;font-size:calc(15px*var(--tx,1));font-family:inherit;
+  background:var(--bg3);border:1px solid var(--bn);color:var(--t1);outline:none;
+  transition:border-color var(--dur-move),box-shadow var(--dur-move),background var(--dur-move);box-shadow:var(--elev1);
+}
+.finput:focus,.ftextarea:focus{border-color:var(--a);box-shadow:0 0 0 3px var(--ag);background:var(--bg2);}
+.finput::placeholder,.ftextarea::placeholder{color:var(--t3);}
+.ftextarea{min-height:88px;resize:vertical;line-height:1.5;}
+.frow2{display:flex;gap:12px;}
+.frow2 .fgroup{flex:1;}
+.status-pick{display:flex;gap:8px;}
+.spick{flex:1;padding:12px 0;border-radius:14px;font-size:calc(10px*var(--tx,1));font-weight:800;background:var(--bg3);border:1px solid var(--bn);color:var(--t2);transition:background-color var(--dur-press),border-color var(--dur-press),color var(--dur-press);box-shadow:var(--elev1);}
+.spick.on-plan,.spick.on-watching,.spick.on-finished,.spick.on-dropped{
+  background:color-mix(in srgb,var(--a) 20%,var(--bg3));border-color:transparent;color:var(--a2);
+  box-shadow:0 3px 12px -5px var(--glow);
+}
+.submit-btn{
+  width:100%;padding:16px 0;margin-top:8px;border-radius:14px;font-size:calc(15px*var(--tx,1));font-weight:800;letter-spacing:-.02em;
+  background:var(--a);color:var(--aFg);box-shadow:0 8px 22px -6px var(--glow);
+}
+.submit-btn:active{transform:scale(0.985);opacity:0.9;}
+.autofill-btn{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 0;margin-bottom:16px;border-radius:14px;font-size:calc(13px*var(--tx,1));font-weight:800;
+  background:color-mix(in srgb,var(--a) 14%,var(--bg3));border:1px solid transparent;color:var(--a2);
+  box-shadow:0 3px 12px -6px var(--glow);
+}
+.autofill-btn.loading{opacity:0.65;pointer-events:none;}
+.autofill-btn.loading span:first-child{display:inline-block;animation:spin 0.9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── AI SHEET ── */
+.ai-tabs{display:flex;gap:6px;margin-bottom:16px;}
+.aitab{flex:1;padding:8px 0;border-radius:10px;font-size:calc(12px*var(--tx,1));font-weight:800;background:var(--bg3);border:1px solid var(--b2);color:var(--t2);}
+.aitab.on{background:var(--ag);border-color:var(--a);color:var(--a2);}
+.aipanel{display:none;}
+.aipanel.on{display:block;}
+.ai-desc{font-size:calc(13px*var(--tx,1));color:var(--t2);line-height:1.5;margin-bottom:12px;}
+.ai-prompt-row{display:flex;gap:8px;margin-bottom:8px;}
+.ai-prompt-in{
+  flex:1;width:100%;padding:12px 12px;border-radius:14px;font-size:calc(13px*var(--tx,1));font-family:inherit;
+  background:var(--bg3);border:1px solid var(--b2);color:var(--t1);outline:none;min-width:0;
+}
+.ai-prompt-in:focus{border-color:var(--a);box-shadow:0 0 0 3px var(--ag);background:var(--bg2);}
+/* A pasted address is the one piece of content here that reliably outruns a
+   phone's width, and a single-line <input> can only ever show its first ~40
+   characters — the rest is gone unless you scrub a caret through it on a
+   touchscreen. That is what "it's cut off" was. These wrap, so the whole address
+   is readable at any width, and Enter still never inserts a newline: they behave
+   exactly like the inputs they replaced. */
+textarea.ai-prompt-in{resize:none;line-height:1.5;display:block;}
+.urlin{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:calc(13px*var(--tx,1));}
+.ai-prompt-in::placeholder{color:var(--t3);}
+.ai-run-btn{padding:12px 16px;border-radius:14px;font-size:calc(13px*var(--tx,1));font-weight:800;background:var(--a);color:var(--aFg);flex-shrink:0;}
+.ai-run-btn.loading{opacity:0.5;pointer-events:none;}
+.ai-resp{display:none;font-size:calc(13px*var(--tx,1));line-height:1.5;background:var(--bg3);border:1px solid var(--b1);border-radius:14px;padding:12px 16px;margin-top:4px;}
+.ai-resp.on{display:block;}
+.chat-thread{display:flex;flex-direction:column;gap:12px;min-height:240px;max-height:min(48vh,440px);overflow-y:auto;padding:6px 2px 12px;-webkit-overflow-scrolling:touch;}
+.chat-msg{max-width:86%;padding:8px 12px;border-radius:18px;font-size:calc(13px*var(--tx,1));line-height:1.5;overflow-wrap:anywhere;animation:fadeUp .24s ease both;}
+.chat-msg.me{align-self:flex-end;background:var(--a);color:var(--aFg);border-bottom-right-radius:6px;}
+.chat-msg.ai{align-self:flex-start;background:var(--bg3);border:1px solid var(--b1);color:var(--t1);border-bottom-left-radius:6px;}
+.chat-typing{display:flex;gap:4px;align-items:center;padding:12px 16px;}
+.chat-typing span{width:7px;height:7px;border-radius:50%;background:var(--t3);animation:blink 1.2s infinite;}
+.chat-typing span:nth-child(2){animation-delay:.18s;}
+.chat-typing span:nth-child(3){animation-delay:.36s;}
+@keyframes blink{0%,60%,100%{opacity:.25;transform:translateY(0);}30%{opacity:1;transform:translateY(-3px);}}
+.chat-empty{text-align:center;color:var(--t2);padding:20px 12px;}
+.chat-empty .ico{width:34px;height:34px;color:var(--a2);margin-bottom:8px;}
+.chat-empty p{font-size:calc(13px*var(--tx,1));line-height:1.5;margin-bottom:12px;}
+.chat-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
+.chat-chip{padding:8px 12px;border-radius:99px;font-size:calc(12px*var(--tx,1));font-weight:700;background:var(--bg3);border:1px solid var(--b2);color:var(--t2);min-height:36px;}
+.chat-input-row{display:flex;gap:8px;margin-top:12px;align-items:center;}
+.chat-send{width:44px;height:44px;flex-shrink:0;border-radius:14px;background:var(--a);color:var(--aFg);display:inline-flex;align-items:center;justify-content:center;transition:transform var(--dur-press),filter var(--dur-move);}
+.chat-send .ico{width:19px;height:19px;}
+.chat-send:active{transform:scale(.94);}
+.chat-clear{background:none;border:none;color:var(--t3);font-size:calc(12px*var(--tx,1));font-weight:700;margin-top:8px;
+  display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:12px 12px 12px 0;min-height:38px;}
+.chat-clear .ico{width:12px;height:12px;}
+.chat-msg.ai{position:relative;}
+.chat-copy{position:absolute;bottom:-9px;right:-2px;width:26px;height:26px;border-radius:10px;background:var(--bg4);border:1px solid var(--b2);color:var(--t3);display:inline-flex;align-items:center;justify-content:center;opacity:.5;transition:opacity var(--dur-move),color var(--dur-move);cursor:pointer;}
+.chat-copy:active{opacity:1;color:var(--a2);}
+.chat-copy .ico{width:13px;height:13px;}
+.chat-msg code{background:var(--bg4);border:1px solid var(--b1);border-radius:6px;padding:1px 6px;font-size:calc(12px*var(--tx,1));font-family:ui-monospace,Menlo,monospace;}
+.chat-pre{background:var(--bg4);border:1px solid var(--b1);border-radius:10px;padding:8px 12px;font-size:calc(12px*var(--tx,1));font-family:ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre-wrap;margin:6px 0;}
+.chat-ul{margin:6px 0;padding-left:20px;}
+.chat-ul li{margin:4px 0;}
+.model-sel{padding:8px 8px;border-radius:10px;font-size:calc(12px*var(--tx,1));font-weight:700;background:var(--bg3);border:1px solid var(--b2);color:var(--t1);max-width:170px;}
+/* when no key is set, the "add a key" button is the accent CTA, not a grey line to scroll past */
+#keyBtn.key-cta{background:var(--a);color:var(--aFg);box-shadow:0 6px 18px -6px var(--glow);}
+/* "Mark watched" snackbar — sits above the bottom nav, slides up when the player closes */
+.mw-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--safe-b) + 78px);z-index:130;display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;border-radius:14px;background:color-mix(in srgb,var(--a) 16%,var(--bg2));border:1px solid color-mix(in srgb,var(--a) 32%,transparent);box-shadow:var(--elev-overlay);transform:translateY(calc(100% + 90px));opacity:0;transition:transform var(--dur-sheet) cubic-bezier(.2,1,.28,1),opacity var(--dur-sheet);pointer-events:none;}
+.mw-bar.on{transform:translateY(0);opacity:1;pointer-events:auto;}
+.mw-txt{flex:1;min-width:0;font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t1);line-height:1.35;}
+.mw-txt b{font-weight:800;}
+.mw-go{flex-shrink:0;padding:8px 12px;border-radius:10px;font-size:calc(13px*var(--tx,1));font-weight:800;background:var(--a);color:var(--aFg);}
+.mw-go:active{transform:scale(.95);}
+.mw-x{flex-shrink:0;width:30px;height:30px;border-radius:10px;color:var(--t3);display:flex;align-items:center;justify-content:center;}
+.mw-x .ico{width:14px;height:14px;}
+/* account import — segment toggle + "or paste" divider */
+.acc-seg{display:flex;gap:6px;margin-top:4px;padding:4px;border-radius:14px;background:var(--bg3);border:1px solid var(--bn);}
+.acc-opt{flex:1;padding:8px 0;border-radius:10px;font-size:calc(13px*var(--tx,1));font-weight:700;color:var(--t2);transition:background var(--dur-move),color var(--dur-move);}
+.acc-opt.on{background:color-mix(in srgb,var(--a) 20%,var(--bg4));color:var(--a2);}
+.imp-divider{display:flex;align-items:center;gap:12px;margin:20px 0 4px;color:var(--t3);font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:600;}
+.imp-divider::before,.imp-divider::after{content:'';flex:1;height:1px;background:var(--b1);}
+/* streaming source — quiet cards, the active one lit with the accent */
+.src-opt{display:block;width:100%;text-align:left;padding:12px 16px;margin-top:12px;border-radius:14px;background:var(--bg3);border:1px solid var(--b1);transition:border-color var(--dur-move),background var(--dur-move);}
+/* The address Watch is going to open, set as the machine reads it. An inline
+   style here was unreachable by the theme, which is how Retro ended up with two
+   soft boxes on an otherwise square screen. */
+.lnk-url{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--bg2);color:var(--t2);font:calc(12px*var(--tx,1))/1.45 ui-monospace,Menlo,monospace;word-break:break-all;}
+.src-opt.on{border-color:var(--a);background:var(--ag);}
+.src-opt:active{transform:scale(.99);}
+.src-name{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;color:var(--t1);display:flex;align-items:center;gap:8px;}
+.src-tag{font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--a2);background:var(--ag);border:1px solid var(--b2);border-radius:6px;padding:2px 6px;}
+.src-sub{font-size:calc(12px*var(--tx,1));color:var(--t3);margin-top:4px;}
+/* A friend passing on what you sent — stated, not flagged. Same size as the rest
+   of the line, just held apart from it. */
+.rec-passed{color:var(--t2);opacity:.9;}
+/* What's-new pager — one card per change, swiped through, then done for good. */
+.wn-pager{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0 4px;}
+.wn-pager::-webkit-scrollbar{display:none;}
+.wn-card{flex:0 0 100%;scroll-snap-align:center;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;min-height:148px;padding:20px 16px;border-radius:18px;background:var(--bg3);border:1px solid var(--b1);}
+.wn-n{font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--t3);margin-bottom:8px;}
+.wn-txt{font-size:calc(15px*var(--tx,1));line-height:1.5;color:var(--t1);}
+.wn-dots{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 2px;}
+.wn-dot{width:7px;height:7px;border-radius:99px;background:var(--b2);transition:width var(--dur-move) ease,background var(--dur-move) ease;}
+.wn-dot.on{width:21px;background:var(--a);}
+/* Player recovery bar — shown a few seconds after a deep link opens. */
+/* Letting this wrap turned it into a four-row block sitting over the middle of
+   the page — worse than the problem it exists to solve. It's one slim line now:
+   it scrolls sideways if a narrow phone can't fit it, and never grows taller. */
+/* A card, not a strip of pills. It floats over the bottom of the video, says
+   what happened in one line, explains why in the next, and puts the fix that
+   sticks first. The old version scrolled sideways with its close button off the
+   edge; this one is a fixed block that never needs scrolling at any width. */
+/* It sits ON TOP of the video somebody is trying to watch, so it gets as little
+   of the screen as the message needs and no more. The previous version was a
+   full card — 32px icon tile, a three-line paragraph, two tall buttons and a
+   footer link — roughly a fifth of a phone screen for a maybe-question. Same
+   information, one title line, one short line, and the buttons inline with them
+   where there is room. */
+.pv-wrong{position:absolute;left:10px;right:10px;bottom:10px;z-index:4;display:none;
+  align-items:center;gap:8px;flex-wrap:wrap;
+  padding:8px 8px 8px 12px;border-radius:14px;
+  background:color-mix(in srgb,var(--bg2) 94%,transparent);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border:1px solid var(--b2);box-shadow:var(--elev-float);
+  max-width:560px;margin:0 auto;}
+.pv-wrong.on{display:flex;}
+.pv-wrong-head{display:flex;align-items:center;gap:8px;flex:1 1 190px;min-width:0;}
+.pv-wrong-ic{display:none;}                      /* the words carry it; the tile was decoration */
+.pv-wrong-copy{flex:1;min-width:0;}
+.pv-wrong-t{font-size:calc(13px*var(--tx,1));font-weight:800;color:var(--t1);line-height:1.2;}
+.pv-wrong-s{margin-top:1px;font-size:calc(10px*var(--tx,1));line-height:1.35;color:var(--t3);}
+.pv-wrong-x{flex:0 0 auto;order:9;width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+  border-radius:99px;background:transparent;border:none;color:var(--t3);cursor:pointer;}
+.pv-wrong-x .ico,.pv-wrong-x svg{width:14px;height:14px;}
+.pv-wrong-acts{display:flex;gap:6px;flex:0 1 auto;}
+.pv-wrong-b{flex:0 1 auto;min-width:0;font-size:calc(12px*var(--tx,1));font-weight:800;padding:8px 12px;border-radius:10px;
+  background:var(--bg4);border:1px solid var(--b2);color:var(--t1);cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:transform var(--dur-press);}
+.pv-wrong-b:active{transform:scale(.97);}
+.pv-wrong-b.prim{background:var(--a);border-color:var(--a);color:var(--aFg);}
+/* The last resort reads as a last resort: a quiet line, not a third button
+   competing with the two that fix the common case. */
+.pv-wrong-last{flex:1 0 100%;order:10;padding:1px 0 0;background:none;border:0;cursor:pointer;
+  font-size:calc(10px*var(--tx,1));font-weight:700;line-height:1.35;color:var(--t3);text-align:left;
+  text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--t3) 35%,transparent);text-underline-offset:2px;}
+.pv-wrong-last:active{color:var(--t2);}
+/* Paste-the-right-address panel. */
+.pv-set{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:none;width:min(420px,92%);
+  padding:16px;border-radius:18px;background:var(--bg2);border:1px solid var(--b3);box-shadow:var(--elev-overlay);}
+.pv-set.on{display:block;}
+.pv-set-t{font-family:var(--fd);font-weight:800;font-size:calc(15px*var(--tx,1));color:var(--t1);}
+.pv-set-s{font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);margin:8px 0 12px;}
+.pv-set-row{display:flex;gap:8px;margin-top:8px;}
+/* Share-a-setup: preview chip + friend picker. */
+.shr-preview{margin-top:8px;padding:12px 12px;border-radius:14px;background:var(--bg3);border:1px solid var(--b1);color:var(--t2);font-size:calc(13px*var(--tx,1));line-height:1.5;}
+.shr-preview b{color:var(--t1);}
+.shr-list{display:flex;flex-wrap:wrap;gap:8px;}
+.shr-f{padding:8px 12px;border-radius:99px;background:var(--bg3);border:1px solid var(--b1);color:var(--t2);font-size:calc(13px*var(--tx,1));font-weight:700;cursor:pointer;}
+.shr-f.on{background:var(--ag);border-color:var(--a);color:var(--t1);}
+/* The next-season offer. */
+.next-card{display:flex;gap:12px;align-items:center;margin-top:12px;padding:12px;border-radius:14px;background:var(--bg3);border:1px solid var(--b1);}
+.next-card img,.next-ph{width:58px;height:82px;border-radius:10px;object-fit:cover;flex:0 0 auto;background:var(--bg4);}
+.next-t{font-family:var(--fd);font-weight:800;font-size:calc(15px*var(--tx,1));color:var(--t1);line-height:1.2;}
+.next-s{font-size:calc(13px*var(--tx,1));color:var(--t3);margin-top:4px;}
+/* One quiet row at the end of Sources — sharing is worth offering, not shouting. */
+/* "Share mine" — sits with the box where you set your link, because that's the
+   moment you'd want to pass it on. */
+.src-quick-share{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;padding:12px 0;
+  border-radius:14px;background:var(--bg4);border:1px solid var(--b2);color:var(--t1);font-size:calc(13px*var(--tx,1));font-weight:800;cursor:pointer;}
+.src-quick-share span{font-weight:600;color:var(--t3);font-size:calc(12px*var(--tx,1));}
+.src-quick-share:active{transform:scale(.99);}
+.src-quick-share svg{width:15px;height:15px;}
+/* Episode cells that fall back to the show's cover — dimmed so the number reads. */
+.dt-ep.generic .dt-ep-img{position:relative;background-size:cover;background-position:center;}
+.dt-ep.generic .dt-ep-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.72));border-radius:inherit;}
+.dt-ep-n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;font-family:var(--fd);font-weight:800;font-size:calc(21px*var(--tx,1));color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
+.dt-ep.seen{opacity:.55;}
+.dt-ep.avx-none{opacity:.4;}
+.dt-avx-lang{display:inline-flex;gap:2px;margin-left:8px;vertical-align:middle;}
+.dt-avx-lang button{background:var(--bg3);border:1px solid var(--b2);color:var(--t2);font:inherit;font-size:calc(11px*var(--tx,1));padding:2px 8px;cursor:pointer;}
+.dt-avx-lang button:first-child{border-radius:6px 0 0 6px;}
+.dt-avx-lang button:last-child{border-radius:0 6px 6px 0;}
+.dt-avx-lang button.on{background:var(--ag);color:var(--a2);border-color:var(--a);}
+.dt-ep.next .dt-ep-img{box-shadow:0 0 0 2px var(--a);}
+/* Shown only when a framed site never paints — see pvWatchBlocked(). */
+.pv-blocked{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;text-align:center;padding:16px 20px;border-radius:18px;background:var(--bg2);border:1px solid var(--b2);max-width:280px;z-index:3;}
+.pv-blocked.on{display:block;}
+.pv-blocked-t{font-family:var(--fd);font-weight:800;font-size:calc(15px*var(--tx,1));color:var(--t1);}
+.pv-blocked-s{font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);margin-top:6px;}
+/* Sources → one-paste setup: the front door for "use my own site". */
+.src-quick{margin:12px 0 4px;padding:12px 16px;border-radius:18px;background:var(--bg3);border:1px solid var(--b2);}
+.src-quick-t{font-family:var(--fd);font-weight:800;font-size:calc(13px*var(--tx,1));color:var(--t1);display:flex;align-items:center;gap:8px;}
+.src-quick-t svg{width:15px;height:15px;}
+.src-quick-steps{margin:8px 0 12px;padding-left:20px;color:var(--t2);font-size:calc(13px*var(--tx,1));line-height:1.5;}
+.src-quick-steps li{margin:1px 0;}
+.src-quick-steps b{color:var(--t1);}
+.src-quick-out{margin-top:8px;}
+.src-quick-ok,.src-quick-bad{border-radius:14px;padding:12px 12px;font-size:calc(13px*var(--tx,1));line-height:1.5;}
+.src-quick-ok{background:var(--ag);border:1px solid var(--b2);}
+.src-quick-bad{background:var(--bg2);border:1px solid var(--b1);color:var(--t2);}
+.src-quick-got{color:var(--t1);font-size:calc(13px*var(--tx,1));display:flex;align-items:flex-start;gap:8px;}
+.src-quick-got svg{width:15px;height:15px;flex:0 0 auto;margin-top:2px;color:var(--a);}
+.src-quick-sub{color:var(--t3);margin-top:6px;font-size:calc(12px*var(--tx,1));}
+.src-quick-url{margin-top:6px;padding:8px 8px;border-radius:10px;background:var(--bg2);color:var(--t2);font:calc(11.5px*var(--tx,1))/1.45 ui-monospace,Menlo,monospace;word-break:break-all;}
+/* Admin → Updates: the app's whole history, grouped by the day it shipped. */
+.upd-day{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:600;color:var(--t3);}
+.upd-day::after{content:"";flex:1;height:1px;background:var(--b1);}
+.upd-day-n{order:3;font-size:calc(10px*var(--tx,1));letter-spacing:.06em;color:var(--t3);}
+.upd-row{display:flex;align-items:flex-start;gap:8px;padding:6px 0;}
+.upd-kind{flex:0 0 auto;margin-top:1px;padding:2px 8px;border-radius:99px;border:1px solid;font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;}
+.upd-txt{font-size:calc(13px*var(--tx,1));line-height:1.5;color:var(--t2);}
+/* Watch-sheet options (official app: where to watch, tagged by source type) */
+.wt-nudge{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:4px 0 2px;padding:12px 12px;border-radius:14px;background:var(--ag);border:1px solid color-mix(in srgb,var(--a) 30%,transparent);color:var(--t1);font-size:calc(13px*var(--tx,1));font-weight:600;line-height:1.35;transition:transform var(--dur-press);}
+.wt-nudge:active{transform:scale(.98);}
+.wt-nudge svg{width:18px;height:18px;color:var(--a2);flex-shrink:0;}
+.wt-nudge b{color:var(--a2);}
+.wt-opt{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin-top:8px;padding:12px 12px;border-radius:14px;background:var(--bg3);border:1px solid var(--b1);color:var(--t1);transition:border-color var(--dur-move),background var(--dur-move),transform var(--dur-press);}
+.wt-opt.on{border-color:var(--a);background:var(--ag);}
+.wt-opt:active{transform:scale(.98);}
+.wt-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.wt-name{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:700;letter-spacing:-.02em;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wt-sub{font-size:calc(12px*var(--tx,1));color:var(--t3);}
+.wt-tag{flex-shrink:0;font-size:calc(10px*var(--tx,1));font-weight:800;letter-spacing:0;text-transform:uppercase;padding:6px 8px;border-radius:99px;}
+/* The row says where it goes; this says it goes. One size, one colour, and it
+   leans in on the row you have chosen rather than growing a second accent. */
+.wt-go{flex-shrink:0;width:16px;height:16px;color:var(--t3);opacity:.55;transition:opacity var(--dur-move),transform var(--dur-move);}
+.wt-opt.on .wt-go{color:var(--a2);opacity:1;}
+.wt-opt:active .wt-go{transform:translateX(2px);}
+/* Paste-any-link. Secondary to the rows above it by construction: no accent fill,
+   no border of its own until you are in it. Same 14px radius and 12px body size
+   as the rest of the sheet. */
+/* The card, and the two things you can do with it. The image carries the whole
+   look, so the buttons stay quiet underneath it: same radius, same surfaces, and
+   only the one you are most likely to want wears the accent. */
+/* The card is reached from the Stats page, which is itself a full-screen layer
+   (z-index 90). A sheet sits at 80, so without this the card opened politely
+   underneath the page you opened it from -- and nothing appeared to happen. It
+   and its backdrop are the only pieces lifted, so every other sheet keeps the
+   stacking it has always had. */
+#shareSheet{z-index:96;}
+body.share-open .overlay{z-index:95;}
+/* "What I watched". The stepper is the only control on the screen that is being
+   decided, so it is the only one with any weight: same 14px radius, same --bg3
+   surface, and the number itself gets the display face because it is the answer.
+   Everything else borrows the picker rows this sheet shares with Which one?. */
+.log-back{display:inline-flex;align-items:center;gap:6px;margin:2px 0 8px;padding:8px 12px 8px 8px;border:1px solid var(--b2);border-radius:14px;background:var(--bg3);color:var(--t2);font-family:var(--fd);font-size:calc(12px*var(--tx,1));font-weight:700;cursor:pointer;}
+.log-back svg{width:15px;height:15px;}
+.log-head{display:flex;align-items:center;gap:12px;}
+.log-step{display:flex;align-items:center;gap:8px;margin-top:4px;}
+.log-pm{flex-shrink:0;width:48px;height:52px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--b2);border-radius:14px;background:var(--bg3);color:var(--t1);cursor:pointer;transition:transform var(--dur-press),background var(--dur-move);}
+.log-pm:active{transform:scale(.94);background:var(--ag);}
+.log-pm svg{width:18px;height:18px;}
+.log-ep{flex:1;min-width:0;height:52px;text-align:center;border:1px solid var(--b1);border-radius:14px;background:var(--bg3);color:var(--t1);font-family:var(--fd);font-size:calc(21px*var(--tx,1));font-weight:800;-moz-appearance:textfield;}
+.log-ep::-webkit-outer-spin-button,.log-ep::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.log-ep:focus{outline:none;border-color:var(--a);}
+.log-all{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;padding:12px;border:1px solid var(--b2);border-radius:14px;background:var(--bg3);color:var(--t2);font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;cursor:pointer;}
+.log-all svg{width:15px;height:15px;}
+/* .wt-paste-go is defined further down and would otherwise win on source order,
+   which left the one button you are meant to press looking like the ones you are
+   not. Same weight as the class it extends, so it has to say so. */
+button.log-save{width:100%;margin-top:12px;padding:12px;font-size:calc(15px*var(--tx,1));background:var(--a);border:1px solid var(--a);color:#0b0d14;}
+/* Offered above the form, so it reads as the quicker road rather than a banner:
+   dashed like the other "there is another way" affordance in the app, and it
+   borrows the row shape of the pickers it leads to. */
+.add-fast{display:flex;align-items:center;gap:12px;width:100%;margin:2px 0 16px;padding:12px 12px;border:1px dashed var(--b2);border-radius:14px;background:var(--bg3);color:var(--t2);font-size:calc(13px*var(--tx,1));line-height:1.5;text-align:left;cursor:pointer;transition:border-color var(--dur-move),color var(--dur-move);}
+.add-fast span{flex:1;min-width:0;}
+.add-fast b{color:var(--t1);font-weight:700;}
+.add-fast svg{flex-shrink:0;width:16px;height:16px;opacity:.7;}
+.add-fast:active{border-color:var(--a);color:var(--t1);}
+.wt-noLink{display:block;width:100%;margin-top:8px;padding:12px;border:1px dashed var(--b2);border-radius:14px;background:none;color:var(--t3);font-size:calc(13px*var(--tx,1));cursor:pointer;transition:color var(--dur-move),border-color var(--dur-move);}
+.wt-noLink:active{color:var(--t1);border-color:var(--a);}
+.st-tot{margin-top:6px;font-family:var(--fd);font-size:calc(26px*var(--tx,1));font-weight:800;color:var(--t1);letter-spacing:-.045em;}
+.st-tot span{display:block;margin-top:2px;font-family:inherit;font-size:calc(12px*var(--tx,1));font-weight:400;color:var(--t3);letter-spacing:0;}
+.st-row{display:flex;align-items:baseline;gap:8px;padding:8px 0;border-bottom:1px solid var(--b1);font-size:calc(13px*var(--tx,1));color:var(--t2);}
+.st-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.st-row b{flex-shrink:0;font-family:var(--fd);font-weight:700;color:var(--t1);}
+.share-wait{display:flex;align-items:center;gap:8px;padding:24px 0;color:var(--t3);font-size:calc(13px*var(--tx,1));}
+.share-wait svg{width:16px;height:16px;animation:spin 1s linear infinite;}
+.share-img{display:block;width:100%;border-radius:18px;border:1px solid var(--b1);margin-top:4px;}
+.share-row{display:flex;gap:8px;margin-top:12px;}
+.share-go,.share-alt{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border-radius:14px;font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:700;cursor:pointer;transition:transform var(--dur-press);}
+.share-go{background:var(--a);border:1px solid var(--a);color:#0b0d14;}
+.share-alt{background:var(--bg3);border:1px solid var(--b2);color:var(--t1);}
+.share-go:active,.share-alt:active{transform:scale(.97);}
+.share-go svg,.share-alt svg{width:16px;height:16px;}
+/* The stats page's own top bar gains one action; it sits opposite the back
+   arrow and is the only thing on that row that is not a title. */
+.sv-share{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--b2);border-radius:14px;background:var(--bg3);color:var(--t1);font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;cursor:pointer;transition:transform var(--dur-press);}
+.sv-share:active{transform:scale(.96);}
+.sv-share svg{width:15px;height:15px;}
+.wt-paste{margin-top:20px;padding:16px 0 4px;border-top:1px solid var(--b1);}
+.wt-paste-h{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:700;letter-spacing:-.02em;color:var(--t2);}
+.wt-paste-p{margin:4px 0 8px;font-size:calc(12px*var(--tx,1));line-height:1.5;color:var(--t3);}
+.wt-paste-row{display:flex;gap:8px;}
+.wt-paste-in{flex:1;min-width:0;padding:12px 12px;border-radius:14px;background:var(--bg3);border:1px solid var(--b1);color:var(--t1);font-size:calc(13px*var(--tx,1));font-family:inherit;transition:border-color var(--dur-move);}
+.wt-paste-in::placeholder{color:var(--t3);}
+.wt-paste-in:focus{outline:none;border-color:var(--a);}
+.wt-paste-go{flex-shrink:0;padding:12px 16px;border-radius:14px;background:var(--bg4);border:1px solid var(--b2);color:var(--t1);font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;transition:background var(--dur-move),transform var(--dur-press);}
+.wt-paste-go:active{transform:scale(.96);background:var(--ag);}
+.wt-t-mine{background:var(--ag);color:var(--a2);}
+.wt-t-free{background:var(--finbg);color:var(--fin);}
+.wt-t-sub{background:var(--watbg);color:var(--wat);}
+.wt-t-search{background:var(--bg4);color:var(--t3);}
+.src-picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+.src-toks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.src-tok{font-family:var(--fm,ui-monospace);font-size:calc(12px*var(--tx,1));color:var(--a2);background:var(--bg3);border:1px solid var(--b2);border-radius:10px;padding:8px 12px;cursor:pointer;transition:transform var(--dur-press),background var(--dur-move);}
+.src-tok:active{transform:scale(.94);background:var(--ag);}
+/* AI summon glow — a flowing multi-hue light that hugs the rounded screen edges,
+   in the spirit of iOS's Siri. It's a border-only aurora: a rotating conic
+   gradient, heavily blurred, masked so only the rim glows and the centre stays
+   clear. 'arming' breathes while fingers are held; 'fire' flares as it opens. */
+/* AI summon — a soft aura in the user's OWN theme accents (--a1/--a2), so it
+   recolours with every theme. Breathes at the screen edges while two fingers are
+   held, then a clean bright flare as the AI opens. No rainbow — on-brand. */
+.ai-glow{position:fixed;inset:0;z-index:200;pointer-events:none;opacity:0;transition:opacity var(--dur-sheet);
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--a2) 55%,transparent),
+             inset 0 0 46px 6px color-mix(in srgb,var(--a) 60%,transparent),
+             inset 0 0 130px 34px color-mix(in srgb,var(--a2) 30%,transparent);}
+.ai-glow.arming{opacity:1;animation:aiBreath 1.6s ease-in-out infinite;}
+.ai-glow.fire{opacity:1;animation:aiFire .5s cubic-bezier(.3,.9,.4,1) forwards;}
+@keyframes aiBreath{0%,100%{opacity:.5;filter:brightness(.85)}50%{opacity:1;filter:brightness(1.3)}}
+@keyframes aiFire{0%{opacity:1;filter:brightness(1.55)}100%{opacity:0;filter:brightness(2.1)}}
+@media (prefers-reduced-motion:reduce){.ai-glow.arming,.ai-glow.fire{animation:none}}
+/* Collapsible section — keeps the sheet short; advanced stuff stays folded away */
+.src-fold{border:1px solid var(--b2);border-radius:14px;background:var(--bg2);margin-top:8px;overflow:hidden;}
+.src-fold>summary{list-style:none;cursor:pointer;padding:12px 12px;font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;color:var(--t1);display:flex;align-items:center;gap:8px;}
+.src-fold>summary::-webkit-details-marker{display:none;}
+.src-fold>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid var(--t3);border-bottom:2px solid var(--t3);transform:rotate(-45deg);transition:transform var(--dur-move);}
+.src-fold[open]>summary::after{transform:rotate(45deg);}
+.src-fold[open]>summary{border-bottom:1px solid var(--b2);}
+.src-fold>summary:active{background:var(--bg3);}
+.src-fold>*:not(summary){margin-left:12px;margin-right:12px;}
+.src-fold>*:last-child{margin-bottom:12px;}
+.src-chip{font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:700;color:var(--t2);background:var(--bg3);border:1px solid var(--b1);border-radius:99px;padding:8px 16px;transition:border-color var(--dur-move),background var(--dur-move),color var(--dur-move);}
+.src-chip.on{border-color:var(--a);background:var(--ag);color:var(--a2);}
+.src-chip.yours{border-color:var(--b3);color:var(--t1);}
+/* Anime and manga are two setups, so the sheet says so before anything else. */
+.src-tabs{display:flex;gap:8px;padding:2px 0 4px;}
+.src-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 0;border-radius:14px;font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:800;background:var(--bg3);border:1px solid var(--b1);color:var(--t2);transition:background-color var(--dur-move),border-color var(--dur-move),color var(--dur-move);}
+.src-tab.on{background:var(--ag);border-color:var(--a);color:var(--a2);}
+.src-tab .ico{width:15px;height:15px;}
+.src-tab:focus-visible{outline:2px solid var(--a2);outline-offset:2px;}
+.src-chip.yours.on{border-color:var(--a);color:var(--a2);}
+.src-chip:active{transform:scale(.96);}
+.src-ai{margin-top:12px;padding:12px 12px;border-radius:14px;background:var(--ag);border:1px solid var(--b2);}
+.src-ai-t{font-family:var(--fd);font-size:calc(13px*var(--tx,1));font-weight:800;color:var(--a2);display:flex;align-items:center;gap:8px;line-height:1.35;}
+.src-ai-t .ico{width:15px;height:15px;flex:0 0 auto;}
+.src-fold .src-fold{background:var(--bg3);}
+.al-acct{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:var(--ag);border:1px solid var(--b2);margin-bottom:6px;}
+.al-acct .ico{width:22px;height:22px;color:var(--a2);flex-shrink:0;}
+.al-name{font-family:var(--fd);font-size:calc(15px*var(--tx,1));font-weight:800;color:var(--t1);}
+.al-sub{font-size:calc(12px*var(--tx,1));color:var(--t3);margin-top:2px;}
+.al-steps{margin-top:12px;display:flex;flex-direction:column;gap:8px;}
+.al-step{display:flex;align-items:flex-start;gap:8px;font-size:calc(13px*var(--tx,1));color:var(--t2);line-height:1.5;}
+.al-step code{font-size:calc(12px*var(--tx,1));word-break:break-all;}
+.al-num{flex-shrink:0;width:20px;height:20px;border-radius:50%;background:var(--ag);border:1px solid var(--b2);color:var(--a2);font-family:var(--fd);font-size:calc(12px*var(--tx,1));font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px;}

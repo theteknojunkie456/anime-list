@@ -1,0 +1,1022 @@
+</style>
+</head>
+<body>
+
+<!-- RETRO: PALETTE REDUCTION.
+     The half of the look that survives. `feComponentTransfer type="discrete"`
+     snaps each colour channel to a handful of steps, so gradients and soft
+     shading collapse into flat bands — which is what actually reads as old
+     hardware. It is a per-pixel lookup, cheap and GPU-friendly, unlike the
+     feTile/feMorphology mosaic that never filled its cells and got dropped.
+     Applied to <img> only. `filter` makes an element a containing block for
+     fixed descendants, and an image has none, so the nav and the sheets cannot
+     be caught by it. -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="wl-pal4" color-interpolation-filters="sRGB"><feComponentTransfer>
+      <feFuncR type="discrete" tableValues="0.000 0.200 0.400 0.600 0.800 1.000"/><feFuncG type="discrete" tableValues="0.000 0.200 0.400 0.600 0.800 1.000"/><feFuncB type="discrete" tableValues="0.000 0.200 0.400 0.600 0.800 1.000"/>
+    </feComponentTransfer></filter>
+    <filter id="wl-pal6" color-interpolation-filters="sRGB"><feComponentTransfer>
+      <feFuncR type="discrete" tableValues="0.000 0.143 0.286 0.429 0.571 0.714 0.857 1.000"/><feFuncG type="discrete" tableValues="0.000 0.143 0.286 0.429 0.571 0.714 0.857 1.000"/><feFuncB type="discrete" tableValues="0.000 0.143 0.286 0.429 0.571 0.714 0.857 1.000"/>
+    </feComponentTransfer></filter>
+    <filter id="wl-pal10" color-interpolation-filters="sRGB"><feComponentTransfer>
+      <feFuncR type="discrete" tableValues="0.000 0.077 0.154 0.231 0.308 0.385 0.462 0.538 0.615 0.692 0.769 0.846 0.923 1.000"/><feFuncG type="discrete" tableValues="0.000 0.077 0.154 0.231 0.308 0.385 0.462 0.538 0.615 0.692 0.769 0.846 0.923 1.000"/><feFuncB type="discrete" tableValues="0.000 0.077 0.154 0.231 0.308 0.385 0.462 0.538 0.615 0.692 0.769 0.846 0.923 1.000"/>
+    </feComponentTransfer></filter>
+  </defs>
+</svg>
+
+<div class="ambient" aria-hidden="true"></div>
+<div id="brightVeil" aria-hidden="true"></div>
+<div class="lockscreen" id="lockScreen">
+  <div class="lock-card">
+    <div class="lock-ico"><i data-ic="lock"></i></div>
+    <div class="lock-title" id="lockTitle">WatchList is locked</div>
+    <div class="lock-sub" id="lockSub">Enter your password to open your list.</div>
+    <button class="lock-btn" id="lockFace" style="display:none" onclick="doFaceUnlock()">Unlock</button>
+    <input id="lockPw" class="lock-in" type="password" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')tryUnlock()">
+    <button class="lock-btn" id="lockBtn" onclick="tryUnlock()">Unlock</button>
+    <div class="lock-err" id="lockErr"></div>
+    <a class="lock-alt" id="lockAlt" onclick="toggleLockMode()">Forgot password? Use recovery key</a>
+  </div>
+</div>
+<div class="lockscreen" id="recoveryScreen">
+  <div class="lock-card">
+    <div class="lock-ico"><i data-ic="key"></i></div>
+    <div class="lock-title" id="recTitle">Save your recovery key</div>
+    <div class="lock-sub">This is the <b>only</b> way back into your list if you forget your password. Store it somewhere safe — a password manager, or email it to yourself. It won't be shown again.</div>
+    <div class="rec-code" id="recCode"></div>
+    <button class="lock-btn" onclick="copyRecovery()">Copy recovery key</button>
+    <button class="lock-btn2" onclick="closeRecovery()">I've saved it</button>
+  </div>
+</div>
+<div class="lockscreen" id="joinScreen">
+  <div class="lock-card">
+    <div class="lock-ico" id="joinIco"><i data-ic="users"></i></div>
+    <div class="lock-title" id="joinTitle">Join WatchList</div>
+    <div class="lock-sub" id="joinSub">Everything you’ve watched, are watching, and still mean to — in one place that stays yours. It’s invite-only, so leave your name and you’ll be let in.</div>
+    <div id="joinTrailer" class="join-trailer" hidden></div>
+    <div id="joinFields">
+      <input id="joinName" class="lock-in" type="text" placeholder="Your name" autocomplete="name" required maxlength="40" enterkeyhint="send" onkeydown="if(event.key==='Enter'){event.preventDefault();requestJoin();}">
+      <div class="join-hint">So we know it’s you. You can change it later.</div>
+      <div class="join-hint" style="margin-top:12px;text-align:center">How did you hear about WatchList?</div>
+      <div class="src-picks" id="joinSourceChips" style="justify-content:center">
+        <button class="src-chip" onclick="pickSource(this,'A friend')">A friend</button>
+        <button class="src-chip" onclick="pickSource(this,'Social media')">Social media</button>
+        <button class="src-chip" onclick="pickSource(this,'A group / server')">A group</button>
+        <button class="src-chip" onclick="pickSource(this,'Search')">Search</button>
+        <button class="src-chip" onclick="pickSource(this,'Other')">Other</button>
+      </div>
+    </div>
+    <button class="lock-btn" id="joinBtn" onclick="requestJoin()">Send request</button>
+    <div class="lock-err" id="joinErr"></div>
+    <a class="lock-alt" id="joinRetry" style="display:none" onclick="pollJoin(true)">Check again</a>
+    <!-- The owner should never have to wait for the owner. Clearing site data
+         mints a new device id, so every reset used to mean a fresh request and
+         somebody on the other end approving it — five times on one machine.
+         The admin token already proves who you are; this lets it do that here. -->
+    <!-- Most people meet this screen because they opened the app somewhere new —
+         a second browser, or finally adding it to their Home Screen — and they
+         are not a stranger, they are already in. Making them queue for an
+         approval they were granted months ago is nonsense when the cloud key
+         they already own proves it. -->
+    <a class="lock-alt" id="joinHaveKey" onclick="showKeyUnlock()">I already use WatchList</a>
+    <div id="keyUnlock" style="display:none;margin-top:8px">
+      <input id="joinSyncIn" class="lock-in" type="text" placeholder="Your cloud key" autocomplete="off" spellcheck="false"
+             autocapitalize="characters" enterkeyhint="go" onkeydown="if(event.key==='Enter')keyUnlock()">
+      <button class="lock-btn" style="margin-top:8px" onclick="keyUnlock()">Use my key</button>
+      <div class="join-hint">Lets this device straight in and brings your list down with it. It is the 20-character key from <b>Cloud backup</b> on a device you already use.</div>
+    </div>
+    <a class="lock-alt" id="joinOwner" onclick="showOwnerUnlock()">I'm the owner</a>
+    <div id="ownerUnlock" style="display:none;margin-top:8px">
+      <input id="ownerTok" class="lock-in" type="password" placeholder="Setup key or admin token" autocomplete="off" spellcheck="false"
+             enterkeyhint="go" onkeydown="if(event.key==='Enter')ownerUnlock()">
+      <button class="lock-btn" style="margin-top:8px" onclick="ownerUnlock()">Unlock this device</button>
+      <div class="join-hint">Approves this device straight away and remembers it, so this is the last time. Your <b>setup key</b> does this and brings your list down with it — copy it from Cloud backup on a device you already use.</div>
+    </div>
+  </div>
+</div>
+<div id="app">
+  <div class="hdr">
+    <div class="hdr-title" role="button" tabindex="0" onclick="adminTap()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();adminTap();}"><b>Watch</b><i>list</i></div>
+    <div class="hdr-actions">
+      <button class="hbtn hbtn-ai" onclick="openAIChat()" title="Ask about your list" aria-label="Ask about your list"><i data-ic="sparkles"></i></button>
+      <button class="hbtn" id="hb-social" onclick="openHub()" title="Friends & Watch Party" aria-label="Friends and Watch Party"><i data-ic="users"></i></button>
+      <button class="hbtn" id="hb-foryou" onclick="openForYou()" title="For You — tailored recommendations" aria-label="For You recommendations"><i data-ic="compass"></i></button>
+      <button class="hbtn" id="hb-schedule" onclick="openSchedule()" title="Weekly airing schedule" aria-label="Weekly airing schedule"><i data-ic="calendar"></i></button>
+      <button class="hbtn" id="notifyBell" onclick="openNotifySheet()" title="Episode notifications" aria-label="Notifications"><i data-ic="bell-off"></i></button>
+      <button class="hbtn" id="hb-look" onclick="togglePaint()" title="Look" aria-label="Change how it looks"><i data-ic="palette"></i></button>
+    </div>
+  </div>
+  <div class="topbar">
+    <div class="search-row">
+      <div class="search-wrap">
+        <span class="search-ico"><i data-ic="search"></i></span>
+        <input class="search-in" type="search" id="searchIn" placeholder="Search your list" oninput="onSearchInput()">
+      </div>
+      <div class="kind-seg" id="kindSeg"></div>
+    </div>
+  </div>
+  <div class="topbar topbar-ctrl">
+    <div class="ctrl-row">
+      <div class="filt-scroll"><div class="filt-row" id="filtRow"></div></div>
+      <div class="sort-wrap">
+        <button class="sort-btn" id="sortBtn" onclick="openSortMenu(event)"></button>
+        <div class="sort-menu" id="sortMenu"></div>
+      </div>
+    </div>
+  </div>
+  <div class="fixbar" id="fixBar"></div>
+  <div class="page" id="pageEl"></div>
+  <!-- RETRO: one grid over everything, instead of pixelating each picture -->
+  <div class="retro-px" id="retroPx" aria-hidden="true"></div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="nav">
+  <button class="nbtn on" id="nav-home" data-tip="Home" onclick="goHome()"><span><i data-ic="home"></i></span><small>Home</small></button>
+  <button class="nbtn" id="nav-stats" data-tip="Stats" onclick="openStats()"><span><i data-ic="chart"></i></span><small>Stats</small></button>
+  <button class="nbtn add" id="nav-add" data-tip="Add a title" aria-label="Add a title" onclick="openSheet_add()"><i data-ic="plus"></i></button>
+  <button class="nbtn" id="nav-sources" data-tip="Sources" onclick="openSources(1)"><span><i data-ic="play"></i></span><small>Sources</small></button>
+  <button class="nbtn" id="nav-settings" data-tip="Settings" onclick="openSheet('settingsSheet')"><span><i data-ic="settings"></i></span><small>Settings</small></button>
+  <button class="nbtn rail-fold" id="nav-fold" data-tip="Collapse" onclick="toggleRail()" aria-label="Collapse the sidebar"><span><i data-ic="chevron-left"></i></span></button>
+</div>
+
+<!-- AI SUMMON — edges glow while two fingers are held, then the AI opens -->
+<div class="ai-glow" id="aiGlow" aria-hidden="true"></div>
+
+<!-- ADMIN ON-SCREEN CARD — a note/nudge the admin shows to everyone -->
+<div class="admin-card" id="adminCard" style="display:none"></div>
+
+<!-- OVERLAY -->
+<div class="overlay" id="overlay" aria-hidden="true" onclick="closeAll()"></div>
+
+<!-- NEW-USER ONBOARDING — swipeable welcome + setup -->
+<div class="onb" id="onb" aria-hidden="true">
+  <button class="onb-skip" onclick="finishOnb()">Skip</button>
+  <div class="onb-track" id="onbTrack" onscroll="onbScroll()"></div>
+  <div class="onb-foot">
+    <div class="onb-dots" id="onbDots"></div>
+    <button class="onb-next" id="onbNextBtn" onclick="onbNext()">Next</button>
+  </div>
+</div>
+
+<!-- WALKTHROUGH — a spotlight over the REAL app, not a description of it -->
+<div class="wt" id="wt" aria-hidden="true">
+  <div class="wt-hole" id="wtHole"></div>
+  <div class="wt-card" id="wtCard" role="dialog" aria-live="polite">
+    <div class="wt-step" id="wtStep"></div>
+    <div class="wt-meter"><i id="wtFill"></i></div>
+    <div class="wt-t" id="wtT"></div>
+    <div class="wt-b" id="wtB"></div>
+    <div class="wt-need" id="wtNeed" hidden></div>
+    <div class="wt-row">
+      <button class="wt-skip" id="wtSkip" onclick="wtEnd(true)">Skip</button>
+      <span style="flex:1"></span>
+      <button class="wt-back" id="wtBack" onclick="wtBack()">Back</button>
+      <button class="wt-next" id="wtNext" onclick="wtNext()">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- ALL SEASONS — a drawer, reachable by holding any card -->
+<div class="sdrawer" id="seasonDrawer" aria-hidden="true">
+  <div class="sd-head">
+    <div class="sd-h-t"><i data-ic="layers"></i> <span id="sdTitle">All seasons</span></div>
+    <button class="sd-x" onclick="closeSeasonsDrawer()" aria-label="Close">Done</button>
+  </div>
+  <div id="sdBody"></div>
+</div>
+
+<!-- DETAIL SHEET -->
+<div class="sheet" id="detailSheet">
+  <button class="dt-back" onclick="closeAll()" aria-label="Back"><i data-ic="chevron-left"></i></button>
+  <div id="detailBody"></div>
+</div>
+
+<!-- ADD/EDIT SHEET -->
+<div class="sheet" id="addSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title" id="addSheetTitle">Add to list</div>
+    <button class="sheet-cancel" onclick="closeAll()">Cancel</button>
+  </div>
+  <!-- The form below is the long way round, and for something already watched it
+       is all typing: title, total, where you got to, a cover you have to find.
+       This is the same job in two taps, so it is offered before the form rather
+       than hidden behind it. Hidden while editing, where there is nothing to look up. -->
+  <button class="add-fast" id="addFastRow" onclick="closeAll();setTimeout(()=>openWatchedLog(''),240)">
+    <i data-ic="check"></i><span>Already watched some of it? <b>Say what you watched</b> and the rest fills itself in.</span>
+    <i data-ic="chevron-right"></i></button>
+  <div class="fgroup">
+    <label class="flabel">What is it?</label>
+    <div class="kind-toggle">
+      <button type="button" class="kbtn" id="kf-watch" onclick="setKind('watch')"><i data-ic="play"></i> Anime</button>
+      <button type="button" class="kbtn" id="kf-read" onclick="setKind('read')"><i data-ic="book"></i> Manga</button>
+    </div>
+    <div class="field-hint" id="kindHint">Anime, TV shows &amp; movies.</div>
+  </div>
+  <div class="fgroup">
+    <label class="flabel">Title *</label>
+    <input class="finput" id="fTitle" placeholder="e.g. Attack on Titan" autocomplete="off" autocorrect="off" enterkeyhint="search" onkeydown="if(event.key==='Enter'){event.preventDefault();aiAutofill();}">
+  </div>
+  <button class="autofill-btn" id="autofillBtn" onclick="aiAutofill()">
+    <span><i data-ic="sparkles"></i></span> Autofill — cover, episodes, genre &amp; watch order
+  </button>
+  <div class="fgroup" id="coverPrev">
+    <label class="flabel">Cover</label>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <img id="coverImg" alt="" style="width:44px;height:62px;border-radius:10px;object-fit:cover;border:1px solid var(--b1);display:none">
+      <button class="dact" type="button" style="flex:0 0 auto;padding:8px 12px" onclick="document.getElementById('coverFile').click()"><i data-ic="camera"></i> Upload</button>
+      <button class="dact danger" type="button" id="coverRemoveBtn" onclick="clearCover()" style="display:none;padding:8px 12px">Remove</button>
+      <input type="file" id="coverFile" accept="image/*" style="display:none" onchange="coverFileChosen(this)">
+    </div>
+    <div class="field-hint"><b>Tall 2:3, 480&times;680 or larger.</b> Any other shape is centred and cropped to fit.</div>
+  </div>
+  <div class="fgroup" id="bgPrev">
+    <label class="flabel">Background photo</label>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <img id="bgImgPreview" alt="" style="width:70px;height:44px;border-radius:10px;object-fit:cover;border:1px solid var(--b1);display:none">
+      <button class="dact" type="button" style="flex:0 0 auto;padding:8px 12px" onclick="document.getElementById('bgFile').click()"><i data-ic="image"></i> Upload</button>
+      <button class="dact danger" type="button" id="bgRemoveBtn" onclick="clearBg()" style="display:none;padding:8px 12px">Remove</button>
+      <input type="file" id="bgFile" accept="image/*" style="display:none" onchange="bgFileChosen(this)">
+    </div>
+    <div class="field-hint">Replaces the auto banner on Home and the title page, and the colours tint from it. <b>Landscape, at least 1600&times;900,</b> with the subject near the middle: it shows wide on a desktop and squarer on a phone.</div>
+  </div>
+  <div class="fgroup">
+    <label class="flabel">Status</label>
+    <div class="status-pick">
+      <button class="spick" id="sp-plan" onclick="setStatus('plan')"><i data-ic="clipboard"></i> Plan</button>
+      <button class="spick" id="sp-watching" onclick="setStatus('watching')"><i data-ic="play"></i> Watch</button>
+      <button class="spick" id="sp-finished" onclick="setStatus('finished')"><i data-ic="check"></i> Done</button>
+      <button class="spick" id="sp-dropped" onclick="setStatus('dropped')"><i data-ic="x"></i> Drop</button>
+    </div>
+  </div>
+  <div class="frow2">
+    <div class="fgroup">
+      <label class="flabel" id="lblEps">Episodes</label>
+      <input class="finput" id="fEps" placeholder="e.g. 24 eps">
+    </div>
+    <div class="fgroup">
+      <label class="flabel" id="lblEp">Watched (ep #)</label>
+      <input class="finput" id="fEp" type="number" min="0" inputmode="numeric" placeholder="0">
+    </div>
+  </div>
+  <div class="frow2">
+    <div class="fgroup">
+      <label class="flabel">Duration</label>
+      <input class="finput" id="fTime" placeholder="e.g. ~10 hrs">
+    </div>
+    <div class="fgroup">
+      <label class="flabel">Genre / Tags</label>
+      <input class="finput" id="fGenre" placeholder="Action, Romance">
+    </div>
+  </div>
+  <div class="fgroup">
+    <label class="flabel" id="lblOrder">Watch Order (one step per line)</label>
+    <textarea class="ftextarea" id="fOrder" placeholder="TV: Season 1 — 12 eps&#10;OVA: Side story — after S1&#10;TV: Season 2 — 12 eps"></textarea>
+  </div>
+  <div class="fgroup">
+    <label class="flabel">Notes</label>
+    <textarea class="ftextarea" id="fNotes" placeholder="Tips, warnings, spoiler-free thoughts…" style="min-height:60px"></textarea>
+  </div>
+  <button class="submit-btn" id="submitBtn" onclick="submitForm()">Add to list</button>
+</div>
+
+<!-- AI SHEET -->
+<div class="sheet" id="aiSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="sparkles"></i> AI Features</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <div class="ai-tabs">
+    <button class="aitab on" id="at-rec" onclick="setAITab('rec')"><i data-ic="bulb"></i> Suggest</button>
+    <button class="aitab v1-cut" id="at-chat" onclick="setAITab('chat')"><i data-ic="message"></i> Chat</button>
+    <button class="aitab" id="at-rank" onclick="setAITab('rank')"><i data-ic="trophy"></i> Rank</button>
+  </div>
+  <div class="aipanel on" id="ap-rec">
+    <p class="ai-desc">AI recommends what to watch next based on your entire list.</p>
+    <div class="ai-prompt-row">
+      <input class="ai-prompt-in" id="recPrompt" placeholder="Optional mood or genre…">
+      <button class="ai-run-btn" id="recBtn" onclick="runRecommend()">Go</button>
+    </div>
+    <div class="ai-resp" id="recResp"></div>
+  </div>
+  <div class="aipanel" id="ap-chat">
+    <div class="chat-thread" id="chatThread"></div>
+    <div class="chat-input-row">
+      <input class="ai-prompt-in" id="chatPrompt" placeholder="Message your anime companion…" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();sendChat();}">
+      <button class="chat-send" id="chatMic" onclick="toggleDictation()" aria-label="Talk" style="display:none"><i data-ic="mic"></i></button>
+      <button class="chat-send" onclick="sendChat()" aria-label="Send"><i data-ic="send"></i></button>
+    </div>
+    <button class="chat-clear" onclick="clearChat()"><i data-ic="plus"></i> New chat</button>
+  </div>
+  <div class="aipanel" id="ap-rank">
+    <p class="ai-desc">AI sorts your Plan to watch list into the best viewing order.</p>
+    <div class="ai-prompt-row">
+      <input class="ai-prompt-in" id="rankPrompt" placeholder="Priority? e.g. shortest first">
+      <button class="ai-run-btn" id="rankBtn" onclick="runRank()">Rank</button>
+    </div>
+    <div class="ai-resp" id="rankResp"></div>
+  </div>
+  <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--b1);">
+    <button class="ai-run-btn" id="keyBtn" style="width:100%" onclick="openKeySheet()"><i data-ic="key"></i> Add AI Key</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+    <span class="ai-desc" style="margin:0;flex-shrink:0;">Model</span>
+    <select class="model-sel" id="modelSel" onchange="setModelSel(this.value)" style="display:none;"></select>
+  </div>
+  <p class="ai-desc" style="margin-top:8px">Suggest, Chat &amp; Rank need an AI key; Autofill works without one.</p>
+</div>
+
+<!-- AI KEY SHEET -->
+<div class="sheet" id="keySheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="key"></i> AI Key</div>
+    <button class="sheet-cancel" onclick="closeKeySheet()">Done</button>
+  </div>
+  <!-- One-tap path: jump straight to AI Studio's key page, then paste from clipboard.
+       No typing a URL by hand, no hunting the menu — the two real friction points. -->
+  <button class="key-cta" onclick="getFreeKey()"><i data-ic="external"></i> Get a free key <span>Google AI Studio · no card · ~2 min</span></button>
+  <div style="display:flex;gap:8px;margin-top:8px;">
+    <input class="ai-prompt-in" id="apiKeyIn" type="password" placeholder="…then paste it here" autocomplete="off">
+    <button class="ai-run-btn" id="keyPasteBtn" onclick="pasteKey()" title="Paste from clipboard"><i data-ic="clipboard"></i></button>
+    <button class="ai-run-btn" onclick="saveKeyAndClose()">Save</button>
+  </div>
+  <details class="keyhow" style="margin-top:8px">
+    <summary>Use your own endpoint (Manifest, LiteLLM, a proxy)</summary>
+    <div class="keyhow-body">
+      <p class="ai-desc" style="margin:0 0 8px">Anything that speaks the OpenAI chat format. With this set, the key above can be any shape.</p>
+      <input class="ai-prompt-in" id="aiBaseIn" type="url" placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false" inputmode="url">
+      <input class="ai-prompt-in" id="aiModelIn" style="margin-top:8px" placeholder="model name, exactly as your endpoint expects" autocomplete="off" spellcheck="false">
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="ai-run-btn" style="flex:1" onclick="saveAiEndpoint()">Save endpoint</button>
+        <button class="parse-btn" style="flex:0 0 auto;width:auto;padding:0 16px" onclick="clearAiEndpoint()">Clear</button>
+      </div>
+      <p class="ai-desc" style="margin-top:8px">The root, the <code>/v1</code>, or the full <code>/v1/chat/completions</code> all work. Your key and this address stay on this device — neither is ever synced.</p>
+    </div>
+  </details>
+  <button class="chat-clear" onclick="removeKey()" style="margin-top:8px"><i data-ic="trash"></i> Remove key</button>
+  <p class="ai-desc" style="margin-top:12px">Your key never leaves this device. AI features are optional — everything else works without one.</p>
+
+  <!-- "Get a free key" is meaningless to someone who's never seen an API console.
+       Spelled out step by step, because the alternative is they give up here. -->
+  <details class="keyhow">
+    <summary>How do I get a free key? (2 minutes)</summary>
+    <div class="keyhow-body">
+      <p class="ai-desc" style="margin:0 0 12px">Google AI Studio is free, takes about two minutes, and <b style="color:var(--t1)">doesn't ask for a credit card</b>. It's the one to pick: the chat sends your whole list every time you ask something, and this is the free key with room for that.</p>
+      <div class="keystep"><span class="keynum">1</span><div>Tap <b><a class="inline-link" onclick="openExternal('https://aistudio.google.com/apikey')">aistudio.google.com/apikey</a></b> to open AI Studio.</div></div>
+      <div class="keystep"><span class="keynum">2</span><div>Sign in with your Google account. Accept the terms if it asks — it lands you on the API keys page.</div></div>
+      <div class="keystep"><span class="keynum">3</span><div>Tap <b>Create API key</b>. If it asks for a project, take the one it offers.</div></div>
+      <div class="keystep"><span class="keynum">4</span><div><b style="color:var(--a2)">Copy it.</b> It starts with <code>AIza</code>. You can come back and copy it again later, so there's no rush.</div></div>
+      <div class="keystep"><span class="keynum">5</span><div>Come back here, paste it in the box above, tap <b>Save</b>. Done.</div></div>
+      <p class="ai-desc" style="margin-top:12px">Prefer somewhere else? <b>console.groq.com</b> (<code>gsk_</code>) is free and much faster to answer, but its free allowance is measured in words per minute rather than questions per day, so a long conversation about a big list runs into it. <b>openrouter.ai</b> (<code>sk-or-</code>) is free too, and paid Claude keys (<code>sk-ant-</code>) work. The app recognises which is which on its own.</p>
+    </div>
+  </details>
+</div>
+
+<!-- AUTOFILL PICKER -->
+<div class="sheet" id="jfSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="film"></i> Jellyfin</div>
+    <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
+  </div>
+  <div id="jfBody"></div>
+</div>
+<div class="sheet" id="diarySheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="calendar"></i> When did I watch it?</div>
+    <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
+  </div>
+  <div id="diaryBody"></div>
+</div>
+<div class="sheet" id="pickSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="search"></i> Which one?</div>
+    <button class="sheet-cancel" onclick="openSheet('addSheet')">Cancel</button>
+  </div>
+  <div id="pickBody"></div>
+</div>
+
+<!-- SETTINGS HUB -->
+<!-- ARCHIVE — where Natural selection puts things, instead of deleting them.
+     Nothing here is gone: bring any of it back, or clear it out deliberately. -->
+<div class="sheet" id="archiveSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="layers"></i> Archive <span class="ns-count" id="arCount"></span></div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <div id="archiveBody"></div>
+</div>
+
+<div class="sheet" id="settingsSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="settings"></i> Settings</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <div id="settingsBody"></div>
+</div>
+
+<!-- CLOUD BACKUP -->
+<div class="sheet" id="backupSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="cloud"></i> Cloud backup</div>
+    <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
+  </div>
+  <div id="syncBox"></div>
+</div>
+
+<!-- PASSWORD -->
+<div class="sheet" id="securitySheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="lock"></i> Password</div>
+    <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
+  </div>
+  <div id="lockBox"></div>
+</div>
+
+<!-- ANILIST SYNC SHEET -->
+<div class="sheet" id="anilistSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="refresh"></i> AniList sync</div>
+    <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
+  </div>
+  <div id="anilistBody"></div>
+</div>
+
+<!-- WATCH PARTY SHEET -->
+<!-- Friends & Watch Party chooser (official app: both live behind one header button) -->
+<!-- NATURAL SELECTION — thin the Plan list one show at a time.
+     A plan list grows because adding is easy and removing never comes up. This
+     asks about one show at a time, with enough in front of you to actually
+     answer: the art, what it is about, how long it would take.
+     Nothing is deleted while you swipe. Every drop is collected and shown at the
+     end for one confirmation — a gesture that removes titles the moment it lands
+     is a gesture that removes a title you meant to keep. -->
+<div class="sheet" id="nsSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-title"><i data-ic="layers"></i> Natural selection <span class="ns-count" id="nsCount"></span></div>
+  <div class="ns-modes" id="nsModes"></div>
+  <div id="nsBody"></div>
+</div>
+<!-- The two things behind the people icon were two small buttons stacked at the
+     bottom of a mostly empty sheet, which is a menu pretending to be a screen.
+     They are the two halves of everything social in the app, so they get equal
+     weight and enough size to hit without aiming — one door, two rooms. -->
+<div class="sheet" id="fbSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="message"></i> Send feedback</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <p class="ai-desc" style="margin:0 0 8px">What is confusing, what is missing, what broke. It goes to the developer. Your list is not sent.</p>
+  <textarea class="ai-prompt-in" rows="5" id="fbText" placeholder="Type it here" autocomplete="off" spellcheck="true"></textarea>
+  <button class="ai-run-btn" id="fbSend" style="margin-top:8px;width:100%" onclick="sendFeedback()">Send</button>
+</div>
+<div class="sheet" id="hubSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header"><div class="sheet-title">Social</div><button class="sheet-cancel" onclick="closeAll()">Done</button></div>
+  <div class="hub-grid">
+    <button class="hub-card" onclick="closeAll();setTimeout(openFriends,240)">
+      <span class="hub-ico"><i data-ic="users"></i></span>
+      <span class="hub-name">Friends</span>
+      <span class="hub-sub" id="hubFriendsSub">Share lists, recommend, see what they're on</span>
+    </button>
+    <button class="hub-card party party-only" onclick="closeAll();setTimeout(function(){openSheet('partySheet')},240)">
+      <span class="hub-ico"><i data-ic="play"></i></span>
+      <span class="hub-name">Watch party</span>
+      <span class="hub-sub" id="hubPartySub">Watch together, in sync, with voice</span>
+    </button>
+  </div>
+  <button class="hub-strip" onclick="openRecsToMe('in')">
+    <span class="hub-strip-ico"><i data-ic="inbox"></i></span>
+    <span class="hub-strip-t">From friends<span class="hub-strip-n" id="hubRecN"></span></span>
+    <i data-ic="chevron-right"></i>
+  </button>
+</div>
+<div class="sheet" id="partySheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="users"></i> Watch party</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <!-- Voice/screen call mounts here, ABOVE the body so it survives party re-renders
+       and sits right alongside the chat + controls (no full-screen takeover). -->
+  <div id="partyCallMount" class="party-call" style="display:none">
+    <div class="party-call-bar"><span class="live-dot"></span><span id="callStatus">Connecting…</span>
+      <button class="party-call-x" id="callMicBtn" onclick="callToggleMic()" aria-label="Mute" title="Mute"><i data-ic="mic"></i></button>
+      <button class="party-call-x" id="callCamBtn" onclick="callToggleCam()" aria-label="Camera" title="Camera"><i data-ic="camera"></i></button>
+      <button class="party-call-x" id="callShareBtn" onclick="callToggleShare()" aria-label="Share screen" title="Share your screen"><i data-ic="upload"></i></button>
+      <button class="party-call-x" id="callMirrorBtn" onclick="callToggleMirror()" aria-label="Mirror my video" title="Mirror my own video"><i data-ic="refresh"></i></button>
+      <button class="party-call-x" id="callHandBtn" onclick="callToggleHand()" aria-label="Raise hand" title="Raise your hand"><i data-ic="users"></i></button>
+      <button class="party-call-x" id="callBlurBtn" onclick="callToggleBlur()" aria-label="Blur background" title="Blur your background"><i data-ic="image"></i></button>
+      <button class="party-call-x" id="callGridBtn" onclick="callToggleGrid()" aria-label="Grid or speaker view" title="Grid / speaker view"><i data-ic="layers"></i></button>
+      <button class="party-call-x" id="callFsBtn" onclick="toggleCallFull()" aria-label="Full screen" title="Full screen"><i data-ic="maximize"></i></button>
+      <button class="party-call-x danger" onclick="leaveJitsi()" aria-label="Leave call" title="Leave the call"><i data-ic="x"></i></button></div>
+    <div id="callPeople" class="call-people"></div>
+    <div id="jitsiFrame" class="party-call-frame"></div>
+  </div>
+  <div id="partyBody"></div>
+</div>
+
+<!-- FRIENDS — recommend shows to friends (public web build) -->
+<div class="sheet" id="friendsSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="users"></i> Friends</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <div id="friendsBody"></div>
+</div>
+
+<!-- EVERYTHING ANYONE HAS EVER RECOMMENDED YOU — the whole record, not a queue -->
+<!-- From Friends has no sheet. It IS a way of looking at your list, so it is one
+     of the list's filters and renders into the page like every other one — see
+     recsInlineHTML. What used to be here was a panel on top of the list showing
+     a different list. -->
+
+<!-- FRIENDS — pick shows to recommend -->
+<div class="sheet" id="recPickSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="send"></i> Recommend shows</div>
+    <button class="sheet-cancel" onclick="openSheet('friendsSheet')">Back</button>
+  </div>
+  <div id="recPickBody"></div>
+</div>
+
+<!-- FRIENDS — pick friends + note -->
+<div class="sheet" id="recSendSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="users"></i> Send to friends</div>
+    <button class="sheet-cancel" onclick="openSheet('recPickSheet')">Back</button>
+  </div>
+  <div id="recSendBody"></div>
+</div>
+
+<!-- FRIENDS — view a received recommendation -->
+<div class="sheet" id="logSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="check"></i> What I watched</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <div id="logBody"></div>
+</div>
+
+<div class="sheet" id="shareSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="share-2"></i> My list</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <div id="shareBody"></div>
+</div>
+
+<div class="sheet" id="watchSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="play"></i> Watch</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <div id="watchBody"></div>
+</div>
+
+<!-- The setup-kit welcome. Full screen on purpose: it is the first thing a new
+     person sees and it is asking a yes/no question, not offering a setting. -->
+<div class="kit-gate" id="kitGate"></div>
+<div class="sheet" id="adminSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="settings"></i> Admin</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <div id="adminBody"></div>
+</div>
+
+<div class="sheet" id="srcOfferSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="inbox"></i> A friend shared their setup</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <div id="srcOfferBody"></div>
+</div>
+
+<div class="sheet" id="newsSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="star"></i> What’s new</div>
+    <button class="sheet-cancel" onclick="closeAll()">Close</button>
+  </div>
+  <div id="newsBody"></div>
+</div>
+
+<!-- IN-APP PLAYER (full-screen) — official YouTube embed, licensed streams only -->
+<div class="ytview" id="ytView">
+  <div class="pv-top">
+    <button class="sv-back" onclick="closeYT()" aria-label="Back"><i data-ic="chevron-left"></i></button>
+    <div class="pv-title" id="ytTitle">Watch</div>
+  </div>
+  <div class="yt-stage"><div class="yt-frame" id="ytFrame"></div></div>
+</div>
+
+<!-- 3·2·1 START CUE (full-screen) -->
+<div class="party-count" id="partyCount"><div class="pc-num" id="pcNum">3</div><div class="pc-lbl" id="pcLbl">Get ready…</div></div>
+
+<!-- SCREEN-SHARE VIEWER (full-screen) — shows the host's shared screen, in sync -->
+<div class="shareview" id="shareView">
+  <div class="pv-top">
+    <button class="sv-back" onclick="leaveShareView()" aria-label="Back"><i data-ic="chevron-left"></i></button>
+    <div class="pv-title" id="shareTitle">Watch party</div>
+    <button class="pv-ext" id="shFsBtn" onclick="toggleShareFull()" aria-label="Full screen" title="Full screen"><i data-ic="maximize"></i></button>
+    <button class="pv-ext party-only" onclick="openSheet('partySheet')" aria-label="Party chat"><i data-ic="message"></i></button>
+  </div>
+  <div class="sh-stage">
+    <video id="shareVideo" class="sh-video" autoplay playsinline onclick="this.classList.toggle('fill')"></video>
+    <div class="sh-wait" id="shareWait"><div class="sh-spin"></div><div id="shStatus">Connecting to the host…</div><button class="sh-retry" id="shRetry" onclick="partyRetryShare()" style="display:none">Retry connection</button></div>
+    <div class="sh-fit-hint" id="shFitHint">Tap the video to fill the screen</div>
+  </div>
+</div>
+
+
+<!-- floating pill while a party is live -->
+<button class="party-pill" id="partyPill" onclick="openSheet('partySheet')"><span class="pp-dot"></span><span id="ppText">Party</span></button>
+
+<!-- selection bar while picking shows to recommend from the list -->
+<div class="recsel-bar" id="recSelBar">
+  <button class="recsel-cancel" onclick="cancelRecSel()">Cancel</button>
+  <span class="recsel-count" id="recSelCount">0 shows</span>
+  <button class="recsel-done" onclick="doneRecSel()">Done</button>
+</div>
+
+<!-- live reaction layer — emoji float up over whatever's on screen -->
+<div class="react-layer" id="reactLayer"></div>
+
+<!-- IMPORT SHEET -->
+<div class="sheet" id="importSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="clipboard"></i> Import / Export</div>
+    <button class="sheet-cancel" onclick="openSheet('settingsSheet')">Back</button>
+  </div>
+
+  <!-- Bring an existing list over in one shot — the biggest onboarding unlock -->
+  <div class="dt-label">Import from AniList / MyAnimeList</div>
+  <p class="ai-desc">Already have a list elsewhere? Pull it in — covers, status and progress and all.</p>
+  <div class="acc-seg" id="accSeg">
+    <button class="acc-opt on" data-acc="anilist" onclick="setAccSrc('anilist')">AniList</button>
+    <button class="acc-opt" data-acc="mal" onclick="setAccSrc('mal')">MyAnimeList</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:8px;">
+    <input class="ai-prompt-in" id="accUser" placeholder="your username" autocomplete="off" onkeydown="if(event.key==='Enter')fetchAccountList()">
+    <button class="ai-run-btn" id="accBtn" onclick="fetchAccountList()">Fetch</button>
+  </div>
+  <p class="ai-desc" id="accHint" style="font-size:calc(12px*var(--tx,1));margin-top:8px">Your list must be <b>public</b>. Both your watch and reading lists come over.</p>
+
+  <div class="imp-divider"><span>or bring Letterboxd over</span></div>
+  <p class="ai-desc">On Letterboxd, open <b>Settings</b>, then <b>Data</b>, then <b>Export your data</b>. Choose the zip it gives you. Films you logged, your ratings, reviews and watchlist land behind the <b>Movies &amp; TV</b> filter on your list.</p>
+  <input type="file" id="lbxFile" accept=".zip,.csv,application/zip,text/csv" multiple hidden onchange="lbxPicked(this)">
+  <button class="ai-run-btn" id="lbxBtn" style="margin-top:8px" onclick="document.getElementById('lbxFile').click()">Choose the export</button>
+
+  <div class="imp-divider"><span>or paste it</span></div>
+  <p class="ai-desc">Paste your list from Notes, messages, or anywhere — one title per line, as messy as you like. After previewing, tap a status on each title (or use Set&nbsp;all). "Title | status | ep 5 | ★4" style lines are understood too.</p>
+  <textarea class="import-paste" id="importPaste" placeholder="Attack on Titan&#10;Demon Slayer - watching&#10;One Piece | watching | ep 120&#10;..."></textarea>
+  <button class="parse-btn" onclick="parseImport()">Preview import</button>
+  <button class="parse-btn" id="aiCleanBtn" style="display:none;margin-top:8px;background:var(--a);color:var(--aFg)" onclick="aiCleanImport()"><i data-ic="sparkles"></i> Clean up with AI — fixes typos, splits, sorts</button>
+  <div class="preview-list" id="previewList"></div>
+  <div class="import-actions" id="importActions" style="display:none">
+    <button class="imp-all" onclick="toggleAllImport()">Toggle all</button>
+    <button class="submit-btn" style="margin:0;flex:1" onclick="doImport()">Import selected</button>
+  </div>
+  <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--b1);">
+    <button class="parse-btn" style="margin-top:0" onclick="exportList()"><i data-ic="upload"></i> Copy my list to clipboard</button>
+    <button class="parse-btn" onclick="exportMoments()"><i data-ic="upload"></i> Copy my moments to clipboard</button>
+    <button class="parse-btn" onclick="runLinkAudit(this)"><i data-ic="check"></i> Check my database matches</button>
+    <p class="ai-desc" style="margin-top:8px">Confirms every show on your list points at the right database entry. Anything that looks wrong is marked, and searching <b>weak</b> lists them.</p>
+  </div>
+</div>
+
+<!-- STATS SHEET -->
+<!-- TUTORIAL (auto-shown once to new users; always reachable from Import) -->
+<div class="statsview" id="tutView">
+  <div class="sv-top">
+    <button class="sv-back" onclick="closeTutorial()" aria-label="Close"><i data-ic="chevron-left"></i></button>
+    <div class="sv-title">How it works</div>
+  </div>
+  <p class="tut-intro">Everything you watch and read, in one place — with covers, air times and progress filled in for you.</p>
+
+  <div class="dt-label tut-grp">Getting started</div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--a2)"><i data-ic="plus"></i></div>
+    <div><div class="tut-h">Add anything</div><div class="tut-p">Tap <b>+</b> and type a title. <b>Autofill</b> pulls the real cover, episode count, genres and watch order — anime, TV, movies, manga, manhwa and webtoons. No setup, no API key.</div></div>
+  </div>
+  <div class="tut-step key-step">
+    <div class="tut-ico"><i data-ic="cloud"></i></div>
+    <div>
+      <div class="tut-h">Your list is backed up — save the code</div>
+      <div class="tut-p">Backup is <b>already on</b>. What you need from it is the <b>sync code</b>: it's the only thing that restores your list on a new phone, or after clearing your browser data. Save it somewhere you'll still have it if this device doesn't survive. You can turn backup off if you'd rather the list never left the device.</div>
+      <button class="tut-do" onclick="tutGo('backupSheet')">Show my code</button>
+    </div>
+  </div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--pln)"><i data-ic="book"></i></div>
+    <div><div class="tut-h">Watch or Read</div><div class="tut-p">The switch beside the search box flips between your <b>watch</b> list and your <b>reading</b> list. They're kept completely separate.</div></div>
+  </div>
+  <div class="dt-label tut-grp">Keeping up</div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--wat)"><i data-ic="calendar"></i></div>
+    <div><div class="tut-h">Never miss an episode</div><div class="tut-p">The <b>calendar</b> shows what airs this week for the shows you follow, in your own time zone — and it tracks delays. Turn on the <b>bell</b> to get a notification the moment one drops.</div></div>
+  </div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--pln)"><i data-ic="grid"></i></div>
+    <div><div class="tut-h">On your Home Screen</div><div class="tut-p">In the <b>iPhone app</b>, WatchList has <b>Home Screen widgets</b> in three sizes: the show you are on, the <b>episode that is next</b> and how far in you are, and in the larger sizes <b>what comes after it</b>. Hold the Home Screen, tap <b>+</b>, search <b>WatchList</b>. Tapping a show opens that show.</div></div>
+  </div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--fin)"><i data-ic="compass"></i></div>
+    <div><div class="tut-h">Find your next one</div><div class="tut-p">The <b>compass</b> suggests titles you don't have yet, picked from what you already watch — real community recommendations, not guesses.</div></div>
+  </div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--a2)"><i data-ic="play"></i></div>
+    <div><div class="tut-h">Watch it your way</div><div class="tut-p">Open any show and you get <b>every episode</b>, with artwork — tap one to jump there, and your progress follows. Watch somewhere we don't list? Open <b>Sources</b>, start any episode on your site, and <b>paste that page's address</b>. That one link is the whole setup: no key, no second step. If a show ever opens on the wrong page, tap <b>Set the right one</b> and paste the correct address — WatchList remembers what that site calls it, for good.</div></div>
+  </div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--wat)"><i data-ic="check"></i></div>
+    <div><div class="tut-h">Your progress keeps itself</div><div class="tut-p">You don't have to press anything. Use the site's <b>own</b> next-episode link and WatchList follows you — it banks the one you finished and moves to the next, and you'll see the number change at the top. Same when you're reading. If it ever gets one wrong, the bar that appears says <b>Undo</b> and puts it straight back.</div></div>
+  </div>
+  <div class="dt-label tut-grp">Making it yours</div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--pln)"><i data-ic="palette"></i></div>
+    <div><div class="tut-h">Make it yours</div><div class="tut-p">The <b>palette</b> repaints the whole app — Naruto orange, Sasuke purple, Zoro green and more. Or build your own: pick any two colours and tap <b>Harmonize</b> — it keeps your colours, turns them into a palette that actually works, sets the glow and brightness to match, and names it. Each title also quietly borrows its own artwork's colour as you browse.</div></div>
+  </div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--fin)"><i data-ic="sparkles"></i></div>
+    <div><div class="tut-h">Ask it things (optional)</div><div class="tut-p">There's a chat that knows your list — what to watch next, what's short tonight, what fits your mood. It needs a <b>free</b> key (about two minutes, no card); <b>Settings → AI</b> walks you through it step by step. Everything else works without one.</div></div>
+  </div>
+
+  <div class="dt-label tut-grp">With other people</div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--wat)"><i data-ic="send"></i></div>
+    <div><div class="tut-h">Hand your setup to a friend</div><div class="tut-p">Got your site working? <b>Sources → Share mine</b> gives you a link. Whoever opens it sees plainly what they're getting and taps <b>Accept</b> — and they get everything: your site, the links you taught it, and every show you corrected by hand. It never changes your own settings, and they don't need to be your friend in the app.</div></div>
+  </div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--fin)"><i data-ic="users"></i></div>
+    <div><div class="tut-h">Watch together, properly</div><div class="tut-p">In a <b>watch party</b> the host presses play and everyone starts together — on their own copy, in full quality, with their own audio. Nothing is streamed between you, so nothing looks compressed and nobody's battery suffers. The host's <b>pause and skip</b> carry across too. There's voice and video alongside it, with each person in their own colour.</div></div>
+  </div>
+  <div class="dt-label tut-grp">Keeping it private</div>
+  <div class="tut-step">
+    <div class="tut-ico" style="--rc:var(--drp)"><i data-ic="lock"></i></div>
+    <div><div class="tut-h">Lock it (optional)</div><div class="tut-p">A password encrypts your whole list — unreadable without it, here and in the cloud. You'll get a one-time <b>recovery key</b>; it's the only way back in if you forget the password. Save both. Lose both and the list is gone for good — there's no backdoor. You can also unlock with <b>Face ID or your fingerprint</b> instead of typing — whatever your device supports.</div></div>
+  </div>
+
+  <button class="tut-done" onclick="closeTutorial()">Got it</button>
+</div>
+
+<!-- FULL-SCREEN STATS -->
+<!-- DECIDE FOR ME — a reel that spins your Plan list and picks one -->
+<div class="statsview" id="wheelView">
+  <div class="wheel-wrap">
+    <div class="wheel-title" id="wheelTitle">Watch this</div>
+    <div class="pk-moods" id="pkMoods"></div>
+    <div class="pk-card" id="pkCard"></div>
+    <div class="wheel-btns" id="wheelBtns"></div>
+  </div>
+</div>
+
+<div class="statsview" id="statsView">
+  <div class="sv-top">
+    <button class="sv-back" onclick="closeStats()" aria-label="Back"><i data-ic="chevron-left"></i></button>
+    <div class="sv-title">Your stats</div>
+    <button class="sv-share" onclick="openShareCard()"><i data-ic="share-2"></i><span>Share</span></button>
+  </div>
+  <div id="statsViewBody"></div>
+</div>
+
+<!-- STREAMING SOURCE — config lives here, so the player itself stays bare -->
+<!-- Telling someone "no match, try renaming them" names neither the titles nor
+     what to rename them TO. This shows each one with what the database actually
+     has, so the fix is a tap instead of a guessing game. -->
+<div class="sheet" id="fixSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="refresh"></i> Fix titles</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <div id="fixBody"></div>
+</div>
+<div class="sheet" id="sourceSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="play"></i> Sources</div>
+    <button class="sheet-cancel" id="srcBackBtn" onclick="sourceBack()">Back</button>
+  </div>
+  <div id="sourceBody"></div>
+</div>
+
+<!-- IN-APP PLAYER — embeds the streaming site's watch page for a logged anime -->
+<div class="playerview" id="playerView">
+  <div class="pv-top">
+    <button class="sv-back" onclick="closePlayer()" aria-label="Back"><i data-ic="chevron-left"></i></button>
+    <div class="pv-title" id="pvTitle"></div>
+    <button class="pv-ext" id="pvRefresh" onclick="pvReload()" aria-label="Reload this page" title="Reload this page"><i data-ic="refresh"></i></button>
+    <button class="pv-ext" id="pvExt" aria-label="Find this title on the site" title="Wrong page? Search this title"><i data-ic="search"></i></button>
+    <button class="pv-ext" id="pvOpen" onclick="pvOpenExternal()" aria-label="Open in your browser" title="Open in your browser"><i data-ic="external"></i></button>
+  </div>
+  <!-- Sites whose player swaps episodes without navigating give us no signal at
+       all, so the number in the header can sit two or three behind what is
+       actually playing. The person is looking straight at the real one.
+
+       This used to sit INSIDE the header row, where opening it crushed the title
+       to a single letter and left seven controls fighting over a phone's width.
+       It gets its own row now: the title stays readable, the number is big enough
+       to read at arm's length, and the button says which episode it will set. -->
+  <div class="pv-epbar" id="pvEpSet" hidden>
+    <span class="pv-epbar-q">Which one is playing?</span>
+    <div class="pv-epbar-step">
+      <button class="pv-epbar-b" onclick="pvEpSetStep(-1)" aria-label="Lower"><i data-ic="minus"></i></button>
+      <span class="pv-epbar-n" id="pvEpSetN">1</span>
+      <button class="pv-epbar-b" onclick="pvEpSetStep(1)" aria-label="Higher"><i data-ic="plus"></i></button>
+    </div>
+    <button class="pv-epbar-go" onclick="pvEpSetApply()" id="pvEpSetGo"><i data-ic="check"></i><span id="pvEpSetGoT">I'm here</span></button>
+    <button class="pv-epbar-x" onclick="pvEpSetClose()" aria-label="Cancel"><i data-ic="x"></i></button>
+  </div>
+  <!-- sandbox WITHOUT allow-popups / allow-top-navigation: the player still runs
+       (verified HLS plays), but the frame can't spawn pop-up tabs or redirect the
+       whole app away — the two things streaming-ad networks do. -->
+  <div class="pv-frame-wrap"><iframe id="pvFrame" class="pv-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>
+    <div class="pv-pause" id="pvPause"><div class="pv-pause-ico" aria-hidden="true"></div><div class="pv-pause-t">Host paused</div><div class="pv-pause-s">Pause your video too — you'll all resume together</div></div>
+    <!-- Some sites forbid being shown inside another page (X-Frame-Options). The
+         browser refuses before we get a say, and it looks identical to a slow
+         load — so this surfaces after a grace period rather than guessing. -->
+    <!-- A deep link lands on the site's 404 whenever our slug isn't the one that
+         site uses (Initial D vs initial-d-first-stage). An iframe can't expose
+         its HTTP status cross-origin, so the app cannot detect that itself —
+         this puts the two recoveries one tap away instead of behind an icon. -->
+    <!-- Five equal pills reading "Wrong page? Spelling Search Set it Won't play"
+         asked a question and then offered four answers that all looked the same,
+         none of which said what they'd do. It opens by naming what went wrong and
+         why, then leads with the one fix that sticks — teaching the site's own
+         name for the show — with the cheaper attempts underneath it. -->
+    <div class="pv-wrong" id="pvWrong">
+      <div class="pv-wrong-head">
+        <span class="pv-wrong-ic"><i data-ic="search"></i></span>
+        <div class="pv-wrong-copy">
+          <div class="pv-wrong-t">Not your show?</div>
+          <div class="pv-wrong-s">This site spells titles its own way. Point it out once and every episode works. If it says the page is gone, forget it and search again.</div>
+        </div>
+        <button class="pv-wrong-x" onclick="document.getElementById('pvWrong').classList.remove('on')" aria-label="Dismiss"><i data-ic="x"></i></button>
+      </div>
+      <div class="pv-wrong-acts">
+        <button class="pv-wrong-b prim" onclick="pvSetPrompt()">Find it</button>
+        <button class="pv-wrong-b" onclick="pvTrySpelling()" title="Try the show's other titles">Spelling</button>
+        <button class="pv-wrong-b" onclick="pvForgetLink()" title="Forget the address learned for this show">Forget it</button>
+      </div>
+      <button class="pv-wrong-last" onclick="pvAllowMore()">Screen stayed blank? This site may refuse to play in here</button>
+    </div>
+    <!-- Learn the site's own name for this show, from one working address. -->
+    <div class="pv-set" id="pvSet">
+      <div class="pv-set-t" id="pvSetTitle"></div>
+      <div class="pv-set-s">Search the site right here, then type the show's name the way the site spells it. WatchList remembers it and every episode works from then on — pasting the address works too, if that's easier.</div>
+      <input class="ai-prompt-in" id="pvSetName" placeholder="what this site calls the show" autocomplete="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();pvSetFromName();}">
+      <div class="pv-set-row" style="margin-bottom:8px">
+        <button class="parse-btn" style="flex:1" onclick="pvSetFromName()">Set from the name</button>
+        <button class="parse-btn" style="flex:0 0 auto;width:auto;padding:0 16px" onclick="pvSearchHere()">Search this site</button>
+      </div>
+      <textarea class="ai-prompt-in urlin" rows="2" id="pvSetIn" placeholder="or paste the address of the right page" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" onkeydown="if(event.key==='Enter')event.preventDefault();"></textarea>
+      <div class="pv-set-row">
+        <button class="parse-btn" style="flex:1" onclick="pvSetFromURL()">Set</button>
+        <button class="parse-btn" style="flex:0 0 auto;width:auto;padding:0 16px" onclick="pvOpenExternal()">Open in browser</button>
+        <button class="parse-btn" style="flex:0 0 auto;width:auto;padding:0 16px" onclick="document.getElementById('pvSet').classList.remove('on')">Cancel</button>
+      </div>
+    </div>
+    <div class="pv-blocked" id="pvBlocked">
+      <div class="pv-blocked-t">Still blank?</div>
+      <div class="pv-blocked-s">Some sites don't allow being opened inside another app.</div>
+      <button class="parse-btn" style="margin-top:8px;width:auto;padding:0 16px" onclick="pvOpenExternal()">Open in browser</button>
+    </div>
+  </div>
+  <!-- binge controls: only shown when a custom source can target a specific episode
+       (an {ep} token) — hidden for search/plain sources and for reading, where
+       there's no episode to step through. -->
+  <div class="pv-nav" id="pvNav" style="display:none">
+    <!-- Where you are in the series, as a line rather than a sentence. The bar
+         was three anonymous buttons that never said what pressing the big one
+         would do; now it shows the episode you're on, how far in that is, and
+         which one you'd land on next. -->
+    <div class="pv-nav-prog"><span id="pvNavBar"></span></div>
+    <div class="pv-nav-row">
+      <button class="pv-nav-arrow" id="pvPrev" onclick="pvStep(-1)" aria-label="Previous episode"><i data-ic="chevron-left"></i></button>
+      <button class="pv-nav-mark" id="pvMark" onclick="pvMarkNext()">
+        <span class="pv-nav-mark-t" id="pvMarkT">Mark watched &amp; next</span>
+        <span class="pv-nav-mark-s" id="pvMarkS"></span>
+      </button>
+      <button class="pv-nav-arrow" id="pvNext" onclick="pvStep(1)" aria-label="Next episode"><i data-ic="chevron-right"></i></button>
+    </div>
+  </div>
+  <!-- host's party remote, right in the player — pause/next everyone without leaving the video -->
+  <div class="pv-host" id="pvHostBar" style="display:none">
+    <button class="pv-host-main" id="pvHostPause">Pause everyone</button>
+    <button class="pv-host-next" id="pvPartyResync" onclick="partyResync()" title="Count everyone back in together">Re-sync</button>
+    <button class="pv-host-next" id="pvHostNext" onclick="partyNext()">Next</button>
+    <button class="pv-host-next" id="pvPartyWait" onclick="partyWaitToggle()" title="Tell everyone you need a moment">Wait for me</button>
+    <button class="pv-host-chat party-only" onclick="openSheet('partySheet')" aria-label="Party chat"><i data-ic="message"></i></button>
+  </div>
+</div>
+
+<!-- "Mark watched" snackbar — appears after leaving the player, since we can't detect playback across origins -->
+<div class="mw-bar" id="markWatched">
+  <div class="mw-txt"></div>
+  <button class="mw-go">Mark watched</button>
+  <button class="mw-x" onclick="hideMarkWatched()" aria-label="Dismiss"><i data-ic="x"></i></button>
+</div>
+
+<div class="sheet" id="statsSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="chart"></i> Stats</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <div id="statsBody"></div>
+</div>
+
+<!-- THEME SHEET -->
+<div class="sheet" id="homeLayoutSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="layers"></i> Home screen</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <p class="ai-desc">Turn off the bands you never use, and put the ones you do at the top. Your lists themselves always show.</p>
+  <div id="homeLayoutBox"></div>
+</div>
+<div class="sheet" id="storageSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="inbox"></i> Storage</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <p class="ai-desc">How much of this device WatchList may use for artwork you upload. Your list itself weighs almost nothing.</p>
+  <div id="storageBox"></div>
+  <p class="ai-desc" style="margin-top:12px">When it is full, uploading asks you to remove an image rather than taking more room. Nothing already saved is ever deleted for you.</p>
+</div>
+<div class="sheet" id="notifySheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="bell"></i> Notifications</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <div id="notifyBoxHeader"></div>
+</div>
+
+<!-- SCHEDULE SHEET -->
+<div class="sheet" id="scheduleSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="calendar"></i> Schedule</div>
+    <button class="sheet-cancel" onclick="closeAll()">Done</button>
+  </div>
+  <div id="scheduleBody"></div>
+</div>
+
+<!-- FOR YOU SHEET -->
+<div class="sheet" id="forYouSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <div class="sheet-title"><i data-ic="compass"></i> For You</div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button class="hbtn" onclick="refreshForYou()" title="Refresh recommendations" aria-label="Refresh recommendations"><i data-ic="loader"></i></button>
+      <button class="sheet-cancel" onclick="closeAll()">Done</button>
+    </div>
+  </div>
+  <div id="forYouBody"></div>
+</div>
+
+<!-- CONFIRM DELETE -->
+<div class="confirm-box" id="confirmBox">
+  <div class="confirm-title" id="confirmTitle">Remove from list?</div>
+  <div class="confirm-msg" id="confirmMsg"></div>
+  <!-- Shown only when askConfirm is given an `input`. The password paths need a
+       value as well as a yes, and a second modal just for that would be a second
+       place to get the ordering wrong. -->
+  <input class="ai-prompt-in" id="confirmIn" style="display:none;width:100%;margin:2px 0 8px" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="confirm-btns">
+    <button class="cbtn cancel" onclick="closeConfirm()">Cancel</button>
+    <button class="cbtn del" id="confirmYesBtn" onclick="confirmYes()">Remove</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- Video Player Overlay — kept before the script tag so its element refs exist when the script runs -->
+<script>

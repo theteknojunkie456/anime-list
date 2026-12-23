@@ -280,6 +280,10 @@
     function resolveSource(aniId, ep, language, skip){
       return srcReady(aniId).then(function(){ return resolveNow(aniId, ep, language, skip); });
     }
+    function prefSrc(){ var v = lsGet('avx_prefsrc') || ''; return /^[a-z0-9-]{1,20}$/.test(v) ? v : ''; }
+    function setPrefSrc(id){ lsSet('avx_prefsrc', /^[a-z0-9-]{1,20}$/.test(String(id)) ? String(id) : ''); }
+    // The sources that are on, in the order they are tried, each with its own answer for one episode and language.
+    function sourceList(aniId, ep, language){ return adapters.map(function(a){ var r = null; try{ r = typeof a.has === 'function' ? a.has(aniId, ep, language) : null; }catch(e){} return {id: a.id, name: String(a.name || a.id), has: r}; }); }
     function resolveNow(aniId, ep, language, skip){
       var l = srcHas(aniId, ep, language) === true ? language : (lang(aniId, ep).use || language);   // a language the source itself lists wins
       var y = [], u = [], n = [];
@@ -288,7 +292,8 @@
         var r = null; try{ r = typeof a.has === 'function' ? a.has(aniId, ep, l) : null; }catch(e){}
         (r === true ? y : r === false ? n : u).push(a);
       });
-      var list = y.concat(u, n), i = 0;
+      var pf = prefSrc(), first = function(L){ return L.filter(function(a){ return a.id === pf; }).concat(L.filter(function(a){ return a.id !== pf; })); };   // the source the user picked in the player leads its group
+      var list = first(y).concat(first(u), n), i = 0;
       function next(){
         if(i >= list.length) return Promise.resolve(null);   // nothing authorized: the caller falls back
         var a = list[i++];
@@ -301,7 +306,7 @@
       return next();
     }
 
-    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, sourceNames: function(){ return adapters.map(function(a){ return String(a.name || ''); }); }, unregisterSource: unregisterSource, srcHas: srcHas, srcReady: srcReady, resolveSource: resolveSource,
+    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, sourceList: sourceList, prefSrc: prefSrc, setPrefSrc: setPrefSrc, sourceNames: function(){ return adapters.map(function(a){ return String(a.name || ''); }); }, unregisterSource: unregisterSource, srcHas: srcHas, srcReady: srcReady, resolveSource: resolveSource,
             enabled: enabled, base: base, peek: peek, resolve: resolve, prime: prime, pending: pending,
             _parseEpisodes: parseEpisodes, _parseMap: parseMap};
   }
@@ -389,6 +394,16 @@
     '.avx-eq::placeholder{color:var(--t2,#999)}.avx-eq:focus{outline:none;border-color:var(--a,#fff)}',
     '.avx-epe{margin:16px 2px;font-size:13px;color:var(--t2,#999)}',
     '.avx-eps [hidden]{display:none!important}',
+    '.avx-srcp{margin:18px 0 4px;padding:12px 2px 0;border-top:1px solid var(--bn,rgba(255,255,255,.09))}',
+    '.avx-srcp h4{margin:0 0 2px;font-family:var(--fd,inherit);font-weight:700;font-size:17px}.avx-srcp p{margin:0 0 10px;font-size:12.5px;line-height:1.4;color:var(--t2,#999)}',
+    '.avx-srcl{display:flex;flex-wrap:wrap;gap:8px}',
+    '.avx-srcl .avx-b{height:40px;padding:0 14px;border-color:transparent;background:var(--bg3,rgba(255,255,255,.07));color:var(--t1,#fff);font-size:14px}',
+    '.avx-srcl .avx-b.on{background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000);font-weight:700}',
+    '.avx-srcl .avx-b.na:not(.on){opacity:.5}',
+    '.avx-srcl .avx-b[data-a="srcs"]{background:none;border-color:var(--bn,rgba(255,255,255,.14));color:var(--t2,#bbb)}',
+    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-eps{display:flex;flex-direction:column}.avx-pl.emb .avx-eps>*{flex:none}.avx-srcp{order:-1;margin:0 0 10px;padding:0 2px 10px;border-top:0;border-bottom:1px solid var(--bn,rgba(255,255,255,.09))}.avx-srcp p{display:none}.avx-srcp h4{font-size:14px;margin-bottom:6px}.avx-srcl .avx-b{height:34px;padding:0 10px;font-size:13px}}',
+    // When the episode list is longer than its box, the picker goes above it (and gets smaller) so it is never a scroll away.
+    '.avx-pl.emb .avx-eps.srctop{display:flex;flex-direction:column}.avx-pl.emb .avx-eps.srctop>*{flex:none}.avx-eps.srctop .avx-srcp{order:-1;margin:4px 0 10px;padding:0 2px 10px;border-top:0;border-bottom:1px solid var(--bn,rgba(255,255,255,.09))}.avx-eps.srctop .avx-srcp p{display:none}.avx-eps.srctop .avx-srcp h4{font-size:14px;margin-bottom:6px}.avx-eps.srctop .avx-srcl .avx-b{height:34px;padding:0 10px;font-size:13px}',
     '.avx-epl{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px;align-content:start}',
     '.avx-epl .avx-b[data-e]{min-width:0;height:40px;padding:0;border-color:transparent;background:var(--bg3,rgba(255,255,255,.07));color:var(--t2,#bbb);font-variant-numeric:tabular-nums}',
     '.avx-epl .avx-b[data-e].on{background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000);font-weight:700}',
@@ -551,7 +566,8 @@
       var st = S = {a: a, ep: ep, lang: src.lang, src: src, root: root, vid: null, hls: null, marked: false, lastSave: 0, timers: {}, taps: {t: 0, z: ''}, prevFocus: doc.activeElement, closed: false, subIdx: -1};
       wire(); try{ if(win.localStorage.getItem('avx_theater') === '1') theater(true, true); }catch(e){}
       root.classList.toggle('live', isLive());
-      attach(src, core.posFor(a.aniId, ep)); chrome();
+      var at0 = core.posFor(a.aniId, ep); attach(src, at0); chrome();
+      if(src.kind === 'embed' && at0 >= 10) note((src.startParam || src.resume) ? 'Resuming episode ' + ep + ' at ' + fmt(at0) + '.' : 'Your last timestamp was ' + fmt(at0) + '.', 6000);   // coming back to a show: say where it picks up
       core.srcReady(a.aniId).then(function(){ if(S === st) chrome(); });
       return S;
     }
@@ -577,6 +593,39 @@
     // The episode list. A show with stills or episode titles gets rows (still, number, title); one with neither gets
     // numbered boxes. The header switches rows/boxes (remembered) and, when a show has both, filters to Sub or Dub.
     function meta(){ var st = S, m = null; try{ m = E.meta ? E.meta(S.a, function(){ if(S === st){ renderEps(); renderInfo(); } }) : null; }catch(e){} return m || {eps: {}, info: null}; }
+    // Which source is playing, and a way to change it: under the episode list, or above it in the side column of a
+    // phone held sideways. Shown for provider players only; a source that says it lacks this episode is dimmed.
+    function renderSrcs(box){
+      var old = box.querySelector('.avx-srcp'); if(old) old.remove();
+      if(!S.src || S.src.kind !== 'embed') return;
+      var list = []; try{ list = core.sourceList(S.a.aniId, S.ep, S.lang).filter(function(x){ return x.name !== 'test'; }); }catch(e){}
+      if(!list.length) return;
+      var w = doc.createElement('div'); w.className = 'avx-srcp'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Source');
+      w.innerHTML = '<h4>Source</h4><p>' + (list.length > 1 ? 'Playing from ' + esc(S.src.name) + '. Pick another if this one is slow or missing something.' : 'Playing from ' + esc(S.src.name) + '. Turn on more players to have a choice.') + '</p><div class="avx-srcl">' +
+        list.map(function(x){ var on = x.id === S.src.by; return '<button class="avx-b' + (on ? ' on' : '') + (x.has === false ? ' na' : '') + '" data-p="' + esc(x.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(x.name) + '</button>'; }).join('') +
+        (E.manage ? '<button class="avx-b" data-a="srcs">Manage</button>' : '') + '</div>';
+      box.classList.remove('srctop'); box.appendChild(w);
+      if(box.scrollHeight > box.clientHeight + 1) box.classList.add('srctop');
+    }
+    // The user picks a source: only that one is asked. It becomes the one tried first from now on, and for this
+    // episode it is not left for a low picture, since it was chosen on purpose.
+    // Where the viewer was, for a change of source: the newest position the player reported, else the saved one.
+    function lastAt(){ var t = S.provLast ? S.provLast.t : 0; if(!(t > 0)){ try{ t = core.posFor(S.a.aniId, S.ep) || 0; }catch(e){ t = 0; } } return t; }
+    function stamp(t){ return fmt(t); }
+    // What to say about the position after a change: resumed there when the new source can be told where to start,
+    // otherwise the time itself, so the viewer can find the place by hand.
+    function atNote(src, at){ return at >= 10 ? ((src.startParam || src.resume) ? ' Resuming at ' + stamp(at) + '.' : ' Your last timestamp was ' + stamp(at) + '.') : ''; }
+    function pickProv(id){
+      if(!S || !S.src || S.moving || id === S.src.by) return;
+      var st = S, all = core.sourceList(S.a.aniId, S.ep, S.lang), hit = all.filter(function(x){ return x.id === id; })[0]; if(!hit) return;
+      var at = lastAt(); persist(); S.moving = true; busy(true);
+      core.resolveSource(S.a.aniId, S.ep, S.lang, all.map(function(x){ return x.id; }).filter(function(x){ return x !== id; })).then(function(src){
+        if(S !== st) return; S.moving = false; busy(false);
+        if(!src){ note(hit.name + ' doesn\u2019t have episode ' + S.ep + ' in ' + (S.lang === 'dub' ? 'Dub' : 'Sub') + '.', 5000); return; }
+        core.setPrefSrc(id); S.skip = null; attach(src, at); S.pinned = true; chrome();
+        note('Now playing from ' + src.name + (src.lang !== st.lang ? ' (' + (src.lang === 'dub' ? 'Dub' : 'Sub') + ')' : '') + '.' + atNote(src, at), 7000);
+      }, function(){ if(S === st){ S.moving = false; busy(false); } });
+    }
     function epView(){ try{ var v = win.localStorage.getItem('avx_epview'); return v === 'grid' || v === 'list' ? v : ''; }catch(e){ return ''; } }
     function renderEps(){
       var box = q('.avx-eps'); if(!box) return; var tot = Math.min(epTotal(), 600), i;
@@ -616,6 +665,7 @@
         if(on){ cur = b; b.setAttribute('aria-current', 'true'); } else b.removeAttribute('aria-current');
         if(pos && pos.ep === n && pos.dur > 0 && pos.t >= 10 && rows){ var th = b.querySelector('.avx-eth'), bar = doc.createElement('i'); bar.className = 'avx-epp'; bar.style.width = Math.max(4, Math.min(100, Math.round(pos.t / pos.dur * 100))) + '%'; th.appendChild(bar); }
       });
+      renderSrcs(box);
       filterEps();
       if(cur && !cur.hidden && box.scrollHeight > box.clientHeight + 1){ var top = cur.offsetTop - list.offsetTop + (list.offsetTop - box.offsetTop), headH = list.offsetTop - box.offsetTop; if(top - headH < box.scrollTop || top > box.scrollTop + box.clientHeight - cur.offsetHeight - 8) box.scrollTop = Math.max(0, top - headH - 44); }
     }
@@ -731,7 +781,7 @@
     function attach(src, startAt){
       var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); q('.avx-err').classList.remove('na'); busy(true);
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
-      S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.qok = false; S.hello = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
+      S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.qok = false; S.hello = false; S.pinned = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
       clearTimeout(S.timers.load);
       S.timers.load = setTimeout(function(){ report('slow'); fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
       S.root.classList.toggle('emb', src.kind === 'embed');
@@ -829,7 +879,7 @@
         var d = readProv(m); if(!d) return;
         if(d.hello && !S.hello){ S.hello = true; try{ S.prov.contentWindow.postMessage({ns: 'animepapa.player', v: 1, type: 'command', id: 'wl-1', command: 'connect', args: {}}, org); }catch(x){} }   // its documented first command; events follow
         if(d.bad){ switchProv('bad'); return; }
-        if(d.q > 0 && !S.qok){ S.qok = true; if(d.q < MIN_Q){ switchProv('low', d.q); return; } }
+        if(d.q > 0 && !S.qok){ S.qok = true; if(d.q < MIN_Q && !S.pinned){ switchProv('low', d.q); return; } }
         var t = d.t, dur = d.dur, ep = d.ep;
         if(ep && ep !== S.ep) return;
         if(!(dur > 0) || !(t >= 0) || t > dur + 1) return;
@@ -846,7 +896,7 @@
     // The position carries over. With nowhere else to go, a low picture stays (and says so) and a failure shows the card.
     function switchProv(why, q){
       if(!S || !S.src || S.moving) return;
-      var st = S, from = S.src, at = S.provLast ? S.provLast.t : 0;
+      var st = S, from = S.src, at = lastAt();
       S.skip = (S.skip || []).concat(from.by); S.moving = true;
       var tell = function(to){ var keep = S.src; S.src = from; report(why, {q: q, to: to}); S.src = keep; };
       core.resolveSource(S.a.aniId, S.ep, S.lang, S.skip).then(function(src){
@@ -857,7 +907,7 @@
           return;
         }
         attach(src, at); chrome();
-        note(why === 'low' ? 'Switched to ' + src.name + ': ' + from.name + ' only had ' + q + 'p.' : 'Switched to ' + src.name + ': ' + from.name + ' could not play this episode.', 6000);
+        note((why === 'low' ? 'Switched to ' + src.name + ': ' + from.name + ' only had ' + q + 'p.' : 'Switched to ' + src.name + ': ' + from.name + ' could not play this episode.') + atNote(src, at), 8000);
       }, function(){ if(S === st) S.moving = false; });
     }
     function persist(){
@@ -918,7 +968,7 @@
     function wire(){
       var r = S.root;
       r.addEventListener('click', function(e){
-        var b = e.target.closest && e.target.closest('[data-a],[data-l],[data-s],[data-e]');
+        var b = e.target.closest && e.target.closest('[data-a],[data-l],[data-s],[data-e],[data-p]');
         if(!(b && b.dataset.a === 'keys') && !(e.target.closest && e.target.closest('.avx-keys'))) keysCard(false);
         if(!b){ return; }
         poke();
@@ -948,6 +998,8 @@
         else if(a === 'keys') keysCard();
         else if(a === 'fs' || a === 'fsx') fullscreen();
         else if(a === 'tab'){ try{ win.open(S.src.url, '_blank', 'noopener'); }catch(e){} }
+        else if(b.getAttribute('data-p')){ pickProv(b.getAttribute('data-p')); }
+        else if(a === 'srcs'){ try{ E.manage(function(){ if(S) chrome(); }); }catch(x){} }
         else if(a === 'reload'){ note('Reloading the player\u2026', 2000); go(S.ep, S.lang, S.provLast ? S.provLast.t : 0); }
         else if(a === 'diag'){ copyText(details()); note('Details copied. Paste them to whoever is helping you.', 3500); }
         else if(a === 'retry'){ go(S.ep, S.lang, S.vid ? S.vid.currentTime : 0); }
@@ -996,6 +1048,8 @@
       };
       S.fsc = function(){ if(S && !doc.fullscreenElement && S.root.classList.contains('full') && S.fsNative){ S.root.classList.remove('full'); } S && (S.fsNative = !!doc.fullscreenElement); };
       doc.addEventListener('fullscreenchange', S.fsc);
+      S.rsz = function(){ if(!S) return; clearTimeout(S.timers.rsz); S.timers.rsz = setTimeout(function(){ var bx = q('.avx-eps'); if(bx) renderSrcs(bx); }, 120); };   // turning the phone can change whether the list fits
+      win.addEventListener('resize', S.rsz);
       doc.addEventListener('keydown', S.key); win.addEventListener('message', onProv);
       S.vis = function(){ if(doc.hidden) persist(); };
       doc.addEventListener('visibilitychange', S.vis);
@@ -1008,13 +1062,13 @@
       Object.keys(S.timers).forEach(function(k){ clearTimeout(S.timers[k]); });
       try{ S.vid && S.vid.pause(); }catch(e){}
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} }
-      doc.removeEventListener('keydown', S.key); win.removeEventListener('message', onProv); doc.removeEventListener('fullscreenchange', S.fsc); doc.removeEventListener('visibilitychange', S.vis); win.removeEventListener('pagehide', S.vis);
+      doc.removeEventListener('keydown', S.key); win.removeEventListener('message', onProv); doc.removeEventListener('fullscreenchange', S.fsc); win.removeEventListener('resize', S.rsz); doc.removeEventListener('visibilitychange', S.vis); win.removeEventListener('pagehide', S.vis);
       try{ if(doc.fullscreenElement) doc.exitFullscreen(); }catch(e){}
       S.root.remove(); var f = S.prevFocus; S = null;
       try{ if(!silent && f && f.focus) f.focus(); }catch(e){}
     }
 
-    return {play: play, close: close, active: function(){ return !!S; }, _seekBy: seekBy, setReport: function(f){ E.report = f; }};
+    return {play: play, close: close, active: function(){ return !!S; }, _seekBy: seekBy, setReport: function(f){ E.report = f; }, setManage: function(f){ E.manage = f; }};
   }
 
   // Browser entry: run only on the public web build, and never in the native app.
@@ -1261,7 +1315,7 @@
       core.setSource = function(on){ return core.setSourceOn('anisrc', !!on); };
       core.sourceSummary = function(){ var n = core.sources().filter(function(x){ return x.on; }).map(function(x){ return x.name; }); return n.length ? 'On: ' + n.join(', ') : 'Off: Watch opens your usual source'; };
       // The list in Settings: every source with what is good and not so good about it, and a switch each.
-      core.openSources = function(){
+      core.openSources = function(done){
         var doc = root.document, old = doc.getElementById('avx-srcs'); if(old) old.remove();
         if(!doc.getElementById('avx-srcs-css')){
           var st = doc.createElement('style'); st.id = 'avx-srcs-css';
@@ -1298,7 +1352,7 @@
                 '<div class="dn"><h3>Not so good</h3><ul>' + x.downs.map(function(t){ return '<li>' + eh(t) + '</li>'; }).join('') + '</ul></div></div></div>';
             }).join('') + '</div>';
         }
-        function shut(){ w.remove(); doc.removeEventListener('keydown', key, true); try{ if(typeof renderSettings === 'function') renderSettings(); }catch(e){} }
+        function shut(){ w.remove(); doc.removeEventListener('keydown', key, true); try{ if(typeof renderSettings === 'function') renderSettings(); }catch(e){} try{ if(typeof done === 'function') done(); }catch(e){} }
         function key(e){ if(e.key === 'Escape'){ e.stopPropagation(); shut(); } }
         w.addEventListener('click', function(e){
           var b = e.target.closest ? e.target.closest('[data-id],[data-x]') : null;
@@ -1326,6 +1380,7 @@
         r.op = 'pf_send'; r.on = core.source(); r.ua = uaFamily(); r.v = (typeof APP_VERSION === 'string') ? APP_VERSION : '';
         try{ root.fetch(SYNC_URL, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(r), credentials: 'omit', keepalive: true}).catch(function(){}); }catch(e){}
       });
+      P.setManage(function(done){ core.openSources(done); });
       core.play = P.play; core.closePlayer = P.close; core.playerActive = P.active;
       root.AVX = core;
     }catch(e){}

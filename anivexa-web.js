@@ -1060,6 +1060,7 @@
         if(!S) return; var k = e.key, tg = e.target, typing = tg && tg.tagName === 'INPUT' && tg.type === 'search';
         if(typing){ if(k === 'Escape'){ e.preventDefault(); if(tg.value){ tg.value = ''; S.epq = ''; filterEps(); } else tg.blur(); } return; }
         if(k === 'Escape' && q('.avx-keys').classList.contains('on')){ keysCard(false); return; }
+        if(k === 'Escape' && q('.avx-menu').classList.contains('on')){ var mb = q('.avx-srcb'), viaSrc = mb && mb.getAttribute('aria-expanded') === 'true'; closeMenu(); if(viaSrc){ try{ mb.focus(); }catch(x){} } return; }   // an open menu closes first, not the player
         if(k === '/' || k === '?'){ var eq = q('.avx-eq'); if(k === '?') keysCard(); else if(eq && !eq.hidden && win.getComputedStyle(eq).display !== 'none'){ e.preventDefault(); eq.focus(); } return; }
         if(k === 'Escape' && S.root.classList.contains('full')){ fullscreen(); return; }
         if(k === 'Escape' && !doc.fullscreenElement){ close(); return; }

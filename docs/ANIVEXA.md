@@ -175,3 +175,30 @@ sh scripts/suite.sh --ci                     # the existing non-browser suite
   terms limit its content to personal, non-commercial viewing, so review the terms of anything you
   deploy. This integration reads only episode numbers and titles.
 - **Coverage varies per show**; an unmatched show simply shows no Anivexa data.
+
+## Several in-app players (AniSrc, Animepapa, VidRift)
+
+Settings → Watching → **Watch inside WatchList** opens a list of third-party players. Each has a switch and
+a Good / Not so good list; all are off by default and the choice is stored in `avx_src` as a comma list.
+Only each provider's documented iframe embed and documented open APIs are used. Nothing is extracted,
+decrypted or proxied.
+
+| Source | Covers | Documented pieces used |
+|---|---|---|
+| AniSrc | Anime | `/embed/anime/{anilistId}/{ep}[-dub]`, published id lists, `PLAYER_EVENT` |
+| Animepapa | Anime | `/embed/ani/{anilistId}/{ep}/{sub\|dub}`, `/api/v1/lookup` and `/api/v1/series`, `animepapa.player` messages |
+| VidRift | Anime, films, TV | `/embed/anilist/…`, `/embed/movie/{tmdb}`, `/embed/tv/{tmdb}/{s}/{e}`, `vidrift:*` messages |
+
+How a source is picked (`resolveSource`): sources that say they have the episode in the wanted language
+first, then sources that cannot say, then the rest. The player moves to the next source, keeping the
+position, when one reports it cannot play or reports a best picture under 720p (only Animepapa reports
+quality). VidRift's documentation rules out a sandboxed frame, so it alone runs without one.
+
+Films and TV have no AniList id. They are keyed `imdb:tt…` (films) and `tvm:{TVmaze id}` (TV); VidRift needs
+TMDB ids, which come from Wikidata (IMDb id → P4947 film / P4983 TV), and TV season/episode numbers come
+from TVmaze. A pinned link or a connected Jellyfin server still wins for these titles.
+
+Not verified from the build machine: real video playback on any of the three, and the Wikidata lookup in a
+real browser (it answered 429 to that machine's address). Checked and not added: ani.pm and VidBolt (bot
+check blocked reading their docs), AnimeEmbed (site down), megavid.buzz, Zokoanime and shonen.to (no
+readable embed documentation).

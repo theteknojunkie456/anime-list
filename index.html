@@ -21623,7 +21623,7 @@ function renderSettings(){
     {grp:'Getting your bearings'},
     {ic:'compass',  h:'Show me around',      p:wtSeen()?'Run the walkthrough again':'A guided walkthrough of the real app', go:'wtStart()'},
     {ic:'bulb',     h:'How WatchList works', p:'The written version, if you prefer reading', go:'openTutorial()'},
-    ...(function(){try{if(window.AVX&&AVX.setSource){const on=!!AVX.source();return[{grp:'Watching'},{ic:'play',h:'Watch inside WatchList (AniSrc)',p:on?'On: episodes play in the in-app player':'Off: Watch opens your usual source',go:'AVX.toggleSource();renderSettings()'}];}return[];}catch(e){return[];}})(),
+    ...(function(){try{if(window.AVX&&AVX.openSources){return[{grp:'Watching'},{ic:'play',h:'Watch inside WatchList',p:escH(AVX.sourceSummary()),go:'AVX.openSources()'}];}return[];}catch(e){return[];}})(),
     {grp:'Privacy and alerts'},
     {ic:'lock',     h:'Password',            p:encEnabled()?'On — your list is encrypted':'Off', go:"openSheet('securitySheet')"},
     {ic:'bell',     h:'Notifications',       p:notifyOn()?'On — you\'ll be told when an episode airs':'Off', go:'openNotifySheet()'},
@@ -23720,6 +23720,7 @@ async function routeFree(a,epArg,noAvx){
     // wins. After that, your own Jellyfin server, if one is connected.
     const pin=(a.srcUrl&&String(a.srcUrl).trim())||'';
     if(!pin&&jfGet()){ autoOpen(a,'Jellyfin',jfURL(a),ep0); return; }
+    try{ if(!noAvx&&!pin&&window.AVX&&await AVX.play(a,ep0))return; }catch(e){}   // web build only: a film or TV show, when an in-app source that covers them is on
     const mine=effectiveSource(a);
     if(mine&&!noSourceMode()&&!/\{(anilistid|malid)\}/i.test(mine)){
       const u=SRC_TOKEN_RE.test(mine)?fillSourceTokens(mine,a,ep0):mine;

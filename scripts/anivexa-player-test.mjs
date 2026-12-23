@@ -328,19 +328,99 @@ t('"Use my usual source" closes the player',await ev(()=>!document.querySelector
 t('...and the app\'s existing Watch routing actually ran (an external source was opened)',await ev(()=>window.__ext.length>0&&/^https:\/\//.test(window.__ext[0])),await ev(()=>window.__ext));
 await ev(()=>{window.__badEp=0;});
 
-// ── Settings switch for the AniSrc embed ──────────────────────────────────────
-let dlg=null; p.on('dialog',d=>{dlg=d.message();d.dismiss();});
+// ── Settings: the list of in-app players, each with its ups and downs ───────────
+const body=()=>document.getElementById('settingsBody').textContent;
 await ev(()=>{renderSettings();});
-t('Settings shows the web-only AniSrc row, off by default',await ev(()=>/Watch inside WatchList \(AniSrc\)/.test(document.getElementById('settingsBody').textContent)&&/Off:/.test(document.getElementById('settingsBody').textContent)&&!localStorage.getItem('avx_src')));
-await ev(()=>AVX.toggleSource());
-t('turning it on shows a notice about third-party content and rights',/third-party/.test(dlg||'')&&/rights/.test(dlg||''),dlg);
-t('declining the notice leaves it off',await ev(()=>!AVX.source()&&!localStorage.getItem('avx_src')));
-p.removeAllListeners('dialog'); p.on('dialog',d=>d.accept());
-await ev(()=>{AVX.toggleSource();renderSettings();});
-t('accepting turns it on and remembers it',await ev(()=>AVX.source()==='anisrc'&&localStorage.getItem('avx_src')==='anisrc'&&/On:/.test(document.getElementById('settingsBody').textContent)));
-await ev(()=>{AVX.toggleSource();renderSettings();});
-t('turning it off removes it again',await ev(()=>!AVX.source()&&!localStorage.getItem('avx_src')&&/Off:/.test(document.getElementById('settingsBody').textContent)));
-p.removeAllListeners('dialog');
+t('Settings shows the web-only "Watch inside WatchList" row, off by default',await ev(()=>/Watch inside WatchList/.test(document.getElementById('settingsBody').textContent)&&/Off:/.test(document.getElementById('settingsBody').textContent)&&!localStorage.getItem('avx_src')));
+await ev(()=>AVX.openSources());
+const sheet=()=>ev(()=>{const w=document.getElementById('avx-srcs');return w?w.textContent:'';});
+t('opening the list shows a notice about third-party content and rights',/third-party/.test(await sheet())&&/rights/.test(await sheet()),(await sheet()).slice(0,200));
+t('opening the list turns nothing on by itself',await ev(()=>!AVX.source()&&!localStorage.getItem('avx_src')));
+t('it lists every source with what it covers',await ev(()=>{const c=[...document.querySelectorAll('#avx-srcs .c')].map(x=>x.querySelector('.n').textContent);return c.length===3&&/AniSrc.*Anime/.test(c[0])&&/Animepapa.*Anime/.test(c[1])&&/VidRift.*Films.*TV/.test(c[2]);}),await ev(()=>[...document.querySelectorAll('#avx-srcs .n')].map(x=>x.textContent)));
+t('every source has a Good list and a Not so good list, each with entries',await ev(()=>[...document.querySelectorAll('#avx-srcs .c')].every(c=>c.querySelectorAll('.up li').length>=2&&c.querySelectorAll('.dn li').length>=2&&/Good/.test(c.querySelector('.up h3').textContent)&&/Not so good/.test(c.querySelector('.dn h3').textContent))));
+t('VidRift\'s list is honest about the ad and the missing sandbox',await ev(()=>{const x=document.querySelectorAll('#avx-srcs .c')[2].querySelector('.dn').textContent;return /ad/.test(x)&&/locked-down frame/.test(x);}));
+t('the switches are real switches with names',await ev(()=>[...document.querySelectorAll('#avx-srcs .sw')].every(b=>b.getAttribute('role')==='switch'&&b.getAttribute('aria-checked')==='false'&&b.getAttribute('aria-label'))));
+await p.click('#avx-srcs .sw[data-id="anisrc"]');
+t('turning AniSrc on remembers it',await ev(()=>AVX.source()==='anisrc'&&localStorage.getItem('avx_src')==='anisrc'&&document.querySelector('#avx-srcs .sw[data-id="anisrc"]').getAttribute('aria-checked')==='true'));
+await p.click('#avx-srcs .sw[data-id="vidrift"]'); await p.click('#avx-srcs .sw[data-id="animepapa"]');
+t('the saved order is the listed order, whatever order they were switched on in',await ev(()=>localStorage.getItem('avx_src')==='anisrc,animepapa,vidrift'),await ev(()=>localStorage.getItem('avx_src')));
+await p.click('#avx-srcs [data-x]');
+t('Done closes the list and Settings names what is on',await ev(()=>!document.getElementById('avx-srcs')&&/On: AniSrc, Animepapa, VidRift/.test(document.getElementById('settingsBody').textContent)),await ev(()=>(document.getElementById('settingsBody').textContent.match(/On:[^\n]{0,40}/)||[])[0]));
+await ev(()=>{AVX.setSourceOn('anisrc',false);AVX.setSourceOn('animepapa',false);AVX.setSourceOn('vidrift',false);renderSettings();});
+t('turning them all off removes the setting again',await ev(()=>!AVX.source()&&!localStorage.getItem('avx_src')&&/Off:/.test(document.getElementById('settingsBody').textContent)));
+
+// ── Several sources: language, quality and failure hand over to the next one ───
+{
+  const J=(r,o)=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(o)});
+  const FR='<!doctype html><title>provider</title><script>window.got=[];addEventListener("message",function(e){got.push(e.data)})</script><p>provider</p>';
+  const asked=[];
+  await p.route(/^https:\/\/anisrc\.ru\/ids\//,r=>{asked.push(r.request().url());r.fulfill({status:200,contentType:'text/plain',headers:{'access-control-allow-origin':'*'},body:/dub/.test(r.request().url())?'':'777_1\n777_2\n777_3\n777_4\n'});});
+  await p.route(/^https:\/\/www\.animepapa\.cyou\/api\/v1\/lookup/,r=>{asked.push(r.request().url());J(r,/anilist=777\b/.test(r.request().url())?{data:[{found:true,title:{malId:9,anilistId:777}}]}:{data:[{found:false,title:null}]});});
+  await p.route(/^https:\/\/www\.animepapa\.cyou\/api\/v1\/series\/9$/,r=>J(r,{data:{malId:9,episodeList:[1,2,3,4].map(n=>({number:n,available:{sub:true,dub:n<=2},videoQualities:[]}))}}));
+  await p.route(/^https:\/\/query\.wikidata\.org\//,r=>{const u=decodeURIComponent(r.request().url());asked.push(u);J(r,{results:{bindings:/tt1375666/.test(u)&&/P4947/.test(u)?[{v:{value:'27205'}}]:/tt0944947/.test(u)&&/P4983/.test(u)?[{v:{value:'1399'}}]:[]}});});
+  await p.route(/^https:\/\/api\.tvmaze\.com\/shows\/82\?embed=episodes/,r=>J(r,{externals:{imdb:'tt0944947'},_embedded:{episodes:[{season:1,number:1},{season:1,number:2},{season:2,number:1}]}}));
+  await p.route(/^https:\/\/(anisrc\.ru|www\.animepapa\.cyou|embed\.vidrift\.net)\/embed\//,r=>r.fulfill({status:200,contentType:'text/html',body:FR}));
+  const prov=()=>ev(()=>{const f=document.querySelector('.avx-prov');return f?{src:f.getAttribute('src'),sb:f.getAttribute('sandbox')}:null;});
+  const frame=async()=>{let f=null;await until(async()=>{const u=(await prov()||{}).src;f=p.frames().find(x=>x.url()===u&&x!==p.mainFrame());return !!f;});return f;};
+  const say=async m=>{const f=await frame();await f.evaluate(x=>parent.postMessage(x,'*'),m);};
+  const noteTxt=()=>ev(()=>document.querySelector('.avx-note').textContent);
+  await ev(()=>{AVX.closePlayer();AVX.unregisterSource('test');anime[0].ep=0;['anisrc','animepapa','vidrift'].forEach(x=>AVX.setSourceOn(x,true));try{localStorage.removeItem('avx_pos_v1');}catch(e){}AVX.setPref('sub');});
+  await ev(()=>watchAnime('s1',1)); await until(async()=>!!(await prov()));
+  let f=await prov();
+  t('Sub that AniSrc lists plays from AniSrc, the first source',/^https:\/\/anisrc\.ru\/embed\/anime\/777\/1\?/.test(f.src),f);
+  t('...in a sandboxed frame',/allow-scripts/.test(f.sb||''),f);
+  await p.click('.avx-lang [data-l="dub"]'); await until(async()=>/animepapa/.test((await prov()||{}).src||''));
+  f=await prov();
+  t('Dub that AniSrc lacks comes from the next source that has it (Animepapa)',/^https:\/\/www\.animepapa\.cyou\/embed\/ani\/777\/1\/dub\?/.test(f.src),f);
+  t('...also sandboxed, with the app\'s exact accent colour',/allow-scripts/.test(f.sb||'')&&/[?&]color=[0-9a-f]{6}\b/.test(f.src),f);
+  t('...and no "unavailable" card was shown for it',await ev(()=>!document.querySelector('.avx-pl').classList.contains('failed')));
+  t('Animepapa\'s documented connect command is sent as soon as its frame loads',await until(async()=>(await (await frame()).evaluate(()=>got.some(m=>m&&m.ns==='animepapa.player'&&m.type==='command'&&m.command==='connect')))));
+  await say({ns:'animepapa.player',v:1,type:'event',event:'timeupdate',data:{episode:1,currentTime:30,duration:100,qualities:[{height:1080},{height:480}]}});
+  await sleep(150);
+  t('a best picture of 1080p stays where it is',/animepapa/.test((await prov()).src));
+  await p.click('.avx-bot [data-a="nextep"]'); await until(async()=>/\/777\/2\/dub/.test((await prov()||{}).src||''));
+  await say({ns:'animepapa.player',v:1,type:'event',event:'timeupdate',data:{episode:2,currentTime:30,duration:100,qualities:[]}});
+  await say({ns:'animepapa.player',v:1,type:'event',event:'ready',data:{episode:2,currentTime:31,duration:100,qualities:[{height:480},{height:360}]}});
+  await until(async()=>/vidrift/.test((await prov()||{}).src||''));
+  f=await prov();
+  t('a best picture under 720p moves to the next source (VidRift), same episode and language',/^https:\/\/embed\.vidrift\.net\/embed\/anilist\/777\/2\?/.test(f.src)&&/[?&]dub=1\b/.test(f.src),f);
+  t('...and says why',/Switched to VidRift: Animepapa only had 480p/.test(await noteTxt()),await noteTxt());
+  t('VidRift runs without a sandbox, as its documentation requires',f.sb===null,f);
+  t('...and is handed the position through its documented resume message',await until(async()=>(await (await frame()).evaluate(()=>got.some(m=>m&&m.type==='vidrift:resume'&&m.currentTime===30)))),await (await frame()).evaluate(()=>got));
+  await say({type:'vidrift:progress',currentTime:55,duration:100});
+  await say({type:'vidrift:paused',currentTime:55});
+  t('VidRift progress is saved',await until(()=>ev(()=>{const r=AVX.posFor(777,2);return r===55;})),await ev(()=>AVX.posFor(777,2)));
+  await say({type:'vidrift:wont-play'});
+  await until(async()=>/anisrc/.test((await prov()||{}).src||'')||await ev(()=>document.querySelector('.avx-pl').classList.contains('failed')));
+  f=await prov();
+  t('a source that cannot play hands over too; the last one left offers the other language',/^https:\/\/anisrc\.ru\/embed\/anime\/777\/2\?/.test(f.src)&&/could not play/.test(await noteTxt()),{f,n:await noteTxt()});
+  await ev(()=>{AVX.closePlayer();AVX.setPref('sub');});
+  // one source on, and it only has 480p: stay and say so
+  await ev(()=>{AVX.setSourceOn('anisrc',false);AVX.setSourceOn('vidrift',false);}); await ev(()=>watchAnime('s1',3)); await until(async()=>/animepapa/.test((await prov()||{}).src||''));
+  await say({ns:'animepapa.player',v:1,type:'event',event:'ready',data:{episode:3,currentTime:0,duration:100,qualities:[{height:480}]}});
+  t('under 720p with nowhere else to go keeps playing and says so',await until(async()=>/no other source/.test(await noteTxt()))&&/animepapa/.test((await prov()).src),await noteTxt());
+  await ev(()=>AVX.closePlayer());
+  // a show Animepapa does not have falls through to the usual routing, not a broken player
+  await ev(()=>{anime.push({id:'s9',title:'Elsewhere',status:'watching',kind:'watch',ep:0,epTotal:3,aniId:4242});window.__ext.length=0;}); await ev(()=>watchAnime('s9',1));
+  t('a show the only source lacks is not opened in the player',await until(()=>ev(()=>window.__ext.length>0))&&await ev(()=>!AVX.playerActive()),await ev(()=>window.__ext));
+  // films and TV: only a source that covers them takes them
+  await ev(()=>{anime.push({id:'f1',title:'A Film',status:'plan',kind:'watch',ep:0,epTotal:1,fmt:'movie',live:{imdb:'tt1375666',fmt:'movie'}});anime.push({id:'tv1',title:'A Series',status:'watching',kind:'watch',ep:2,epTotal:3,live:{tvId:82,fmt:'tv'}});window.__ext.length=0;});
+  await ev(()=>watchAnime('f1',1)); await until(()=>ev(()=>window.__ext.length>0)).catch(()=>{});
+  t('a film is not sent to anime-only sources',await ev(()=>!AVX.playerActive()));
+  await ev(()=>{AVX.setSourceOn('vidrift',true);AVX.setSourceOn('anisrc',true);}); await ev(()=>watchAnime('f1',1)); await until(async()=>!!(await prov()));
+  f=await prov();
+  t('a film plays from VidRift by its TMDB id (looked up from the IMDb id)',/^https:\/\/embed\.vidrift\.net\/embed\/movie\/27205\?/.test(f.src)&&!/dub=/.test(f.src),f);
+  t('...with no Sub/Dub switch, which means nothing for a film',await ev(()=>getComputedStyle(document.querySelector('.avx-lang')).display==='none'));
+  await say({type:'vidrift:progress',currentTime:4000,duration:6000});
+  t('...and its position is kept under the film, not an AniList id',await until(()=>ev(()=>{try{return JSON.parse(localStorage.getItem('avx_pos_v1'))['imdb:tt1375666'].t===4000;}catch(e){return false;}})),await ev(()=>localStorage.getItem('avx_pos_v1')));
+  await ev(()=>AVX.closePlayer());
+  await ev(()=>watchAnime('tv1',3)); await until(async()=>/\/embed\/tv\//.test((await prov()||{}).src||''));
+  f=await prov();
+  t('a TV episode maps to its season and episode (3rd overall = S2E1)',/^https:\/\/embed\.vidrift\.net\/embed\/tv\/1399\/2\/1\?/.test(f.src),f);
+  await ev(()=>AVX.closePlayer());
+  t('the lookups used only ids, never the title or anything about the user',asked.length>0&&asked.every(u=>!/Film|Series|Test%20Show|Test Show/.test(u)),asked.map(u=>u.slice(0,90)));
+  await ev(()=>{['anisrc','animepapa','vidrift'].forEach(x=>AVX.setSourceOn(x,false));anime.length=1;anime[0].ep=1;});
+}
 
 // ── the native app (WatchListNative user agent) can never reach any of this ─────
 {

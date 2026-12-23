@@ -126,6 +126,8 @@
     }
 
     function validId(id){ id = Number(id); return (isFinite(id) && id > 0 && Math.floor(id) === id) ? id : 0; }
+    // Saved positions also cover films and TV, which are keyed by their own database id (imdb:tt…, tvm:…). The backend never sees those.
+    function posKey(id){ return /^(imdb:tt\d{5,10}|tvm:\d{1,9})$/.test(String(id)) ? String(id) : validId(id); }
 
     // Cached data for a show, fresh or stale, never touching the network. Stale data is
     // still better than nothing for a list of episode titles, so the UI uses it.
@@ -219,7 +221,7 @@
     // app's existing tracking.
     function readPos(){ try{ var o = JSON.parse(lsGet(KEY_POS) || '{}'); return (o && typeof o === 'object') ? o : {}; }catch(e){ return {}; } }
     function savePos(aniId, ep, t, dur, language){
-      var id = validId(aniId); ep = Number(ep); t = Number(t); dur = Number(dur);
+      var id = posKey(aniId); ep = Number(ep); t = Number(t); dur = Number(dur);
       if(!id || !(ep >= 1) || !isFinite(t) || t < 0 || !isFinite(dur) || dur <= 0 || t > dur + 5) return false;
       var o = readPos();
       o[id] = {ep: Math.floor(ep), t: Math.floor(t), dur: Math.floor(dur), lang: language === 'dub' ? 'dub' : 'sub', at: now()};
@@ -231,7 +233,7 @@
     // Where to resume: the saved spot, unless it is within 30 s of the end (then start the next
     // episode) or in the first 10 s (then just start over).
     function resumeAt(aniId){
-      var r = readPos()[validId(aniId)]; if(!r) return null;
+      var r = readPos()[posKey(aniId)]; if(!r) return null;
       if(r.dur - r.t < 30){ var nx = step(aniId, r.ep, 1); return nx ? {ep: nx.ep, t: 0, lang: nx.lang} : {ep: r.ep, t: 0, lang: r.lang}; }
       return {ep: r.ep, t: r.t < 10 ? 0 : r.t, lang: r.lang};
     }
@@ -240,7 +242,7 @@
     function setAutoplay(on){ lsSet(KEY_AUTO, on ? '1' : '0'); return autoplay(); }
     // Saved position for this exact episode (0 if none, if it is under 10 s in, or within 30 s of the end).
     function posFor(aniId, ep){
-      var r = readPos()[validId(aniId)];
+      var r = readPos()[posKey(aniId)];
       if(!r || r.ep !== Number(ep) || r.dur - r.t < 30 || r.t < 10) return 0;
       return r.t;
     }
@@ -256,7 +258,7 @@
       }
       return seen;
     }
-    function srcReady(){ return Promise.all(adapters.map(function(a){ try{ return typeof a.ready === 'function' ? a.ready() : null; }catch(e){ return null; } })); }
+    function srcReady(aniId){ return Promise.all(adapters.map(function(a){ try{ return Promise.resolve(typeof a.ready === 'function' ? a.ready(aniId) : null).catch(function(){ return null; }); }catch(e){ return null; } })); }
     function unregisterSource(id){ var n = adapters.length; adapters = adapters.filter(function(x){ return x.id !== id; }); return adapters.length < n; }
 
     // ── Playback sources ──────────────────────────────────────────────────────
@@ -272,22 +274,34 @@
     }
     // https anywhere; plain http only for a local development host.
     function okUrl(u){ return typeof u === 'string' && (/^https:\/\//i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u)); }
-    function resolveSource(aniId, ep, language){
+    // Sources are tried in a useful order: the ones that say they have this episode in the wanted language first,
+    // then the ones that cannot say, then the ones that say they do not (they may still offer the other language).
+    // `skip` lists source ids to leave out, which is how the player moves on from one that failed or was low quality.
+    function resolveSource(aniId, ep, language, skip){
+      return srcReady(aniId).then(function(){ return resolveNow(aniId, ep, language, skip); });
+    }
+    function resolveNow(aniId, ep, language, skip){
       var l = srcHas(aniId, ep, language) === true ? language : (lang(aniId, ep).use || language);   // a language the source itself lists wins
-      var i = 0;
+      var y = [], u = [], n = [];
+      adapters.forEach(function(a){
+        if(skip && skip.indexOf(a.id) >= 0) return;
+        var r = null; try{ r = typeof a.has === 'function' ? a.has(aniId, ep, l) : null; }catch(e){}
+        (r === true ? y : r === false ? n : u).push(a);
+      });
+      var list = y.concat(u, n), i = 0;
       function next(){
-        if(i >= adapters.length) return Promise.resolve(null);   // nothing authorized: the caller falls back
-        var a = adapters[i++];
+        if(i >= list.length) return Promise.resolve(null);   // nothing authorized: the caller falls back
+        var a = list[i++];
         return Promise.resolve().then(function(){ return a.resolve(aniId, ep, l); }).then(function(r){
           var ok = r && /^(hls|mp4|embed)$/.test(r.kind) && okUrl(r.url);
           var subs = ok && Array.isArray(r.subtitles) ? r.subtitles.filter(function(t){ return t && okUrl(t.url); }).slice(0, 12).map(function(t){ return {url: t.url, label: String(t.label || t.lang || 'Subtitles').slice(0, 40), lang: String(t.lang || '').slice(0, 12)}; }) : [];
-          return ok ? {kind: r.kind, url: r.url, subtitles: subs, by: a.id, lang: (r.lang === 'sub' || r.lang === 'dub') ? r.lang : l, startParam: (typeof r.startParam === 'string' && /^\w{1,20}$/.test(r.startParam)) ? r.startParam : ''} : next();
+          return ok ? {kind: r.kind, url: r.url, subtitles: subs, by: a.id, name: String(a.name || a.id).slice(0, 30), sandbox: r.sandbox !== false, crop: (typeof r.crop === 'number' && r.crop >= 0 && r.crop <= 80) ? r.crop : null, resume: r.resume === 'vidrift' ? 'vidrift' : '', hello: r.hello === 'animepapa' ? 'animepapa' : '', lang: (r.lang === 'sub' || r.lang === 'dub') ? r.lang : l, startParam: (typeof r.startParam === 'string' && /^\w{1,20}$/.test(r.startParam)) ? r.startParam : ''} : next();
         }, next);
       }
       return next();
     }
 
-    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, unregisterSource: unregisterSource, srcHas: srcHas, srcReady: srcReady, resolveSource: resolveSource,
+    return {autoplay: autoplay, setAutoplay: setAutoplay, posFor: posFor, hasSources: hasSources, pref: pref, setPref: setPref, lang: lang, langs: langs, step: step, savePos: savePos, resumeAt: resumeAt, registerSource: registerSource, sourceNames: function(){ return adapters.map(function(a){ return String(a.name || ''); }); }, unregisterSource: unregisterSource, srcHas: srcHas, srcReady: srcReady, resolveSource: resolveSource,
             enabled: enabled, base: base, peek: peek, resolve: resolve, prime: prime, pending: pending,
             _parseEpisodes: parseEpisodes, _parseMap: parseMap};
   }
@@ -316,7 +330,7 @@
     '.avx-b[disabled]{opacity:.35;cursor:default}',
     '.avx-b.on{background:var(--ag,rgba(255,255,255,.2));border-color:var(--a,#fff);color:var(--a,#fff)}',
     '.avx-b svg{width:20px;height:20px;fill:currentColor}',
-    '.avx-lang{display:inline-flex;gap:0}',
+    '.avx-lang{display:inline-flex;gap:0}','.avx-pl.live .avx-lang{display:none}',
     '.avx-lang .avx-b{border-radius:0;min-width:48px}',
     '.avx-lang .avx-b:first-child{border-radius:10px 0 0 10px}',
     '.avx-lang .avx-b:last-child{border-radius:0 10px 10px 0}',
@@ -479,13 +493,26 @@
 
   function makePlayer(core, E){
     var doc = E.document, win = E.window, S = null;
-    var LOAD_MS = 20000, SAVE_MS = 5000, HIDE_MS = 3000;
+    var LOAD_MS = 20000, SAVE_MS = 5000, HIDE_MS = 3000, MIN_Q = 720;   // a source reporting a best picture under MIN_Q is left for the next one
 
     function css(){ if(doc.getElementById('avx-css')) return; var s = doc.createElement('style'); s.id = 'avx-css'; s.textContent = CSS; doc.head.appendChild(s); }
     function q(sel){ return S && S.root.querySelector(sel); }
 
+    function liveKey(a){
+      try{
+        var im = String((a.live && a.live.imdb) || a.imdb || ''), tv = +(a.live && a.live.tvId) || 0;
+        if(/^tt\d{5,10}$/.test(im) && ((a.live && a.live.fmt) || a.fmt) === 'movie') return 'imdb:' + im;
+        if(tv > 0) return 'tvm:' + tv;
+      }catch(e){}
+      return '';
+    }
+    function isLive(){ return !!(S && /^(imdb|tvm):/.test(String(S.a.aniId))); }
     function play(a, ep){
-      if(!a || !a.aniId || !core.hasSources()) return Promise.resolve(false);
+      if(!a || !core.hasSources()) return Promise.resolve(false);
+      if(!a.aniId){   // a film or live-action show: keyed by its own database id, never an AniList id
+        var k = liveKey(a); if(!k) return Promise.resolve(false);
+        var c = {}; for(var p in a) c[p] = a[p]; c.aniId = k; a = c;
+      }
       ep = Math.floor(Number(ep)) || 1;
       var l = core.lang(a.aniId, ep);
       return core.resolveSource(a.aniId, ep, core.pref()).then(function(src){
@@ -523,8 +550,9 @@
       doc.body.appendChild(root);
       var st = S = {a: a, ep: ep, lang: src.lang, src: src, root: root, vid: null, hls: null, marked: false, lastSave: 0, timers: {}, taps: {t: 0, z: ''}, prevFocus: doc.activeElement, closed: false, subIdx: -1};
       wire(); try{ if(win.localStorage.getItem('avx_theater') === '1') theater(true, true); }catch(e){}
+      root.classList.toggle('live', isLive());
       attach(src, core.posFor(a.aniId, ep)); chrome();
-      core.srcReady().then(function(){ if(S === st) chrome(); });
+      core.srcReady(a.aniId).then(function(){ if(S === st) chrome(); });
       return S;
     }
 
@@ -661,7 +689,7 @@
         'url: ' + (S.src && S.src.url),
         'episode: ' + S.ep + ' ' + S.lang + (epTotal() ? ' of ' + epTotal() : ''),
         'player messages: ' + (ks.length ? ks.map(function(k){ return k + ' x' + d[k]; }).join(', ') : 'none'),
-        'progress reported: ' + (d.PLAYER_EVENT ? 'yes' : 'no') + (S.provLast ? ' (last ' + Math.round(S.provLast.t) + 's of ' + Math.round(S.provLast.dur) + 's)' : ''),
+        'progress reported: ' + (S.provLast ? 'yes' : 'no') + (S.provLast ? ' (last ' + Math.round(S.provLast.t) + 's of ' + Math.round(S.provLast.dur) + 's)' : ''),
         'saved position: ' + (pos ? pos.ep + ' @ ' + Math.round(pos.t) + 's' : 'none'),
         'screen: ' + win.innerWidth + 'x' + win.innerHeight + (win.matchMedia && win.matchMedia('(display-mode: standalone)').matches ? ' (home-screen app)' : ''),
         'browser: ' + (win.navigator && win.navigator.userAgent)].join('\n');
@@ -674,6 +702,10 @@
       try{ var x = doc.createElement('textarea'); x.value = t; x.setAttribute('readonly', ''); x.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; doc.body.appendChild(x); x.select(); doc.execCommand('copy'); x.remove(); }catch(e){}
     }
     // "Not available on this source" with a way out: the other language if it is here, and the user's own usual source.
+    function whereName(){   // one named source: its name; several: all of them were tried
+      var n = []; try{ n = core.sourceNames(); }catch(e){}
+      return n.length > 1 ? 'the sources you turned on' : (n[0] || 'this source');
+    }
     function showNA(L, ep){
       if(!S) return; busy(false); clearTimeout(S.timers.load);
       var name = 'your usual source'; try{ if(E.sourceName) name = E.sourceName(S.a) || name; }catch(e){}
@@ -681,7 +713,7 @@
       if(L && other !== S.lang && hasLang(other, ep)) h += '<button class="avx-b on" data-a="nalang" data-l2="' + other + '">Watch ' + lbl[other] + ' instead</button>';
       h += '<button class="avx-b" data-a="out">Open in ' + esc(name) + '</button><button class="avx-b" data-a="nano">Not now</button>';
       q('.avx-nab').innerHTML = h;
-      q('.avx-errt').textContent = (L ? lbl[L] + ' isn\u2019t available' : 'This episode isn\u2019t available') + ' on ' + (S.src && S.src.by === 'anisrc' ? 'AniSrc' : 'this source') + ' for episode ' + ep + '.';
+      q('.avx-errt').textContent = (L ? lbl[L] + ' isn\u2019t available' : 'This episode isn\u2019t available') + ' on ' + whereName() + ' for episode ' + ep + '.';
       S.root.classList.add('failed'); q('.avx-err').classList.add('na');
     }
     function hideNA(){ if(!S) return; var e = q('.avx-err'); e.classList.remove('na'); if(S.src) S.root.classList.remove('failed'); }
@@ -696,18 +728,23 @@
     function attach(src, startAt){
       var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); q('.avx-err').classList.remove('na'); busy(true);
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
-      S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
+      S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.qok = false; S.hello = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
       clearTimeout(S.timers.load);
       S.timers.load = setTimeout(function(){ fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
       S.root.classList.toggle('emb', src.kind === 'embed');
       if(src.kind === 'embed'){
         // A provider's own player: its controls are the provider's, and we cannot see its position.
         var u = src.url; if(src.startParam && startAt > 0){ u += (u.indexOf('?') < 0 ? '?' : '&') + src.startParam + '=' + Math.floor(startAt); }
-        var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = u; S.prov = f; f.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture; encrypted-media; airplay');   // what the provider's own embed hands its inner player; fewer would starve it f.setAttribute('allowfullscreen', '');
-        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-forms');   // referrer left at the browser default, as in the provider's documented snippet
-        f.addEventListener('load', function(){ clearTimeout(S.timers.load); busy(false); });
+        var f = doc.createElement('iframe'); f.className = 'avx-prov'; f.src = u; S.prov = f; f.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture; encrypted-media; airplay; screen-wake-lock');   // what the provider's own embed hands its inner player; fewer would starve it f.setAttribute('allowfullscreen', '');
+        if(src.sandbox !== false) f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-forms');   // a source whose documentation rules a sandbox out says so, and Settings tells the user
+        if(src.crop == null) S.root.style.removeProperty('--avx-crop'); else S.root.style.setProperty('--avx-crop', src.crop + 'px');
+          // referrer left at the browser default, as in the provider's documented snippet
+        f.addEventListener('load', function(){ clearTimeout(S.timers.load); busy(false);
+          if(src.hello === 'animepapa'){ S.hello = true; try{ f.contentWindow.postMessage({ns: 'animepapa.player', v: 1, type: 'command', id: 'wl-0', command: 'connect', args: {}}, new URL(src.url).origin); }catch(e){} }   // its documented first command; without it the player reports nothing
+          if(src.resume === 'vidrift' && startAt > 0){ try{ f.contentWindow.postMessage({type: 'vidrift:resume', currentTime: Math.floor(startAt)}, new URL(src.url).origin); }catch(e){} }   // its documented way to resume
+        });
         stage.appendChild(f); S.vid = null; q('.avx-tap').style.display = 'none';
-        if(!src.startParam) note('Controls come from the video provider. Playback position is not saved for this source.', 6000);
+        if(!src.startParam && !src.resume) note('Controls come from the video provider. Playback position is not saved for this source.', 6000);
         return;
       }
       q('.avx-tap').style.display = ''; S.root.classList.remove('full');
@@ -760,23 +797,64 @@
     }
     // Progress from a provider's iframe (AniSrc documents PLAYER_EVENT postMessages). Accepted only from
     // that exact iframe window and the origin of the URL we loaded; every field is validated as a number.
+    // AniSrc posts PLAYER_EVENT; Animepapa posts {ns:'animepapa.player'} events that carry its state; VidRift posts
+    // vidrift:* messages. Each is read into the same small shape, or null when it is not a progress message.
+    function readProv(m){
+      if(!m || typeof m !== 'object') return null;
+      if(m.type === 'PLAYER_EVENT' && m.data){ var d = m.data; return {t: Number(d.player_progress), dur: Number(d.player_duration), ep: Number(d.player_info && d.player_info.episode), st: d.player_status === 'completed' ? 'done' : d.player_status === 'paused' ? 'paused' : 'play'}; }
+      if(m.ns === 'animepapa.player' && m.v === 1){
+        var s = (m.data && (m.data.state || m.data)) || {};
+        var r = {t: Number(s.currentTime), dur: Number(s.duration), ep: Number(s.episode), st: m.event === 'ended' ? 'done' : m.event === 'pause' ? 'paused' : 'play', hello: m.type === 'event' && m.event === 'loaded', bad: m.type === 'event' && m.event === 'error'};
+        if(Array.isArray(s.qualities) && s.qualities.length){ r.q = 0; s.qualities.forEach(function(x){ var h = Number(x && x.height); if(h > r.q) r.q = h; }); }
+        return r;
+      }
+      if(typeof m.type === 'string' && m.type.indexOf('vidrift:') === 0){
+        var k = m.type.slice(8);
+        if(k === 'wont-play' || k === 'unreleased') return {bad: true};
+        if(k === 'progress' || k === 'paused' || k === 'ended') return {t: Number(m.currentTime), dur: Number(m.duration) || (S.provLast ? S.provLast.dur : 0), ep: 0, st: k === 'ended' ? 'done' : k === 'paused' ? 'paused' : 'play'};
+      }
+      return null;
+    }
+    // Progress from a provider's iframe. Accepted only from that exact iframe window and the origin of the URL we
+    // loaded; every field is validated as a number.
     function onProv(e){
       try{
         if(!S || !S.prov || !S.src || e.source !== S.prov.contentWindow) return;
-        if(e.origin !== new URL(S.src.url).origin) return;
-        try{ var ty = String((e.data && e.data.type) || typeof e.data).slice(0, 32); S.diag = S.diag || {}; S.diag[ty] = (S.diag[ty] || 0) + 1; }catch(x){}
-        var m = e.data; if(!m || m.type !== 'PLAYER_EVENT' || !m.data) return; var d = m.data;
-        var t = Number(d.player_progress), dur = Number(d.player_duration), ep = Number(d.player_info && d.player_info.episode);
+        var org = new URL(S.src.url).origin; if(e.origin !== org) return;
+        var m = e.data;
+        try{ var ty = String((m && m.ns === 'animepapa.player' ? (m.type + ':' + (m.event || '')) : (m && m.type)) || typeof m).slice(0, 32); S.diag = S.diag || {}; S.diag[ty] = (S.diag[ty] || 0) + 1; }catch(x){}
+        var d = readProv(m); if(!d) return;
+        if(d.hello && !S.hello){ S.hello = true; try{ S.prov.contentWindow.postMessage({ns: 'animepapa.player', v: 1, type: 'command', id: 'wl-1', command: 'connect', args: {}}, org); }catch(x){} }   // its documented first command; events follow
+        if(d.bad){ switchProv('bad'); return; }
+        if(d.q > 0 && !S.qok){ S.qok = true; if(d.q < MIN_Q){ switchProv('low', d.q); return; } }
+        var t = d.t, dur = d.dur, ep = d.ep;
         if(ep && ep !== S.ep) return;
         if(!(dur > 0) || !(t >= 0) || t > dur + 1) return;
         S.provLast = {t: t, dur: dur};   // newest position, kept so closing or leaving the page can save it
-        if(Date.now() - (S.lastSave || 0) >= SAVE_MS || d.player_status === 'paused' || d.player_status === 'completed'){ core.savePos(S.a.aniId, S.ep, t, dur, S.lang); S.lastSave = Date.now(); }
+        if(Date.now() - (S.lastSave || 0) >= SAVE_MS || d.st === 'paused' || d.st === 'done'){ core.savePos(S.a.aniId, S.ep, t, dur, S.lang); S.lastSave = Date.now(); }
         if(!S.marked && t / dur >= 0.9 && t >= Math.min(300, dur * 0.5)){
           S.marked = true;
           try{ var it = E.find(S.a.id); if(it && S.ep > (it.ep || 0)) E.mark(S.a.id, S.ep); }catch(x){}
         }
-        if(d.player_status === 'completed' && !S.advanced){ S.advanced = true; finish(); }
+        if(d.st === 'done' && !S.advanced){ S.advanced = true; finish(); }
       }catch(x){}
+    }
+    // Move to the next source when this one cannot play the episode, or reports a picture under 720p.
+    // The position carries over. With nowhere else to go, a low picture stays (and says so) and a failure shows the card.
+    function switchProv(why, q){
+      if(!S || !S.src || S.moving) return;
+      var st = S, from = S.src, at = S.provLast ? S.provLast.t : 0;
+      S.skip = (S.skip || []).concat(from.by); S.moving = true;
+      core.resolveSource(S.a.aniId, S.ep, S.lang, S.skip).then(function(src){
+        if(S !== st) return; S.moving = false;
+        if(!src){
+          if(why === 'low') note(from.name + ' has this episode at ' + q + 'p, and no other source you turned on has it.', 6000);
+          else showNA(null, S.ep);
+          return;
+        }
+        attach(src, at); chrome();
+        note(why === 'low' ? 'Switched to ' + src.name + ': ' + from.name + ' only had ' + q + 'p.' : 'Switched to ' + src.name + ': ' + from.name + ' could not play this episode.', 6000);
+      }, function(){ if(S === st) S.moving = false; });
     }
     function persist(){
       if(S && S.prov && S.provLast){ core.savePos(S.a.aniId, S.ep, S.provLast.t, S.provLast.dur, S.lang); S.lastSave = Date.now(); return; }
@@ -812,7 +890,7 @@
 
     function go(ep, lang, startAt){
       if(!S) return; persist();
-      var a = S.a; S.ep = ep; S.root.classList.remove('failed'); q('.avx-err').classList.remove('na'); busy(true);
+      var a = S.a; S.ep = ep; S.skip = null; S.moving = false; S.root.classList.remove('failed'); q('.avx-err').classList.remove('na'); busy(true);
       core.resolveSource(a.aniId, ep, lang).then(function(src){
         if(!S) return;
         if(!src){ chrome(); if(S.src && S.src.kind === 'embed' || core.srcHas(a.aniId, ep, lang) === false){ showNA(core.srcHas(a.aniId, ep, lang) === false ? lang : null, ep); return; } fail('No playable source is available for episode ' + ep + '.'); return; }
@@ -985,7 +1063,7 @@
       return set ? !!set[Number(aniId) + '_' + Number(ep)] : null;   // null until the list has loaded (or if it could not)
     }
     return {
-      id: 'anisrc', authorized: true,
+      id: 'anisrc', name: 'AniSrc', authorized: true,
       ready: function(){ return Promise.all([load('eps_anilist.txt'), load('eps_anilist_dub.txt')]); },
       has: has,
       resolve: function(aniId, ep, lang){
@@ -1002,6 +1080,117 @@
       }
     };
   }
+
+
+  function hexOf(c){ var r = parseColor(c); return r ? r.map(function(n){ return ('0' + Math.max(0, Math.min(255, n)).toString(16)).slice(-2); }).join('') : ''; }
+  function getJSON(env, url, ms){
+    return Promise.resolve().then(function(){
+      var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var t = setTimeout(function(){ if(ac) ac.abort(); }, ms || 8000);
+      return env.fetch(url, {credentials: 'omit', headers: {'Accept': 'application/json'}, signal: ac && ac.signal}).then(function(r){ clearTimeout(t); return r.ok ? r.json() : null; }, function(){ clearTimeout(t); return null; });
+    }).catch(function(){ return null; });
+  }
+
+  // ── Animepapa embed adapter (opt-in) ────────────────────────────────────────
+  // Animepapa documents an iframe embed (https://www.animepapa.cyou/developers): /embed/ani/{anilistId}/{ep}/{sub|dub},
+  // and an open, CORS-enabled catalogue API that says which episodes exist in Sub and in Dub. Only those documented
+  // pieces are used. Its player reports the picture heights it has, which is what lets the player move on under 720p.
+  function animepapaSource(env){
+    var BASE = 'https://www.animepapa.cyou', T = {}, L = {};
+    function load(aniId){
+      var id = Number(aniId); if(!(id > 0)) return Promise.resolve(null);
+      if(T[id] !== undefined) return Promise.resolve(T[id]);
+      if(L[id]) return L[id];
+      L[id] = getJSON(env, BASE + '/api/v1/lookup?anilist=' + id).then(function(j){
+        var d = j && j.data && j.data[0];
+        if(!d) return null;                                   // could not ask: unknown
+        if(!d.found || !d.title || !(+d.title.malId > 0)) return false;   // asked, and it is not in the catalogue
+        return getJSON(env, BASE + '/api/v1/series/' + (+d.title.malId)).then(function(k){
+          var list = k && k.data && k.data.episodeList; if(!Array.isArray(list)) return null;
+          var eps = {}; list.forEach(function(e){ var n = Number(e && e.number); if(n >= 1) eps[n] = {sub: !!(e.available && e.available.sub), dub: !!(e.available && e.available.dub)}; });
+          return {eps: eps};
+        });
+      }).then(function(v){ L[id] = null; if(v !== null) T[id] = v; return v; }, function(){ L[id] = null; return null; });
+      return L[id];
+    }
+    function has(aniId, ep, language){
+      var t = T[Number(aniId)]; if(t === undefined) return null; if(t === false) return false;
+      var e = t.eps[Number(ep)]; return e ? !!e[language === 'dub' ? 'dub' : 'sub'] : false;
+    }
+    return {
+      id: 'animepapa', name: 'Animepapa', authorized: true,
+      ready: load, has: has,
+      resolve: function(aniId, ep, lang){
+        var id = Number(aniId), n = Number(ep);
+        if(!(id > 0) || !(n >= 1) || n !== Math.floor(n)) return Promise.resolve(null);
+        return load(id).then(function(t){
+          if(!t) return null;   // not in its catalogue, or it could not be asked: leave it to the next source
+          var want = lang === 'dub' ? 'dub' : 'sub', other = want === 'dub' ? 'sub' : 'dub', use = want;
+          if(!has(id, n, want)){ if(has(id, n, other)) use = other; else return null; }
+          var hx = ''; try{ hx = hexOf(env.accent && env.accent()); }catch(e){}
+          return {kind: 'embed', lang: use, crop: 0, hello: 'animepapa', url: BASE + '/embed/ani/' + id + '/' + n + '/' + use + '?autonext=0' + (hx ? '&color=' + hx : ''), subtitles: [], startParam: 'start'};
+        });
+      }
+    };
+  }
+
+  // ── VidRift embed adapter (opt-in) ──────────────────────────────────────────
+  // VidRift documents an iframe embed (https://vidrift.net/docs): /embed/anilist/{anilistId}/{ep} for anime,
+  // /embed/movie/{tmdbId} for films and /embed/tv/{tmdbId}/{season}/{episode} for TV. Its documentation says a
+  // sandboxed frame cannot play, so this one source runs without a sandbox, and Settings says so before it is turned on.
+  // WatchList keeps IMDb ids for films and TVmaze ids for TV; Wikidata (open, CORS-enabled) gives the matching TMDB id.
+  function vidriftSource(env){
+    var BASE = 'https://embed.vidrift.net', M = {}, TV = {};
+    function tmdb(imdb, prop){
+      var k = prop + imdb; if(M[k] !== undefined) return Promise.resolve(M[k]);
+      if(!/^tt\d{5,10}$/.test(imdb)) return Promise.resolve(0);
+      var qy = 'SELECT ?v WHERE { ?i wdt:P345 "' + imdb + '". ?i wdt:' + prop + ' ?v } LIMIT 1';
+      return getJSON(env, 'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(qy)).then(function(j){
+        if(!j) return 0;
+        var b = j.results && j.results.bindings && j.results.bindings[0], v = b && b.v && /^\d{1,9}$/.test(b.v.value) ? +b.v.value : 0;
+        return (M[k] = v);
+      });
+    }
+    function show(tvId){
+      if(TV[tvId] !== undefined) return Promise.resolve(TV[tvId]);
+      return getJSON(env, 'https://api.tvmaze.com/shows/' + tvId + '?embed=episodes').then(function(j){
+        if(!j) return null;
+        var im = String((j.externals && j.externals.imdb) || ''), eps = ((j._embedded && j._embedded.episodes) || []).filter(function(e){ return e && +e.season > 0 && +e.number > 0; });
+        return (TV[tvId] = {imdb: im, eps: eps.map(function(e){ return [+e.season, +e.number]; })});
+      });
+    }
+    function tail(lang){ var hx = ''; try{ hx = hexOf(env.accent && env.accent()); }catch(e){} return '?autonext=0' + (hx ? '&brandColor=' + hx : '') + (lang === 'dub' ? '&dub=1' : ''); }
+    function out(path, lang){ return {kind: 'embed', lang: lang, crop: 0, sandbox: false, resume: 'vidrift', url: BASE + path + tail(lang), subtitles: []}; }
+    return {
+      id: 'vidrift', name: 'VidRift', authorized: true,
+      has: function(){ return null; },   // it publishes no list of what it has
+      resolve: function(key, ep, lang){
+        var n = Number(ep), k = String(key), m;
+        if(!(n >= 1) || n !== Math.floor(n)) return Promise.resolve(null);
+        if((m = /^imdb:(tt\d{5,10})$/.exec(k))) return tmdb(m[1], 'P4947').then(function(id){ return id ? out('/embed/movie/' + id, 'sub') : null; });
+        if((m = /^tvm:(\d{1,9})$/.exec(k))) return show(+m[1]).then(function(sh){
+          var se = sh && sh.eps[n - 1]; if(!sh || !se) return null;
+          return tmdb(sh.imdb, 'P4983').then(function(id){ return id ? out('/embed/tv/' + id + '/' + se[0] + '/' + se[1], 'sub') : null; });
+        });
+        var id = Number(key); if(!(id > 0)) return Promise.resolve(null);
+        return Promise.resolve(out('/embed/anilist/' + id + '/' + n, lang === 'dub' ? 'dub' : 'sub'));
+      }
+    };
+  }
+
+  // What Settings shows for each source. Every line is something read in that provider's own documentation or seen
+  // when its documented embed was loaded; nothing here is a promise about what a provider's catalogue holds.
+  var SOURCES = [
+    {id: 'anisrc', name: 'AniSrc', covers: 'Anime', make: anisrcSource,
+      ups: ['Publishes which episodes it has in Sub and in Dub, so WatchList knows before you press play', 'Remembers where you stopped and marks episodes watched', 'Player colour follows your WatchList theme (nearest of its 11)'],
+      downs: ['Anime only', 'Picture quality is set inside its player; it does not tell WatchList what it has', 'May show its own ads or a quick check before playing']},
+    {id: 'animepapa', name: 'Animepapa', covers: 'Anime', make: animepapaSource,
+      ups: ['Says per episode whether Sub and Dub exist', 'Reports picture quality, so WatchList moves on when the best is under 720p', 'Remembers where you stopped and marks episodes watched', 'Player uses your exact theme colour'],
+      downs: ['Anime only', 'Its catalogue has gaps: a show AniSrc lists was missing when checked']},
+    {id: 'vidrift', name: 'VidRift', covers: 'Anime \u00b7 Films \u00b7 TV', make: vidriftSource,
+      ups: ['Plays films and TV shows as well as anime', 'Remembers where you stopped and marks episodes watched', 'Player uses your exact theme colour', 'Tries several servers by itself'],
+      downs: ['Shows one ad (its documentation says so)', 'Relays video from other sites\u2019 servers, so what plays can change or stop', 'Cannot run in a locked-down frame, so its player is less contained than the others', 'Does not say in advance whether an episode or a dub exists', 'Films and TV need an id lookup that can miss']}
+  ];
 
   function boot(){
     try{
@@ -1049,26 +1238,79 @@
           return 'your usual source';
         }
       });
-      // The AniSrc embed is a choice the user makes in Settings (stored as avx_src); it is never on by default.
+      // Third-party players are a choice the user makes in Settings (stored as avx_src, a comma list); none is on by default.
       function srcFetch(u,o){ return root.fetch(u,o); }
       function accent(){ try{ return root.getComputedStyle(root.document.documentElement).getPropertyValue('--a'); }catch(e){ return ''; } }
-      core.source = function(){ try{ return root.localStorage.getItem('avx_src') === 'anisrc' ? 'anisrc' : ''; }catch(e){ return ''; } };
-      core.setSource = function(on){
-        try{ if(on){ root.localStorage.setItem('avx_src', 'anisrc'); core.registerSource(anisrcSource({fetch: srcFetch, accent: accent})); } else { root.localStorage.removeItem('avx_src'); core.unregisterSource('anisrc'); } }catch(e){}
-        return core.source();
+      function onIds(){ try{ var v = String(root.localStorage.getItem('avx_src') || '').split(','); return SOURCES.map(function(x){ return x.id; }).filter(function(id){ return v.indexOf(id) >= 0; }); }catch(e){ return []; } }
+      function apply(ids){   // registered in the listed order, which is the order they are tried in
+        SOURCES.forEach(function(x){ core.unregisterSource(x.id); });
+        SOURCES.forEach(function(x){ if(ids.indexOf(x.id) >= 0) core.registerSource(x.make({fetch: srcFetch, accent: accent})); });
+      }
+      core.source = function(){ return onIds().join(','); };
+      core.sources = function(){ var on = onIds(); return SOURCES.map(function(x){ return {id: x.id, name: x.name, covers: x.covers, ups: x.ups.slice(), downs: x.downs.slice(), on: on.indexOf(x.id) >= 0}; }); };
+      core.setSourceOn = function(id, want){
+        var on = onIds().filter(function(x){ return x !== id; }); if(want && SOURCES.some(function(x){ return x.id === id; })) on.push(id);
+        on = SOURCES.map(function(x){ return x.id; }).filter(function(x){ return on.indexOf(x) >= 0; });
+        try{ if(on.length) root.localStorage.setItem('avx_src', on.join(',')); else root.localStorage.removeItem('avx_src'); }catch(e){}
+        apply(onIds()); return core.source();
       };
-      core.toggleSource = function(){
-        if(core.source()){ core.setSource(false); return false; }
-        var ok = typeof root.confirm === 'function' ? root.confirm('Play episodes inside WatchList using AniSrc?\n\nAniSrc is a third-party player. Its video, ads and availability are its own, and WatchList cannot verify its content rights. Turn this off any time in Settings.') : false;
-        if(ok) core.setSource(true);
-        return ok;
+      core.setSource = function(on){ return core.setSourceOn('anisrc', !!on); };
+      core.sourceSummary = function(){ var n = core.sources().filter(function(x){ return x.on; }).map(function(x){ return x.name; }); return n.length ? 'On: ' + n.join(', ') : 'Off: Watch opens your usual source'; };
+      // The list in Settings: every source with what is good and not so good about it, and a switch each.
+      core.openSources = function(){
+        var doc = root.document, old = doc.getElementById('avx-srcs'); if(old) old.remove();
+        if(!doc.getElementById('avx-srcs-css')){
+          var st = doc.createElement('style'); st.id = 'avx-srcs-css';
+          st.textContent = [
+            '#avx-srcs{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;font:inherit}',
+            '#avx-srcs .bx{background:var(--bg2,#141419);color:var(--t1,#f2f2f5);width:100%;max-width:560px;max-height:min(88vh,88dvh);overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box}',
+            '@media(min-width:640px){#avx-srcs{align-items:center}#avx-srcs .bx{border-radius:18px}}',
+            '#avx-srcs h2{margin:0;font-size:18px;flex:1}#avx-srcs .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}',
+            '#avx-srcs .x{border:0;background:transparent;color:inherit;font-size:15px;padding:8px 10px;border-radius:10px;cursor:pointer}',
+            '#avx-srcs p{margin:0 0 12px;color:var(--t2,#a9a9b6);font-size:13px;line-height:1.45}',
+            '#avx-srcs .c{border:1px solid var(--b1,rgba(255,255,255,.1));border-radius:14px;padding:12px 14px;margin-top:10px}',
+            '#avx-srcs .c.on{border-color:var(--a,#e03d55)}',
+            '#avx-srcs .r{display:flex;align-items:center;gap:10px}#avx-srcs .n{flex:1;min-width:0}#avx-srcs .n b{font-size:15px;display:block}#avx-srcs .n small{color:var(--t3,#6d6d7b);font-size:12px}',
+            '#avx-srcs .sw{flex:none;width:46px;height:28px;border-radius:14px;border:0;background:var(--b2,rgba(255,255,255,.18));position:relative;cursor:pointer;padding:0}',
+            '#avx-srcs .sw:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}',
+            '#avx-srcs .sw[aria-checked=true]{background:var(--a,#e03d55)}#avx-srcs .sw[aria-checked=true]:after{transform:translateX(18px)}',
+            '#avx-srcs .g{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:10px}@media(max-width:460px){#avx-srcs .g{grid-template-columns:1fr}}',
+            '#avx-srcs h3{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--t3,#6d6d7b);font-weight:600}',
+            '#avx-srcs ul{margin:0;padding:0;list-style:none}#avx-srcs li{font-size:13px;line-height:1.4;color:var(--t2,#a9a9b6);padding:2px 0 2px 16px;position:relative}',
+            '#avx-srcs li:before{position:absolute;left:0;font-weight:700}#avx-srcs .up li:before{content:"+";color:#3ecf8e}#avx-srcs .dn li:before{content:"\u2212";color:#f0a04b}'
+          ].join('\n');
+          doc.head.appendChild(st);
+        }
+        function eh(t){ return String(t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+        var w = doc.createElement('div'); w.id = 'avx-srcs'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Watch inside WatchList');
+        function draw(){
+          w.innerHTML = '<div class="bx"><div class="hd"><h2>Watch inside WatchList</h2><button class="x" data-x="1">Done</button></div>' +
+            '<p>Turn on the players you want. These are third-party players: their video, ads and availability are their own, and WatchList cannot verify their content rights.</p>' +
+            '<p>WatchList tries them from the top down. It moves to the next one when an episode or the Sub or Dub you asked for is missing, or when a player reports a picture under 720p. With none on, Watch opens your usual source.</p>' +
+            core.sources().map(function(x){
+              return '<div class="c' + (x.on ? ' on' : '') + '"><div class="r"><div class="n"><b>' + eh(x.name) + '</b><small>' + eh(x.covers) + '</small></div>' +
+                '<button class="sw" role="switch" aria-checked="' + (x.on ? 'true' : 'false') + '" aria-label="' + eh(x.name) + '" data-id="' + eh(x.id) + '"></button></div>' +
+                '<div class="g"><div class="up"><h3>Good</h3><ul>' + x.ups.map(function(t){ return '<li>' + eh(t) + '</li>'; }).join('') + '</ul></div>' +
+                '<div class="dn"><h3>Not so good</h3><ul>' + x.downs.map(function(t){ return '<li>' + eh(t) + '</li>'; }).join('') + '</ul></div></div></div>';
+            }).join('') + '</div>';
+        }
+        function shut(){ w.remove(); doc.removeEventListener('keydown', key, true); try{ if(typeof renderSettings === 'function') renderSettings(); }catch(e){} }
+        function key(e){ if(e.key === 'Escape'){ e.stopPropagation(); shut(); } }
+        w.addEventListener('click', function(e){
+          var b = e.target.closest ? e.target.closest('[data-id],[data-x]') : null;
+          if(e.target === w || (b && b.getAttribute('data-x'))){ shut(); return; }
+          if(b){ var id = b.getAttribute('data-id'); core.setSourceOn(id, b.getAttribute('aria-checked') !== 'true'); draw(); var f = w.querySelector('[data-id="' + id + '"]'); if(f) f.focus(); }
+        });
+        doc.addEventListener('keydown', key, true);
+        draw(); doc.body.appendChild(w); var first = w.querySelector('.sw'); if(first) first.focus();
+        return true;
       };
-      if(core.source()) core.registerSource(anisrcSource({fetch: srcFetch, accent: accent}));
+      apply(onIds());
       core.play = P.play; core.closePlayer = P.close; core.playerActive = P.active;
       root.AVX = core;
     }catch(e){}
   }
 
-  if(typeof module !== 'undefined' && module.exports){ module.exports = {create: create, makePlayer: makePlayer, anisrcSource: anisrcSource, themeForAccent: themeForAccent}; }
+  if(typeof module !== 'undefined' && module.exports){ module.exports = {create: create, makePlayer: makePlayer, anisrcSource: anisrcSource, animepapaSource: animepapaSource, vidriftSource: vidriftSource, SOURCES: SOURCES, themeForAccent: themeForAccent}; }
   else boot();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>WatchList playback reports</title>
+<meta name="theme-color" content="#0d0d0f">
+<style>
+  :root{--bg:#0d0d0f;--bg2:#141419;--b1:rgba(255,255,255,.1);--t1:#f2f2f5;--t2:#a9a9b6;--t3:#6d6d7b;--a:#e03d55}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--t1);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px 16px 60px}
+  main{max-width:860px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:26px 0 8px;color:var(--t2);font-weight:600}
+  p{color:var(--t2);margin:0 0 14px}
+  form{display:flex;gap:8px;flex-wrap:wrap}
+  input{flex:1;min-width:200px;background:var(--bg2);border:1px solid var(--b1);color:var(--t1);border-radius:10px;padding:10px 12px;font:inherit}
+  button{background:var(--a);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .card{background:var(--bg2);border:1px solid var(--b1);border-radius:14px;padding:12px 14px}
+  .card b{font-size:16px;display:block}.card .n{font-size:28px;font-weight:700;margin:2px 0}.card small{color:var(--t3);display:block}
+  .wrap{overflow-x:auto;border:1px solid var(--b1);border-radius:14px}
+  table{border-collapse:collapse;width:100%;min-width:560px}
+  th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--b1);white-space:nowrap}
+  th{color:var(--t3);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  tr:last-child td{border-bottom:0}
+  #msg{color:var(--t2);margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Playback reports</h1>
+  <p>Problems the in-app players reported by themselves in the last 30 days. Each one holds a source, a show number, an episode and a reason. Nothing identifies who was watching.</p>
+  <form id="f"><input id="tok" type="password" autocomplete="off" placeholder="Admin token" aria-label="Admin token"><button>Show reports</button></form>
+  <div id="msg" role="status"></div>
+  <div id="out"></div>
+</main>
+<script>
+const SYNC_URL='https://watchlist-sync.muhammad-dac.workers.dev';
+const WHY={bad:'Could not play',low:'Under 720p',none:'No source had it',slow:'Too slow to start'};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+function showLink(s){
+  const m=/^imdb:(tt\d+)$/.exec(s); if(m) return '<a style="color:inherit" rel="noopener" target="_blank" href="https://www.imdb.com/title/'+m[1]+'/">'+esc(s)+'</a>';
+  if(/^\d+$/.test(s)) return '<a style="color:inherit" rel="noopener" target="_blank" href="https://anilist.co/anime/'+s+'">'+esc(s)+'</a>';
+  return esc(s);
+}
+function draw(list){
+  if(!list.length){ $('out').innerHTML=''; $('msg').textContent='No reports in the last 30 days.'; return; }
+  const by={}; list.forEach(r=>{const b=by[r.src]=by[r.src]||{n:0,why:{},shows:{}};b.n++;b.why[r.why]=(b.why[r.why]||0)+1;b.shows[r.show]=1;});
+  const cards=Object.keys(by).sort((a,b)=>by[b].n-by[a].n).map(k=>'<div class="card"><b>'+esc(k)+'</b><div class="n">'+by[k].n+'</div><small>'+Object.keys(by[k].shows).length+' show(s)</small>'+Object.keys(by[k].why).map(w=>'<small>'+esc(WHY[w]||w)+': '+by[k].why[w]+'</small>').join('')+'</div>').join('');
+  const rows=list.slice(0,300).map(r=>'<tr><td>'+esc(new Date(r.at).toLocaleString())+'</td><td>'+esc(r.src)+'</td><td>'+showLink(r.show)+'</td><td>'+esc(r.ep)+'</td><td>'+esc(r.lang)+'</td><td>'+esc(WHY[r.why]||r.why)+(r.q?' ('+esc(r.q)+'p)':'')+'</td><td>'+esc(r.to||'\u2014')+'</td><td>'+esc(r.ua)+'</td></tr>').join('');
+  $('msg').textContent=list.length+' report(s).';
+  $('out').innerHTML='<h2>By source</h2><div class="cards">'+cards+'</div><h2>Most recent</h2><div class="wrap"><table><thead><tr><th>When</th><th>Source</th><th>Show</th><th>Ep</th><th>Lang</th><th>What happened</th><th>Moved to</th><th>Browser</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault(); $('msg').textContent='Loading\u2026'; $('out').innerHTML='';
+  try{
+    const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'pf_list',token:$('tok').value})});
+    if(r.status===403){ $('msg').textContent='That token was not accepted.'; return; }
+    const j=await r.json(); if(!j.ok) throw 0; draw(j.reports||[]);
+  }catch(x){ $('msg').textContent='Could not load the reports. Check your connection and try again.'; }
+});
+</script>
+</body>
+</html>

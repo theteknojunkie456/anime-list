@@ -275,6 +275,50 @@ export default {
       return json({ ok: true, feedback: out }, 200, cors);
     }
 
+    // ── PLAYBACK PROBLEM REPORTS ─────────────────────────────────────────────
+    //
+    // When an in-app player cannot play an episode, moves to another source or
+    // reports a low picture, the web app says so here, so a failing provider is
+    // seen without anybody having to copy details out by hand. People can turn
+    // it off in Settings.
+    //
+    // What it carries is what the fault needs: which source, which show number,
+    // which episode and language, what went wrong, and the browser family. NOT
+    // who: no sync code, no list, no title text, no full user agent, and the
+    // address the request came from is never read or stored. Every field is
+    // checked against a short pattern, so nothing free-form can ride along.
+    // Kept 30 days.
+    if (op === 'pf_send') {
+      const pick = (v, re) => { const s = String(v == null ? '' : v); return re.test(s) ? s : ''; };
+      const rec = {
+        at: Date.now(),
+        src: pick(body.src, /^[a-z0-9-]{1,20}$/),
+        show: pick(body.show, /^(\d{1,9}|imdb:tt\d{5,10}|tvm:\d{1,9})$/),
+        ep: Math.max(0, Math.min(9999, Math.floor(Number(body.ep)) || 0)),
+        lang: pick(body.lang, /^(sub|dub)$/),
+        why: pick(body.why, /^(bad|low|none|slow)$/),
+        q: Math.max(0, Math.min(4320, Math.floor(Number(body.q)) || 0)),
+        to: pick(body.to, /^[a-z0-9-]{0,20}$/),
+        on: pick(body.on, /^[a-z0-9,-]{0,80}$/),
+        ua: pick(body.ua, /^[A-Za-z ]{1,24}$/),
+        v: pick(body.v, /^[A-Za-z0-9._-]{0,40}$/),
+      };
+      if (!rec.src || !rec.show || !rec.why) return json({ error: 'bad' }, 400, cors);
+      const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      await env.LISTS.put('pf:' + id, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 30 });
+      return json({ ok: true }, 200, cors);
+    }
+    // Reading them back needs the admin token, as feedback does.
+    if (op === 'pf_list') {
+      const tok = String(body.token || '');
+      if (!env.ADMIN_TOKEN || tok !== env.ADMIN_TOKEN) return json({ error: 'no' }, 403, cors);
+      const out = [];
+      const ls = await env.LISTS.list({ prefix: 'pf:', limit: 500 });
+      for (const k of ls.keys) { const v = await env.LISTS.get(k.name); if (v) { try { out.push(JSON.parse(v)); } catch {} } }
+      out.sort((a, b) => b.at - a.at);
+      return json({ ok: true, reports: out }, 200, cors);
+    }
+
     // ── ERASING A BACKUP ────────────────────────────────────────────────────
     //
     // Turning backup off only ever dropped the key from the device. The copy in

@@ -202,3 +202,12 @@ Not verified from the build machine: real video playback on any of the three, an
 real browser (it answered 429 to that machine's address). Checked and not added: ani.pm and VidBolt (bot
 check blocked reading their docs), AnimeEmbed (site down), megavid.buzz, Zokoanime and shonen.to (no
 readable embed documentation).
+
+## Playback problem reports
+
+When an in-app player cannot play, moves to another source, reports a best picture under 720p, or is too slow
+to start, the web app posts a small report to the sync worker (`op: pf_send`): source, show number, episode,
+language, reason, the source it moved to, which sources are on, and the browser family. No sync code, title,
+full user agent or address is sent or stored; the worker checks every field against a pattern and keeps
+reports 30 days. It is on by default and has a switch in Settings → Privacy and alerts (`avx_report=0` is off).
+Read them at `playback-reports.html` with the worker's `ADMIN_TOKEN` (`op: pf_list`).

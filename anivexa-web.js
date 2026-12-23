@@ -719,6 +719,9 @@
     function hideNA(){ if(!S) return; var e = q('.avx-err'); e.classList.remove('na'); if(S.src) S.root.classList.remove('failed'); }
     function note(msg, ms){ var n = q('.avx-note'); if(!n) return; n.textContent = msg; n.style.display = 'block'; clearTimeout(S.timers.note); S.timers.note = setTimeout(function(){ if(n) n.style.display = 'none'; }, ms || 3500); }
     function busy(on){ if(S) S.root.classList.toggle('busy', !!on); }
+    // A playback problem is reported by itself (source, show number, episode, language, what went wrong, browser
+    // family), unless the user turned that off in Settings. Nothing that identifies a person is in it.
+    function report(why, o){ try{ if(E.report && S && S.src && S.src.kind === 'embed') E.report({src: S.src.by, show: String(S.a.aniId), ep: S.ep, lang: S.lang, why: why, q: (o && o.q) || 0, to: (o && o.to) || ''}); }catch(e){} }
     function fail(msg){
       if(!S) return; busy(false); clearTimeout(S.timers.load);
       try{ S.vid && S.vid.pause(); }catch(e){}
@@ -730,7 +733,7 @@
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
       S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.qok = false; S.hello = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
       clearTimeout(S.timers.load);
-      S.timers.load = setTimeout(function(){ fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
+      S.timers.load = setTimeout(function(){ report('slow'); fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
       S.root.classList.toggle('emb', src.kind === 'embed');
       if(src.kind === 'embed'){
         // A provider's own player: its controls are the provider's, and we cannot see its position.
@@ -845,8 +848,9 @@
       if(!S || !S.src || S.moving) return;
       var st = S, from = S.src, at = S.provLast ? S.provLast.t : 0;
       S.skip = (S.skip || []).concat(from.by); S.moving = true;
+      var tell = function(to){ var keep = S.src; S.src = from; report(why, {q: q, to: to}); S.src = keep; };
       core.resolveSource(S.a.aniId, S.ep, S.lang, S.skip).then(function(src){
-        if(S !== st) return; S.moving = false;
+        if(S !== st) return; S.moving = false; tell(src ? src.by : '');
         if(!src){
           if(why === 'low') note(from.name + ' has this episode at ' + q + 'p, and no other source you turned on has it.', 6000);
           else showNA(null, S.ep);
@@ -893,7 +897,7 @@
       var a = S.a; S.ep = ep; S.skip = null; S.moving = false; S.root.classList.remove('failed'); q('.avx-err').classList.remove('na'); busy(true);
       core.resolveSource(a.aniId, ep, lang).then(function(src){
         if(!S) return;
-        if(!src){ chrome(); if(S.src && S.src.kind === 'embed' || core.srcHas(a.aniId, ep, lang) === false){ showNA(core.srcHas(a.aniId, ep, lang) === false ? lang : null, ep); return; } fail('No playable source is available for episode ' + ep + '.'); return; }
+        if(!src){ chrome(); report('none'); if(S.src && S.src.kind === 'embed' || core.srcHas(a.aniId, ep, lang) === false){ showNA(core.srcHas(a.aniId, ep, lang) === false ? lang : null, ep); return; } fail('No playable source is available for episode ' + ep + '.'); return; }
         attach(src, startAt || 0); chrome();
       }, function(){ fail('Could not look up this episode.'); });
     }
@@ -1010,7 +1014,7 @@
       try{ if(!silent && f && f.focus) f.focus(); }catch(e){}
     }
 
-    return {play: play, close: close, active: function(){ return !!S; }, _seekBy: seekBy};
+    return {play: play, close: close, active: function(){ return !!S; }, _seekBy: seekBy, setReport: function(f){ E.report = f; }};
   }
 
   // Browser entry: run only on the public web build, and never in the native app.
@@ -1306,6 +1310,22 @@
         return true;
       };
       apply(onIds());
+      // Playback problem reports: on unless the user turns them off (avx_report=0). Sent to WatchList's own sync
+      // worker; a few per session at most, and the same problem only once.
+      var sent = {}, nSent = 0;
+      function uaFamily(){
+        var u = String((root.navigator && root.navigator.userAgent) || ''), os = /iPhone|iPad|iPod/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Mac OS X/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : 'Other';
+        var br = /Edg\//.test(u) ? 'Edge' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'Other';
+        return os + ' ' + br;
+      }
+      core.reports = function(){ try{ return root.localStorage.getItem('avx_report') !== '0'; }catch(e){ return true; } };
+      core.toggleReports = function(){ try{ if(core.reports()) root.localStorage.setItem('avx_report', '0'); else root.localStorage.removeItem('avx_report'); }catch(e){} return core.reports(); };
+      P.setReport(function(r){
+        if(!core.reports() || typeof SYNC_URL !== 'string' || !/^https:\/\//.test(SYNC_URL)) return;
+        var k = [r.src, r.show, r.ep, r.lang, r.why].join('|'); if(sent[k] || nSent >= 12) return; sent[k] = 1; nSent++;
+        r.op = 'pf_send'; r.on = core.source(); r.ua = uaFamily(); r.v = (typeof APP_VERSION === 'string') ? APP_VERSION : '';
+        try{ root.fetch(SYNC_URL, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(r), credentials: 'omit', keepalive: true}).catch(function(){}); }catch(e){}
+      });
       core.play = P.play; core.closePlayer = P.close; core.playerActive = P.active;
       root.AVX = core;
     }catch(e){}

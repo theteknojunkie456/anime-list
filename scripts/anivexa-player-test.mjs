@@ -360,6 +360,7 @@ t('turning them all off removes the setting again',await ev(()=>!AVX.source()&&!
   await p.route(/^https:\/\/query\.wikidata\.org\//,r=>{const u=decodeURIComponent(r.request().url());asked.push(u);J(r,{results:{bindings:/tt1375666/.test(u)&&/P4947/.test(u)?[{v:{value:'27205'}}]:/tt0944947/.test(u)&&/P4983/.test(u)?[{v:{value:'1399'}}]:[]}});});
   await p.route(/^https:\/\/api\.tvmaze\.com\/shows\/82\?embed=episodes/,r=>J(r,{externals:{imdb:'tt0944947'},_embedded:{episodes:[{season:1,number:1},{season:1,number:2},{season:2,number:1}]}}));
   await p.route(/^https:\/\/(anisrc\.ru|www\.animepapa\.cyou|embed\.vidrift\.net)\/embed\//,r=>r.fulfill({status:200,contentType:'text/html',body:FR}));
+  const pf=[]; await p.route(/^https:\/\/watchlist-sync\.[^/]+\/?$/,r=>{try{const j=JSON.parse(r.request().postData()||'{}');if(j.op==='pf_send'){pf.push(j);return J(r,{ok:true});}}catch(e){}r.abort();});
   const prov=()=>ev(()=>{const f=document.querySelector('.avx-prov');return f?{src:f.getAttribute('src'),sb:f.getAttribute('sandbox')}:null;});
   const frame=async()=>{let f=null;await until(async()=>{const u=(await prov()||{}).src;f=p.frames().find(x=>x.url()===u&&x!==p.mainFrame());return !!f;});return f;};
   const say=async m=>{const f=await frame();await f.evaluate(x=>parent.postMessage(x,'*'),m);};
@@ -386,6 +387,9 @@ t('turning them all off removes the setting again',await ev(()=>!AVX.source()&&!
   t('a best picture under 720p moves to the next source (VidRift), same episode and language',/^https:\/\/embed\.vidrift\.net\/embed\/anilist\/777\/2\?/.test(f.src)&&/[?&]dub=1\b/.test(f.src),f);
   t('...and says why',/Switched to VidRift: Animepapa only had 480p/.test(await noteTxt()),await noteTxt());
   t('VidRift runs without a sandbox, as its documentation requires',f.sb===null,f);
+  await until(()=>pf.length>0);
+  t('the low picture was reported by itself: source, show number, episode, language, reason, where it went',pf.length===1&&pf[0].src==='animepapa'&&pf[0].show==='777'&&pf[0].ep===2&&pf[0].lang==='dub'&&pf[0].why==='low'&&pf[0].q===480&&pf[0].to==='vidrift',pf);
+  t('...with a browser family, not the full user agent, and nothing about the user or the title',/^[A-Za-z ]{1,24}$/.test(pf[0].ua)&&!/Test Show|Mozilla|s1\b/.test(JSON.stringify(pf[0]))&&Object.keys(pf[0]).sort().join()==='ep,lang,on,op,q,show,src,to,ua,v,why',pf[0]);
   t('...and is handed the position through its documented resume message',await until(async()=>(await (await frame()).evaluate(()=>got.some(m=>m&&m.type==='vidrift:resume'&&m.currentTime===30)))),await (await frame()).evaluate(()=>got));
   await say({type:'vidrift:progress',currentTime:55,duration:100});
   await say({type:'vidrift:paused',currentTime:55});
@@ -394,11 +398,17 @@ t('turning them all off removes the setting again',await ev(()=>!AVX.source()&&!
   await until(async()=>/anisrc/.test((await prov()||{}).src||'')||await ev(()=>document.querySelector('.avx-pl').classList.contains('failed')));
   f=await prov();
   t('a source that cannot play hands over too; the last one left offers the other language',/^https:\/\/anisrc\.ru\/embed\/anime\/777\/2\?/.test(f.src)&&/could not play/.test(await noteTxt()),{f,n:await noteTxt()});
-  await ev(()=>{AVX.closePlayer();AVX.setPref('sub');});
+  t('a source that could not play was reported too',await until(()=>pf.some(x=>x.src==='vidrift'&&x.why==='bad'&&x.to==='anisrc')),pf);
+  await ev(()=>{AVX.closePlayer();AVX.setPref('sub');renderSettings();});
+  t('Settings has a switch for the reports, on by default, saying what is sent',await ev(()=>/Playback problem reports/.test(document.getElementById('settingsBody').textContent)&&/Nothing about you/.test(document.getElementById('settingsBody').textContent)&&AVX.reports()===true));
+  await ev(()=>{AVX.toggleReports();renderSettings();}); const nBefore=pf.length;
+  t('turning it off is remembered',await ev(()=>AVX.reports()===false&&localStorage.getItem('avx_report')==='0'));
   // one source on, and it only has 480p: stay and say so
   await ev(()=>{AVX.setSourceOn('anisrc',false);AVX.setSourceOn('vidrift',false);}); await ev(()=>watchAnime('s1',3)); await until(async()=>/animepapa/.test((await prov()||{}).src||''));
   await say({ns:'animepapa.player',v:1,type:'event',event:'ready',data:{episode:3,currentTime:0,duration:100,qualities:[{height:480}]}});
   t('under 720p with nowhere else to go keeps playing and says so',await until(async()=>/no other source/.test(await noteTxt()))&&/animepapa/.test((await prov()).src),await noteTxt());
+  await sleep(300); t('with reports off, the next problem sends nothing',pf.length===nBefore,pf.slice(nBefore));
+  await ev(()=>{AVX.toggleReports();});
   await ev(()=>AVX.closePlayer());
   // a show Animepapa does not have falls through to the usual routing, not a broken player
   await ev(()=>{anime.push({id:'s9',title:'Elsewhere',status:'watching',kind:'watch',ep:0,epTotal:3,aniId:4242});window.__ext.length=0;}); await ev(()=>watchAnime('s9',1));

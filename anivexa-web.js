@@ -405,6 +405,9 @@
     '.avx-srcb{display:none!important;max-width:150px}.avx-pl.emb.srcbar .avx-srcb{display:inline-flex!important;gap:6px;padding:0 12px;font-size:13.5px}',
     '.avx-srcb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.avx-srcb svg{width:12px;height:12px;fill:currentColor;flex:none}',
     '.avx-pl.emb.srcbar .avx-srcp{display:none}.avx-pl.emb.full .avx-srcb{display:none!important}',
+    // Held sideways there is room in the bar, so the sources are listed there outright; the button and menu are for when they would not fit.
+    '.avx-srci{display:none}.avx-pl.emb.srcbar.srcin .avx-srci{display:flex;gap:6px;flex:0 1 auto;min-width:0;overflow:hidden}.avx-pl.emb.srcbar.srcin .avx-srcb{display:none!important}.avx-pl.emb.full .avx-srci{display:none!important}',
+    '.avx-srci .avx-b{flex:none;padding:0 11px;font-size:13px;border-color:transparent;background:var(--bg3,rgba(255,255,255,.07));color:var(--t1,#fff)}.avx-srci .avx-b.on{background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000);font-weight:700}.avx-srci .avx-b.na:not(.on){opacity:.5}',
     '.avx-pl.emb.srcbar .avx-bot{flex-wrap:nowrap}.avx-pl.emb.srcbar .avx-bot>.avx-b{flex:none}.avx-pl.emb.srcbar .avx-bot>.avx-srcb{flex:0 1 auto;min-width:44px}',   // one row always: the source name gives way first
     '@media (max-width:430px){.avx-pl.emb.srcbar .avx-bot{gap:6px}.avx-pl.emb.srcbar .avx-srcb{padding:0 9px}}',
     '@media (max-width:350px){.avx-pl.emb.srcbar .avx-bot{gap:4px;padding-left:8px;padding-right:8px}.avx-pl.emb.srcbar .avx-bot [data-a="auto"]{padding:0 8px;font-size:12px}}',
@@ -556,7 +559,7 @@
         '<button class="avx-b" data-a="prev" aria-label="Previous episode">' + I.prev + '<span class="avx-lb">Previous</span></button>' +
         '<button class="avx-b" data-a="pp" aria-label="Play or pause">' + I.play + '</button>' +
         '<button class="avx-b" data-a="nextep" aria-label="Next episode">' + I.next + '<span class="avx-lb">Next</span></button>' +
-        '<button class="avx-b avx-srcb" data-a="srcm" aria-label="Source" aria-haspopup="menu" aria-expanded="false"><span></span><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button>' +
+        '<button class="avx-b avx-srcb" data-a="srcm" aria-label="Source" aria-haspopup="menu" aria-expanded="false"><span></span><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button><div class="avx-srci" role="group" aria-label="Source"></div>' +
         '<button class="avx-b" data-a="mute" aria-label="Mute">' + I.vol + '</button><input class="avx-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">' +
         '<span class="avx-sp"></span>' +
         '<button class="avx-b" data-a="auto" aria-label="Autoplay next episode">Autoplay</button>' +
@@ -602,7 +605,7 @@
     // phone held sideways. Shown for provider players only; a source that says it lacks this episode is dimmed.
     function renderSrcs(box){
       var old = box.querySelector('.avx-srcp'); if(old) old.remove();
-      S.root.classList.remove('srcbar'); if(!S.src || S.src.kind !== 'embed') return;
+      S.root.classList.remove('srcbar'); S.root.classList.remove('srcin'); if(!S.src || S.src.kind !== 'embed') return;
       var list = []; try{ list = core.sourceList(S.a.aniId, S.ep, S.lang).filter(function(x){ return x.name !== 'test'; }); }catch(e){}
       if(!list.length) return;
       var w = doc.createElement('div'); w.className = 'avx-srcp'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Source');
@@ -612,6 +615,12 @@
       S.root.classList.remove('srcbar'); box.appendChild(w);
       var side = false; try{ side = win.matchMedia('(orientation:landscape) and (max-height:520px)').matches; }catch(e){}
       S.root.classList.toggle('srcbar', side || box.scrollHeight > box.clientHeight + 1);
+      var si = q('.avx-srci'), wide = false; try{ wide = win.innerWidth > win.innerHeight; }catch(e){}
+      S.root.classList.remove('srcin');
+      if(si){
+        si.innerHTML = list.map(function(x){ var on = x.id === S.src.by; return '<button class="avx-b' + (on ? ' on' : '') + (x.has === false ? ' na' : '') + '" data-p="' + esc(x.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(x.name) + '</button>'; }).join('');
+        if(wide && S.root.classList.contains('srcbar')){ S.root.classList.add('srcin'); if(si.scrollWidth > si.clientWidth + 1) S.root.classList.remove('srcin'); }   // all of them, or the button: never a cut-off list
+      }
       var sb = q('.avx-srcb'); if(sb){ sb.querySelector('span').textContent = S.src.name; sb.setAttribute('aria-label', 'Source: ' + S.src.name + '. Change source'); }
     }
     // The user picks a source: only that one is asked. It becomes the one tried first from now on, and for this

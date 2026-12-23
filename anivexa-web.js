@@ -304,7 +304,8 @@
     '.avx-pl video,.avx-pl iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;object-fit:contain}',
     '.avx-tap{position:absolute;inset:0;z-index:2}',
     '.avx-top,.avx-bot{position:absolute;left:0;right:0;z-index:3;padding:10px 14px;display:flex;align-items:center;gap:10px;transition:opacity .2s;background:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,0))}',
-    '.avx-top{top:0}',
+    '.avx-top{top:0;padding-top:max(10px,env(safe-area-inset-top))}',
+    '.avx-top,.avx-bot{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}',
     '.avx-bot{bottom:0;flex-wrap:wrap;background:linear-gradient(0deg,rgba(0,0,0,.8),rgba(0,0,0,0));padding-bottom:max(12px,env(safe-area-inset-bottom))}',
     '.avx-pl.idle .avx-top,.avx-pl.idle .avx-bot{opacity:0;pointer-events:none}',
     '.avx-pl.idle{cursor:none}',
@@ -364,7 +365,7 @@
     '.avx-eps,.avx-info,.avx-keys{display:none}',
     // Episodes: a header (count, Sub/Dub filter, list or grid), a search field on long shows, then the list.
     '.avx-pl.emb .avx-eps{display:block;order:5;flex:1;min-height:0;overflow-y:auto;padding:4px 14px max(16px,env(safe-area-inset-bottom));background:var(--bg,#000)}',
-    '.avx-eph{display:flex;align-items:center;gap:8px;padding:6px 2px 8px;background:var(--bg,#000)}',
+    '.avx-eph{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 2px 8px;background:var(--bg,#000)}',
     '.avx-epht{flex:1;min-width:0;font-family:var(--fd,inherit);font-weight:700;font-size:17px}.avx-epht small{font-family:var(--fb,inherit);font-weight:500;font-size:12px;color:var(--t2,#999);margin-left:6px;font-variant-numeric:tabular-nums}',
     '.avx-seg{display:inline-flex;border:1px solid var(--bn,rgba(255,255,255,.09));border-radius:10px;overflow:hidden}',
     '.avx-seg button{background:none;border:0;color:var(--t2,#999);font:inherit;font-size:12px;font-weight:600;height:30px;min-width:34px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}',
@@ -404,7 +405,7 @@
     '.avx-keys dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;font-size:13px}.avx-keys dd{margin:0;color:var(--t2,#bbb)}',
     '.avx-keys kbd{display:inline-block;min-width:22px;padding:2px 6px;border:1px solid var(--bn,rgba(255,255,255,.18));border-radius:6px;font:inherit;font-size:12px;font-weight:600;text-align:center}',
     // A phone held sideways: the video fills the left, the episodes run down a slim column on the right.
-    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb{display:grid;grid-template-columns:minmax(0,1fr) 232px;grid-template-rows:auto minmax(0,1fr) auto}.avx-pl.emb .avx-top{grid-column:1;grid-row:1;padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-stage{grid-column:1;grid-row:2;width:auto;height:auto;min-height:0}.avx-pl.emb .avx-bot{grid-column:1;grid-row:3;padding-top:6px;padding-bottom:6px}.avx-pl.emb .avx-bot .avx-b{height:36px}.avx-pl.emb .avx-help{display:none}.avx-pl.emb .avx-eps{grid-column:2;grid-row:1/-1;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px 10px}.avx-eth{width:76px}.avx-etx b{-webkit-line-clamp:1}.avx-eq,.avx-seg{display:none}}',
+    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb{display:grid;padding-left:env(safe-area-inset-left);grid-template-columns:minmax(0,1fr) calc(232px + env(safe-area-inset-right));grid-template-rows:auto minmax(0,1fr) auto}.avx-pl.emb .avx-top{grid-column:1;grid-row:1;padding:max(6px,env(safe-area-inset-top)) 14px 6px}.avx-pl.emb .avx-stage{grid-column:1;grid-row:2;width:auto;height:auto;min-height:0}.avx-pl.emb .avx-bot{grid-column:1;grid-row:3;padding:6px 14px max(6px,env(safe-area-inset-bottom))}.avx-pl.emb .avx-bot .avx-b{height:36px}.avx-pl.emb .avx-help{display:none}.avx-pl.emb .avx-eps{grid-column:2;grid-row:1/-1;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 10px}.avx-eth{width:76px}.avx-etx b{-webkit-line-clamp:1}.avx-eq,.avx-seg{display:none}}',
     // A desktop window is a watch page: the video in the middle with a labelled toolbar under it, the episodes down the
     // right, and (when there is room) what the show is down the left. Theater mode gives the video the whole width.
     '@media (min-width:1000px) and (min-height:521px){',
@@ -449,12 +450,13 @@
     '.avx-info dl{margin:14px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;font-size:13px}.avx-info dt{color:var(--t2,#999)}.avx-info dd{margin:0}',
     '}',
     '.avx-pl.emb.full .avx-eps,.avx-pl.emb.full .avx-help,.avx-pl.emb.full .avx-keys{display:none}',
-    '.avx-exit{display:none;position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:6}',
+    '.avx-exit{display:none;position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:6}',
     '.avx-pl.emb.full .avx-top,.avx-pl.emb.full .avx-bot{display:none}',
-    '.avx-pl.emb.full .avx-stage{position:fixed;inset:0;width:100%;height:100%;z-index:1}',
+    '.avx-pl.emb.full{background:#000}',
+    '.avx-pl.emb.full .avx-stage{position:fixed;inset:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);width:auto;height:auto;z-index:1}',
     // Fullscreen is landscape. Where the browser can lock the screen to landscape it does (Android); where it cannot (iPhone
     // Safari) and the phone is held upright, the player is turned a quarter turn to fill the screen sideways.
-    '@media (orientation:portrait){.avx-pl.emb.full .avx-stage{inset:auto;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}.avx-pl.emb.full .avx-exit{top:0;left:0;right:auto;width:132px;justify-content:center;transform-origin:0 0;transform:translateX(100vw) rotate(90deg) translate(calc(100dvh - 144px),max(12px,env(safe-area-inset-left)))}}',
+    '@media (orientation:portrait){.avx-pl.emb.full .avx-stage{inset:auto;top:0;left:0;width:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:100vw;transform-origin:0 0;transform:translate(100vw,env(safe-area-inset-top)) rotate(90deg)}.avx-pl.emb.full .avx-exit{top:0;left:0;right:auto;width:132px;justify-content:center;transform-origin:0 0;transform:translateX(100vw) rotate(90deg) translate(calc(100dvh - 144px - env(safe-area-inset-bottom)),12px)}}',
     '.avx-pl.emb.full .avx-exit{display:inline-flex}'
   ].join('\n');
   var I = {

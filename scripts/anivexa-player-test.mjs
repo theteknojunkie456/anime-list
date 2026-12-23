@@ -300,6 +300,17 @@ t('Escape clears the search and every episode is back',await ev(()=>document.que
 await ev(()=>{document.activeElement&&document.activeElement.blur();localStorage.removeItem('avx_epview');});
 await p.setViewportSize({width:844,height:390}); await sleep(300); g=await G();
 t('phone held sideways: video on the left, a slim episode column on the right, nothing cut off',g.eps.l>=g.st.r-1&&g.eps.w>=180&&g.eps.w<=260&&g.st.h>=200&&g.bot.b<=g.ih+1&&g.sw<=g.iw&&await ev(()=>getComputedStyle(document.querySelector('.avx-help')).display==='none'),g);
+// A phone with a Dynamic Island and rounded corners, held sideways: nothing we draw may sit under the island, the corners or the home strip.
+{ let cdp=null; try{ cdp=await ctx.newCDPSession(p); await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:59,bottom:21,right:59}}); }catch(e){ cdp=null; }
+  if(cdp){ await p.setViewportSize({width:852,height:393}); await sleep(300);
+    const out=await ev(()=>{const W=innerWidth,H=innerHeight,bad=[];document.querySelectorAll('.avx-pl .avx-top .avx-b,.avx-pl .avx-bot .avx-b,.avx-pl .avx-stage,.avx-pl .avx-eph,.avx-pl .avx-ep').forEach(e=>{if(getComputedStyle(e).display==='none')return;const b=e.getBoundingClientRect();if(!b.width)return;if(b.left<59-0.5||b.right>W-59+0.5||(b.bottom>H-21+0.5&&!e.closest('.avx-epl')))bad.push(e.className+' '+Math.round(b.left)+','+Math.round(b.right)+','+Math.round(b.bottom));});return bad.slice(0,5);});
+    t('island phone held sideways: every control, the video and the episodes stay inside the safe area',out.length===0,out);
+    await ev(()=>{window.__rf2=Element.prototype.requestFullscreen;Element.prototype.requestFullscreen=undefined;}); await ctl('.avx-bot [data-a="fs"]'); await sleep(200);
+    const fz=await ev(()=>{const g=x=>document.querySelector(x).getBoundingClientRect(),s=g('.avx-stage'),x=g('.avx-exit');return {s:[s.left,s.right,s.bottom].map(Math.round),x:[x.left,x.right].map(Math.round),W:innerWidth,H:innerHeight};});
+    t('island phone fullscreen: the picture and the exit button keep clear of the island, corners and home strip',fz.s[0]>=59&&fz.s[1]<=fz.W-59&&fz.s[2]<=fz.H-21&&fz.x[1]<=fz.W-59,fz);
+    await p.click('.avx-exit'); await sleep(200); await ev(()=>{Element.prototype.requestFullscreen=window.__rf2;});
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:0,bottom:0,right:0}}); }
+  else console.log('  note: safe-area emulation not available in this browser; island checks skipped'); }
 await p.setViewportSize({width:900,height:600}); await sleep(300);
 await ev(()=>{window.__av={sub:[1,2,3,4],dub:[]};window.__ext.length=0;}); await ctl('.avx-bot [data-a="auto"]'); await ctl('.avx-bot [data-a="auto"]');
 await ctl('.avx-top [data-l="dub"]');

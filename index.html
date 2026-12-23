@@ -7148,7 +7148,30 @@ function cardBump(id,ev){
   const a=anime.find(x=>x.id===id); if(!a)return;
   const read=kindOf(a)==='read', word=read?'Ch ':'Ep ';
   const before=a.ep||0, beforeStatus=a.status;
-  if(a.epTotal&&before>=a.epTotal){toast(read?'That\u2019s the last chapter':'That\u2019s the last episode');return;}
+  if(a.epTotal&&before>=a.epTotal){
+    // Every one is already counted, yet the show still says "watching" (a count that arrived by
+    // sync or import, or a rewatch that ended). The tap that means "I watched the next one" has
+    // nothing left to count, so it does the one thing still undone: it finishes the show.
+    if(a.status==='watching'){
+      const wasFin=a.finAt;
+      a.status='finished';a.ep=a.epTotal;a.finAt=Date.now();
+      try{tap('done');}catch(e){}
+      try{touch(a);}catch(e){}
+      save();render();
+      try{alPushItem(a);}catch(e){}
+      if(detailId===id)try{renderDetail();}catch(e){}
+      toast(word+a.epTotal+' \u00b7 finished',5000,()=>{
+        const b=anime.find(x=>x.id===id); if(!b)return;
+        b.status=beforeStatus; if(wasFin===undefined)delete b.finAt;else b.finAt=wasFin;
+        try{touch(b);}catch(e){}
+        save();render();
+        try{alPushItem(b);}catch(e){}
+        if(detailId===id)try{renderDetail();}catch(e){}
+      });
+      return;
+    }
+    toast(read?'That\u2019s the last chapter':'That\u2019s the last episode');return;
+  }
   applyWatched(id,before+1);
   const now=anime.find(x=>x.id===id);
   const done=(now&&now.status==='finished')?' \u00b7 finished':'';

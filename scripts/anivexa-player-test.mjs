@@ -52,7 +52,7 @@ const ctx=await b.newContext({viewport:{width:900,height:600}});
 const p=await ctx.newPage(); const errs=[]; const wreq=[]; p.on('request',r=>wreq.push(r.url()));
 p.on('pageerror',e=>errs.push(String(e).slice(0,140)));
 await p.route(/^https?:\/\/(?!wl-public\.test|localhost)/,r=>r.abort());
-await p.addInitScript(`try{localStorage.setItem('seen_tut','1');localStorage.setItem('wt_done_animelist_v4','1');localStorage.setItem('avx_base','http://localhost:${MOCK}');}catch(e){}`);
+await p.addInitScript(`try{localStorage.setItem('seen_tut','1');localStorage.setItem('wt_done_animelist_v4','1');localStorage.setItem('avx_base','http://localhost:${MOCK}');localStorage.setItem('avx_src','');}catch(e){}`);
 await p.goto(`http://wl-public.test:${WEB}/index.html`);
 await p.waitForFunction(()=>typeof render==='function'&&typeof watchAnime==='function'&&!!window.AVX&&document.readyState==='complete',null,{timeout:30000});
 await p.evaluate(()=>{anime=[{id:'s1',title:'Test Show',status:'watching',kind:'watch',ep:1,epTotal:4,aniId:777}];listUntrusted=false;try{localStorage.setItem('seen_release',RELEASE.v);}catch(e){}save();render();try{finishOnb();}catch(e){}try{closeAll();}catch(e){}});
@@ -331,23 +331,24 @@ await ev(()=>{window.__badEp=0;});
 // ── Settings: the list of in-app players, each with its ups and downs ───────────
 const body=()=>document.getElementById('settingsBody').textContent;
 await ev(()=>{renderSettings();});
-t('Settings shows the web-only "Watch inside WatchList" row, off by default',await ev(()=>/Watch inside WatchList/.test(document.getElementById('settingsBody').textContent)&&/Off:/.test(document.getElementById('settingsBody').textContent)&&!localStorage.getItem('avx_src')));
+await ev(()=>{localStorage.removeItem('avx_src');renderSettings();});   // a user who never chose: the default applies
+t('Settings shows the web-only "Watch inside WatchList" row, Animepapa on until chosen otherwise',await ev(()=>/Watch inside WatchList/.test(document.getElementById('settingsBody').textContent)&&/On: Animepapa/.test(document.getElementById('settingsBody').textContent)&&localStorage.getItem('avx_src')===null));
 await ev(()=>AVX.openSources());
 const sheet=()=>ev(()=>{const w=document.getElementById('avx-srcs');return w?w.textContent:'';});
 t('opening the list shows a notice about third-party content and rights',/third-party/.test(await sheet())&&/rights/.test(await sheet()),(await sheet()).slice(0,200));
-t('opening the list turns nothing on by itself',await ev(()=>!AVX.source()&&!localStorage.getItem('avx_src')));
+t('opening the list changes nothing: Animepapa stays the only one on, nothing written',await ev(()=>AVX.source()==='animepapa'&&localStorage.getItem('avx_src')===null));
 t('it lists every source with what it covers',await ev(()=>{const c=[...document.querySelectorAll('#avx-srcs .c')].map(x=>x.querySelector('.n').textContent);return c.length===3&&/AniSrc.*Anime/.test(c[0])&&/Animepapa.*Anime/.test(c[1])&&/VidRift.*Films.*TV/.test(c[2]);}),await ev(()=>[...document.querySelectorAll('#avx-srcs .n')].map(x=>x.textContent)));
 t('every source has a Good list and a Not so good list, each with entries',await ev(()=>[...document.querySelectorAll('#avx-srcs .c')].every(c=>c.querySelectorAll('.up li').length>=2&&c.querySelectorAll('.dn li').length>=2&&/Good/.test(c.querySelector('.up h3').textContent)&&/Not so good/.test(c.querySelector('.dn h3').textContent))));
 t('VidRift\'s list is honest about the ad and the missing sandbox',await ev(()=>{const x=document.querySelectorAll('#avx-srcs .c')[2].querySelector('.dn').textContent;return /ad/.test(x)&&/locked-down frame/.test(x);}));
-t('the switches are real switches with names',await ev(()=>[...document.querySelectorAll('#avx-srcs .sw')].every(b=>b.getAttribute('role')==='switch'&&b.getAttribute('aria-checked')==='false'&&b.getAttribute('aria-label'))));
+t('the switches are real switches with names',await ev(()=>[...document.querySelectorAll('#avx-srcs .sw')].every(b=>b.getAttribute('role')==='switch'&&b.getAttribute('aria-checked')===(b.dataset.id==='animepapa'?'true':'false')&&b.getAttribute('aria-label'))));
 await p.click('#avx-srcs .sw[data-id="anisrc"]');
-t('turning AniSrc on remembers it',await ev(()=>AVX.source()==='anisrc'&&localStorage.getItem('avx_src')==='anisrc'&&document.querySelector('#avx-srcs .sw[data-id="anisrc"]').getAttribute('aria-checked')==='true'));
-await p.click('#avx-srcs .sw[data-id="vidrift"]'); await p.click('#avx-srcs .sw[data-id="animepapa"]');
+t('turning AniSrc on remembers it, listed order kept',await ev(()=>AVX.source()==='anisrc,animepapa'&&localStorage.getItem('avx_src')==='anisrc,animepapa'&&document.querySelector('#avx-srcs .sw[data-id="anisrc"]').getAttribute('aria-checked')==='true'));
+await p.click('#avx-srcs .sw[data-id="vidrift"]');
 t('the saved order is the listed order, whatever order they were switched on in',await ev(()=>localStorage.getItem('avx_src')==='anisrc,animepapa,vidrift'),await ev(()=>localStorage.getItem('avx_src')));
 await p.click('#avx-srcs [data-x]');
 t('Done closes the list and Settings names what is on',await ev(()=>!document.getElementById('avx-srcs')&&/On: AniSrc, Animepapa, VidRift/.test(document.getElementById('settingsBody').textContent)),await ev(()=>(document.getElementById('settingsBody').textContent.match(/On:[^\n]{0,40}/)||[])[0]));
 await ev(()=>{AVX.setSourceOn('anisrc',false);AVX.setSourceOn('animepapa',false);AVX.setSourceOn('vidrift',false);renderSettings();});
-t('turning them all off removes the setting again',await ev(()=>!AVX.source()&&!localStorage.getItem('avx_src')&&/Off:/.test(document.getElementById('settingsBody').textContent)));
+t('turning them all off is remembered as off, not as the default',await ev(()=>!AVX.source()&&localStorage.getItem('avx_src')===''&&/Off:/.test(document.getElementById('settingsBody').textContent)));
 
 // ── Several sources: language, quality and failure hand over to the next one ───
 {

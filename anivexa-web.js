@@ -1325,10 +1325,11 @@
           return 'your usual source';
         }
       });
-      // Third-party players are a choice the user makes in Settings (stored as avx_src, a comma list); none is on by default.
+      // Third-party players are a choice the user makes in Settings (stored as avx_src, a comma list). Animepapa is on until they choose otherwise: it reports picture quality, so the player moves on when the best is under 720p.
+      var DEFAULT_SRC = 'animepapa';
       function srcFetch(u,o){ return root.fetch(u,o); }
       function accent(){ try{ return root.getComputedStyle(root.document.documentElement).getPropertyValue('--a'); }catch(e){ return ''; } }
-      function onIds(){ try{ var v = String(root.localStorage.getItem('avx_src') || '').split(','); return SOURCES.map(function(x){ return x.id; }).filter(function(id){ return v.indexOf(id) >= 0; }); }catch(e){ return []; } }
+      function onIds(){ try{ var raw = root.localStorage.getItem('avx_src'); var v = String(raw === null ? DEFAULT_SRC : raw).split(','); return SOURCES.map(function(x){ return x.id; }).filter(function(id){ return v.indexOf(id) >= 0; }); }catch(e){ return []; } }
       function apply(ids){   // registered in the listed order, which is the order they are tried in
         SOURCES.forEach(function(x){ core.unregisterSource(x.id); });
         SOURCES.forEach(function(x){ if(ids.indexOf(x.id) >= 0) core.registerSource(x.make({fetch: srcFetch, accent: accent})); });
@@ -1338,7 +1339,7 @@
       core.setSourceOn = function(id, want){
         var on = onIds().filter(function(x){ return x !== id; }); if(want && SOURCES.some(function(x){ return x.id === id; })) on.push(id);
         on = SOURCES.map(function(x){ return x.id; }).filter(function(x){ return on.indexOf(x) >= 0; });
-        try{ if(on.length) root.localStorage.setItem('avx_src', on.join(',')); else root.localStorage.removeItem('avx_src'); }catch(e){}
+        try{ root.localStorage.setItem('avx_src', on.join(',')); }catch(e){}   // an empty string means the user turned every source off; only a key never written falls back to the default
         apply(onIds()); return core.source();
       };
       core.setSource = function(on){ return core.setSourceOn('anisrc', !!on); };

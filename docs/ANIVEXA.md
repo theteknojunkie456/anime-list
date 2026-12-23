@@ -179,7 +179,7 @@ sh scripts/suite.sh --ci                     # the existing non-browser suite
 ## Several in-app players (AniSrc, Animepapa, VidRift)
 
 Settings → Watching → **Watch inside WatchList** opens a list of third-party players. Each has a switch and
-a Good / Not so good list; all are off by default and the choice is stored in `avx_src` as a comma list.
+a Good / Not so good list; Animepapa is on until the user chooses otherwise (it reports picture quality, so the player moves on below 720p); the rest are off. The choice is stored in `avx_src` as a comma list; a key never written means the default, an empty string means all off.
 Only each provider's documented iframe embed and documented open APIs are used. Nothing is extracted,
 decrypted or proxied.
 

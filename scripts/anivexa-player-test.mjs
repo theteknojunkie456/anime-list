@@ -396,6 +396,7 @@ t('turning them all off removes the setting again',await ev(()=>!AVX.source()&&!
   await say({type:'vidrift:paused',currentTime:55});
   t('VidRift progress is saved',await until(()=>ev(()=>{const r=AVX.posFor(777,2);return r===55;})),await ev(()=>AVX.posFor(777,2)));
   // the source picker under the episode list
+  await p.setViewportSize({width:900,height:1400}); await sleep(250);
   t('the player lists the sources that are on, with the playing one marked',await ev(()=>{const b=[...document.querySelectorAll('.avx-eps .avx-srcp [data-p]')];return b.map(x=>x.textContent).join()==='AniSrc,Animepapa,VidRift'&&b.filter(x=>x.classList.contains('on')).map(x=>x.dataset.p).join()==='vidrift'&&/Playing from VidRift/.test(document.querySelector('.avx-srcp').textContent);}),await ev(()=>(document.querySelector('.avx-srcp')||{}).textContent));
   t('a source that says it lacks this episode in Dub is dimmed',await ev(()=>document.querySelector('.avx-srcp [data-p="anisrc"]').classList.contains('na')&&!document.querySelector('.avx-srcp [data-p="animepapa"]').classList.contains('na')));
   await p.click('.avx-srcp [data-p="animepapa"]'); await until(async()=>/animepapa/.test((await prov()||{}).src||''));
@@ -405,14 +406,27 @@ t('turning them all off removes the setting again',await ev(()=>!AVX.source()&&!
   t('...and it is remembered as the one to try first',await ev(()=>localStorage.getItem('avx_prefsrc')==='animepapa'&&document.querySelector('.avx-srcp [data-p="animepapa"]').classList.contains('on')));
   await say({ns:'animepapa.player',v:1,type:'event',event:'ready',data:{episode:2,currentTime:56,duration:100,qualities:[{height:480}]}}); await sleep(250);
   t('a source picked on purpose is not left for a low picture',/animepapa/.test((await prov()).src));
+  t('with room under the episodes the row is used and the bar button is not shown',await ev(()=>getComputedStyle(document.querySelector('.avx-srcb')).display==='none'&&getComputedStyle(document.querySelector('.avx-srcp')).display!=='none'));
   await p.setViewportSize({width:844,height:390});
-  t('sideways on a phone the picker is still there, above the episodes',await ev(()=>{const s=document.querySelector('.avx-srcp'),h=document.querySelector('.avx-eph'),r=s.getBoundingClientRect();return getComputedStyle(s).display!=='none'&&r.width>100&&r.top<h.getBoundingClientRect().top&&r.right<=innerWidth+1;}),await ev(()=>{const r=document.querySelector('.avx-srcp').getBoundingClientRect();return [r.top,r.left,r.width,document.querySelector('.avx-eph').getBoundingClientRect().top];}));
-  await p.setViewportSize({width:390,height:500}); await ev(()=>{anime[0].epTotal=40;}); await p.click('.avx-bot [data-a="auto"]'); await sleep(150);
-  t('when the episode list is longer than the screen the picker sits above it',await until(()=>ev(()=>{const s=document.querySelector('.avx-srcp'),h=document.querySelector('.avx-eph');return s&&s.getBoundingClientRect().top<h.getBoundingClientRect().top&&s.getBoundingClientRect().bottom<=innerHeight;})),await ev(()=>[document.querySelector('.avx-eps').className,document.querySelector('.avx-srcp').getBoundingClientRect().top]));
+  const bar=()=>ev(()=>{const b=document.querySelector('.avx-srcb'),r=b.getBoundingClientRect(),n=document.querySelector('.avx-bot [data-a="nextep"]').getBoundingClientRect(),a=document.querySelector('.avx-bot [data-a="auto"]').getBoundingClientRect(),row=document.querySelector('.avx-srcp');return {shown:getComputedStyle(b).display!=='none',txt:b.textContent.trim(),between:r.left>=n.right-1&&r.right<=a.left+1,inView:r.bottom<=innerHeight&&r.right<=innerWidth,row:row?getComputedStyle(row).display:'gone',h:r.height};});
+  let bb; await until(async()=>(bb=await bar()).shown);
+  t('sideways on a phone the source is a button in the control bar, between Next and Autoplay, naming what is playing',bb.shown&&bb.txt==='Animepapa'&&bb.between&&bb.inView&&bb.h>=34&&bb.row==='none',bb);
+  await p.click('.avx-srcb');
+  t('it opens a menu of the sources above the button, with the playing one checked',await ev(()=>{const m=document.querySelector('.avx-menu'),b=[...m.querySelectorAll('[data-p]')],r=m.getBoundingClientRect(),br=document.querySelector('.avx-srcb').getBoundingClientRect();return m.classList.contains('on')&&b.map(x=>x.textContent).join()==='AniSrc,Animepapa,VidRift'&&b.filter(x=>x.getAttribute('aria-checked')==='true').map(x=>x.dataset.p).join()==='animepapa'&&r.bottom<=br.top&&r.top>=0&&r.right<=innerWidth&&document.querySelector('.avx-srcb').getAttribute('aria-expanded')==='true';}),await ev(()=>{const r=document.querySelector('.avx-menu').getBoundingClientRect();return [r.top,r.bottom,r.left,r.right];}));
+  await p.click('.avx-menu [data-p="vidrift"]'); await until(async()=>/vidrift/.test((await prov()||{}).src||''));
+  t('choosing from the menu switches, closes the menu and renames the button',await until(()=>ev(()=>!document.querySelector('.avx-menu').classList.contains('on')&&document.querySelector('.avx-srcb').textContent.trim()==='VidRift'))&&/\/embed\/anilist\/777\/2\?/.test((await prov()).src),await prov());
+  await p.setViewportSize({width:390,height:700}); await ev(()=>{anime[0].epTotal=40;}); await p.click('.avx-bot [data-a="auto"]'); await sleep(200);
+  await until(async()=>(bb=await bar()).shown);
+  t('upright with an episode list longer than the screen, it is the bar button too',bb.shown&&bb.between&&bb.inView&&bb.row==='none',bb);
+  for(const w of [393,360,320]){ await p.setViewportSize({width:w,height:700}); await sleep(250);
+    t('at '+w+'px wide every control stays on one row, inside the screen',await ev(()=>{const b=[...document.querySelectorAll('.avx-bot>.avx-b')].filter(x=>getComputedStyle(x).display!=='none').map(x=>x.getBoundingClientRect());const tops=new Set(b.map(r=>Math.round(r.top)));return tops.size===1&&b.every(r=>r.left>=0&&r.right<=innerWidth+0.5&&r.width>=40)&&document.documentElement.scrollWidth<=innerWidth;}),await ev(()=>[...document.querySelectorAll('.avx-bot>.avx-b')].filter(x=>getComputedStyle(x).display!=='none').map(x=>{const r=x.getBoundingClientRect();return [x.dataset.a,Math.round(r.left),Math.round(r.right),Math.round(r.top)];}))); }
   await ev(()=>{anime[0].epTotal=4;}); await p.click('.avx-bot [data-a="auto"]');
+  await p.setViewportSize({width:900,height:1400}); await until(async()=>!(await bar()).shown);
+  await p.click('.avx-srcp [data-p="animepapa"]'); await until(async()=>/animepapa/.test((await prov()||{}).src||''));
   await p.setViewportSize({width:900,height:600});
   await p.click('.avx-srcp [data-p="vidrift"]'); await until(async()=>/vidrift/.test((await prov()||{}).src||''));
   await ev(()=>localStorage.removeItem('avx_prefsrc'));
+  await p.setViewportSize({width:900,height:600});
   await say({type:'vidrift:wont-play'});
   await until(async()=>/animepapa/.test((await prov()||{}).src||''));
   f=await prov();

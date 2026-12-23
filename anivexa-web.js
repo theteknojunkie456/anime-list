@@ -401,9 +401,13 @@
     '.avx-srcl .avx-b.on{background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000);font-weight:700}',
     '.avx-srcl .avx-b.na:not(.on){opacity:.5}',
     '.avx-srcl .avx-b[data-a="srcs"]{background:none;border-color:var(--bn,rgba(255,255,255,.14));color:var(--t2,#bbb)}',
-    '@media (orientation:landscape) and (max-height:520px){.avx-pl.emb .avx-eps{display:flex;flex-direction:column}.avx-pl.emb .avx-eps>*{flex:none}.avx-srcp{order:-1;margin:0 0 10px;padding:0 2px 10px;border-top:0;border-bottom:1px solid var(--bn,rgba(255,255,255,.09))}.avx-srcp p{display:none}.avx-srcp h4{font-size:14px;margin-bottom:6px}.avx-srcl .avx-b{height:34px;padding:0 10px;font-size:13px}}',
-    // When the episode list is longer than its box, the picker goes above it (and gets smaller) so it is never a scroll away.
-    '.avx-pl.emb .avx-eps.srctop{display:flex;flex-direction:column}.avx-pl.emb .avx-eps.srctop>*{flex:none}.avx-eps.srctop .avx-srcp{order:-1;margin:4px 0 10px;padding:0 2px 10px;border-top:0;border-bottom:1px solid var(--bn,rgba(255,255,255,.09))}.avx-eps.srctop .avx-srcp p{display:none}.avx-eps.srctop .avx-srcp h4{font-size:14px;margin-bottom:6px}.avx-eps.srctop .avx-srcl .avx-b{height:34px;padding:0 10px;font-size:13px}',
+    // When the row would not fit under the episodes (a long list, or a phone held sideways) it is a button in the control bar instead.
+    '.avx-srcb{display:none!important;max-width:150px}.avx-pl.emb.srcbar .avx-srcb{display:inline-flex!important;gap:6px;padding:0 12px;font-size:13.5px}',
+    '.avx-srcb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.avx-srcb svg{width:12px;height:12px;fill:currentColor;flex:none}',
+    '.avx-pl.emb.srcbar .avx-srcp{display:none}.avx-pl.emb.full .avx-srcb{display:none!important}',
+    '.avx-pl.emb.srcbar .avx-bot{flex-wrap:nowrap}.avx-pl.emb.srcbar .avx-bot>.avx-b{flex:none}.avx-pl.emb.srcbar .avx-bot>.avx-srcb{flex:0 1 auto;min-width:44px}',   // one row always: the source name gives way first
+    '@media (max-width:430px){.avx-pl.emb.srcbar .avx-bot{gap:6px}.avx-pl.emb.srcbar .avx-srcb{padding:0 9px}}',
+    '@media (max-width:350px){.avx-pl.emb.srcbar .avx-bot{gap:4px;padding-left:8px;padding-right:8px}.avx-pl.emb.srcbar .avx-bot [data-a="auto"]{padding:0 8px;font-size:12px}}',
     '.avx-epl{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px;align-content:start}',
     '.avx-epl .avx-b[data-e]{min-width:0;height:40px;padding:0;border-color:transparent;background:var(--bg3,rgba(255,255,255,.07));color:var(--t2,#bbb);font-variant-numeric:tabular-nums}',
     '.avx-epl .avx-b[data-e].on{background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000);font-weight:700}',
@@ -552,6 +556,7 @@
         '<button class="avx-b" data-a="prev" aria-label="Previous episode">' + I.prev + '<span class="avx-lb">Previous</span></button>' +
         '<button class="avx-b" data-a="pp" aria-label="Play or pause">' + I.play + '</button>' +
         '<button class="avx-b" data-a="nextep" aria-label="Next episode">' + I.next + '<span class="avx-lb">Next</span></button>' +
+        '<button class="avx-b avx-srcb" data-a="srcm" aria-label="Source" aria-haspopup="menu" aria-expanded="false"><span></span><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 9z"/></svg></button>' +
         '<button class="avx-b" data-a="mute" aria-label="Mute">' + I.vol + '</button><input class="avx-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">' +
         '<span class="avx-sp"></span>' +
         '<button class="avx-b" data-a="auto" aria-label="Autoplay next episode">Autoplay</button>' +
@@ -597,15 +602,17 @@
     // phone held sideways. Shown for provider players only; a source that says it lacks this episode is dimmed.
     function renderSrcs(box){
       var old = box.querySelector('.avx-srcp'); if(old) old.remove();
-      if(!S.src || S.src.kind !== 'embed') return;
+      S.root.classList.remove('srcbar'); if(!S.src || S.src.kind !== 'embed') return;
       var list = []; try{ list = core.sourceList(S.a.aniId, S.ep, S.lang).filter(function(x){ return x.name !== 'test'; }); }catch(e){}
       if(!list.length) return;
       var w = doc.createElement('div'); w.className = 'avx-srcp'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Source');
       w.innerHTML = '<h4>Source</h4><p>' + (list.length > 1 ? 'Playing from ' + esc(S.src.name) + '. Pick another if this one is slow or missing something.' : 'Playing from ' + esc(S.src.name) + '. Turn on more players to have a choice.') + '</p><div class="avx-srcl">' +
         list.map(function(x){ var on = x.id === S.src.by; return '<button class="avx-b' + (on ? ' on' : '') + (x.has === false ? ' na' : '') + '" data-p="' + esc(x.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(x.name) + '</button>'; }).join('') +
         (E.manage ? '<button class="avx-b" data-a="srcs">Manage</button>' : '') + '</div>';
-      box.classList.remove('srctop'); box.appendChild(w);
-      if(box.scrollHeight > box.clientHeight + 1) box.classList.add('srctop');
+      S.root.classList.remove('srcbar'); box.appendChild(w);
+      var side = false; try{ side = win.matchMedia('(orientation:landscape) and (max-height:520px)').matches; }catch(e){}
+      S.root.classList.toggle('srcbar', side || box.scrollHeight > box.clientHeight + 1);
+      var sb = q('.avx-srcb'); if(sb){ sb.querySelector('span').textContent = S.src.name; sb.setAttribute('aria-label', 'Source: ' + S.src.name + '. Change source'); }
     }
     // The user picks a source: only that one is asked. It becomes the one tried first from now on, and for this
     // episode it is not left for a low picture, since it was chosen on purpose.
@@ -615,6 +622,16 @@
     // What to say about the position after a change: resumed there when the new source can be told where to start,
     // otherwise the time itself, so the viewer can find the place by hand.
     function atNote(src, at){ return at >= 10 ? ((src.startParam || src.resume) ? ' Resuming at ' + stamp(at) + '.' : ' Your last timestamp was ' + stamp(at) + '.') : ''; }
+    // The same choice as a menu, opened from the button in the control bar and placed just above it.
+    function menuSrcs(btn){
+      var m = q('.avx-menu'); if(m.classList.contains('on')){ closeMenu(); return; }
+      var list = core.sourceList(S.a.aniId, S.ep, S.lang).filter(function(x){ return x.name !== 'test'; });
+      m.innerHTML = list.map(function(x){ var on = x.id === S.src.by; return '<button role="menuitemradio" aria-checked="' + (on ? 'true' : 'false') + '" data-p="' + esc(x.id) + '" class="' + (on ? 'on' : '') + '"' + (x.has === false ? ' style="opacity:.5"' : '') + '>' + esc(x.name) + '</button>'; }).join('') + (E.manage ? '<button role="menuitem" data-a="srcs">Manage\u2026</button>' : '');
+      var r = btn.getBoundingClientRect(), R = S.root.getBoundingClientRect();
+      m.style.right = 'auto'; m.style.left = Math.max(8, Math.min(r.left - R.left, R.width - 190)) + 'px'; m.style.bottom = (R.bottom - r.top + 8) + 'px';
+      m.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); var f = m.querySelector('button.on') || m.querySelector('button'); if(f) f.focus();
+    }
+    function closeMenu(){ var m = q('.avx-menu'); if(!m) return; m.classList.remove('on'); m.style.left = m.style.right = m.style.bottom = ''; var sb = q('.avx-srcb'); if(sb) sb.setAttribute('aria-expanded', 'false'); }
     function pickProv(id){
       if(!S || !S.src || S.moving || id === S.src.by) return;
       var st = S, all = core.sourceList(S.a.aniId, S.ep, S.lang), hit = all.filter(function(x){ return x.id === id; })[0]; if(!hit) return;
@@ -958,7 +975,7 @@
     }
 
     function menuSubs(){
-      var m = q('.avx-menu'), subs = (S.src.subtitles || []);
+      var m = q('.avx-menu'), subs = (S.src.subtitles || []); m.style.left = m.style.right = m.style.bottom = '';
       if(!subs.length){ note('This episode has no separate subtitle tracks. Subtitles may be part of the video.'); return; }
       if(m.classList.contains('on')){ m.classList.remove('on'); return; }
       m.innerHTML = '<button data-s="-1" class="' + (S.subIdx < 0 ? 'on' : '') + '">Off</button>' + subs.map(function(t, i){ return '<button data-s="' + i + '" class="' + (S.subIdx === i ? 'on' : '') + '">' + esc(t.label) + '</button>'; }).join('');
@@ -998,8 +1015,9 @@
         else if(a === 'keys') keysCard();
         else if(a === 'fs' || a === 'fsx') fullscreen();
         else if(a === 'tab'){ try{ win.open(S.src.url, '_blank', 'noopener'); }catch(e){} }
-        else if(b.getAttribute('data-p')){ pickProv(b.getAttribute('data-p')); }
-        else if(a === 'srcs'){ try{ E.manage(function(){ if(S) chrome(); }); }catch(x){} }
+        else if(b.getAttribute('data-p')){ closeMenu(); pickProv(b.getAttribute('data-p')); }
+        else if(a === 'srcm'){ menuSrcs(b); }
+        else if(a === 'srcs'){ closeMenu(); try{ E.manage(function(){ if(S) chrome(); }); }catch(x){} }
         else if(a === 'reload'){ note('Reloading the player\u2026', 2000); go(S.ep, S.lang, S.provLast ? S.provLast.t : 0); }
         else if(a === 'diag'){ copyText(details()); note('Details copied. Paste them to whoever is helping you.', 3500); }
         else if(a === 'retry'){ go(S.ep, S.lang, S.vid ? S.vid.currentTime : 0); }

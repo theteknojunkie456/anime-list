@@ -380,6 +380,8 @@ t('turning them all off is remembered as off, not as the default',await ev(()=>!
   await say({ns:'animepapa.player',v:1,type:'event',event:'timeupdate',data:{episode:1,currentTime:30,duration:100,qualities:[{height:1080},{height:480}]}});
   await sleep(150);
   t('a best picture of 1080p stays where it is',/animepapa/.test((await prov()).src));
+  t('...and the best picture (up to 1080p) is asked for with its documented setQuality command, once',await until(async()=>(await (await frame()).evaluate(()=>got.filter(m=>m&&m.ns==='animepapa.player'&&m.command==='setQuality'&&m.args&&m.args.height===1080).length===1))),await (await frame()).evaluate(()=>got.filter(m=>m&&m.command)));
+  t('while the in-app player is open the app counts as watching: no update reload, no background jobs',await ev(()=>watchingNow()===true&&_updBusy()===true));
   await p.click('.avx-bot [data-a="nextep"]'); await until(async()=>/\/777\/2\/dub/.test((await prov()||{}).src||''));
   await say({ns:'animepapa.player',v:1,type:'event',event:'timeupdate',data:{episode:2,currentTime:30,duration:100,qualities:[]}});
   await say({ns:'animepapa.player',v:1,type:'event',event:'ready',data:{episode:2,currentTime:31,duration:100,qualities:[{height:480},{height:360}]}});
@@ -450,6 +452,7 @@ t('turning them all off is remembered as off, not as the default',await ev(()=>!
   t('...and the last one left offers the other language',/^https:\/\/anisrc\.ru\/embed\/anime\/777\/2\?/.test(f.src)&&/could not play/.test(await noteTxt()),{f,n:await noteTxt()});
   t('a source that could not play was reported too',await until(()=>pf.some(x=>x.src==='vidrift'&&x.why==='bad'&&x.to==='animepapa')),pf);
   await ev(()=>{AVX.closePlayer();AVX.setPref('sub');renderSettings();});
+  t('...and not once it is closed',await ev(()=>watchingNow()===false));
   t('Settings has a switch for the reports, on by default, saying what is sent',await ev(()=>/Playback problem reports/.test(document.getElementById('settingsBody').textContent)&&/Nothing about you/.test(document.getElementById('settingsBody').textContent)&&AVX.reports()===true));
   await ev(()=>{AVX.toggleReports();renderSettings();}); const nBefore=pf.length;
   t('turning it off is remembered',await ev(()=>AVX.reports()===false&&localStorage.getItem('avx_report')==='0'));

@@ -31158,6 +31158,7 @@ async function _liveVer(){
 function _updBusy(){
   const on=id=>{const e=document.getElementById(id);return !!(e&&e.classList.contains('on'));};
   if(on('playerView')||on('shareView')||on('ytView'))return true;
+  try{if(watchingNow())return true;}catch(e){}                         // any player at all, the in-app one included
   if(document.getElementById('ytOverlay'))return true;                 // licensed YouTube playback
   if(typeof extId!=='undefined'&&extId)return true;                    // away watching, will return
   // In a party, a reload doesn't just interrupt one person — it drops them from
@@ -31301,6 +31302,7 @@ function _restoreUpd(){
 // influence but not command. Every joule spent animating a carousel nobody can
 // see, behind a full-screen player, is a joule pushing toward that eviction.
 function watchingNow(){
+  try{ if(window.AVX&&AVX.playerActive())return true; }catch(e){}   // web build only: the in-app player is a player too. Without this, every deploy reloaded the page mid-episode and the background jobs kept running behind it.
   try{const e=document.getElementById('playerView');return !!(e&&e.classList.contains('on'));}
   catch(e){return false;}
 }

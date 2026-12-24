@@ -808,7 +808,7 @@
     function attach(src, startAt){
       var stage = q('.avx-stage'); stage.innerHTML = ''; S.root.classList.remove('failed'); q('.avx-err').classList.remove('na'); busy(true);
       if(S.hls){ try{ S.hls.destroy(); }catch(e){} S.hls = null; }
-      S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.qok = false; S.hello = false; S.pinned = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
+      S.src = src; S.prov = null; S.provLast = null; S.diag = null; S.advanced = false; S.qok = false; S.qset = false; S.hello = false; S.pinned = false; S.lang = src.lang; S.marked = false; S.subIdx = -1; S.noted = 0;
       clearTimeout(S.timers.load);
       S.timers.load = setTimeout(function(){ report('slow'); fail('This is taking too long to start. The source may be down.'); }, LOAD_MS);
       S.root.classList.toggle('emb', src.kind === 'embed');
@@ -885,7 +885,7 @@
       if(m.ns === 'animepapa.player' && m.v === 1){
         var s = (m.data && (m.data.state || m.data)) || {};
         var r = {t: Number(s.currentTime), dur: Number(s.duration), ep: Number(s.episode), st: m.event === 'ended' ? 'done' : m.event === 'pause' ? 'paused' : 'play', hello: m.type === 'event' && m.event === 'loaded', bad: m.type === 'event' && m.event === 'error'};
-        if(Array.isArray(s.qualities) && s.qualities.length){ r.q = 0; s.qualities.forEach(function(x){ var h = Number(x && x.height); if(h > r.q) r.q = h; }); }
+        if(Array.isArray(s.qualities) && s.qualities.length){ r.q = 0; r.qb = 0; s.qualities.forEach(function(x){ var h = Number(x && x.height); if(h > r.q) r.q = h; if(h <= 1080 && h > r.qb) r.qb = h; }); r.qc = Number(s.quality && s.quality.height) || 0; }
         return r;
       }
       if(typeof m.type === 'string' && m.type.indexOf('vidrift:') === 0){
@@ -906,6 +906,8 @@
         var d = readProv(m); if(!d) return;
         if(d.hello && !S.hello){ S.hello = true; try{ S.prov.contentWindow.postMessage({ns: 'animepapa.player', v: 1, type: 'command', id: 'wl-1', command: 'connect', args: {}}, org); }catch(x){} }   // its documented first command; events follow
         if(d.bad){ switchProv('bad'); return; }
+        // Ask for the best picture it has (up to 1080p), once per episode: left alone it can sit on a low one. Its documented setQuality command.
+        if(d.qb > 0 && !S.qset && S.src.hello === 'animepapa'){ S.qset = true; if(d.qc !== d.qb){ try{ S.prov.contentWindow.postMessage({ns: 'animepapa.player', v: 1, type: 'command', id: 'wl-q', command: 'setQuality', args: {height: d.qb}}, org); }catch(x){} } }
         if(d.q > 0 && !S.qok){ S.qok = true; if(d.q < MIN_Q && !S.pinned){ switchProv('low', d.q); return; } }
         var t = d.t, dur = d.dur, ep = d.ep;
         if(ep && ep !== S.ep) return;

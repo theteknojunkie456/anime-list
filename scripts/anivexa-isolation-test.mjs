@@ -174,7 +174,7 @@ function boot({v1,native,ua}){
   ok(loads.length===1&&/if\(V1_PUBLIC&&!IS_NATIVE\)/.test(loads[0]),'index.html loads anivexa-web.js in exactly one place, behind V1_PUBLIC && !IS_NATIVE');
   const uses=(HTML.match(/[^\n]*\bAVX\b[^\n]*/g)||[]);
   const codeUses=uses.filter(l=>!/^\s*\/\//.test(l));
-  ok(codeUses.length===10&&codeUses.every(l=>/try\{/.test(l)&&(/window\.AVX&&/.test(l)||/\(_avx&&|if\(_avx&&/.test(l))),'index.html: exactly 9 code lines use AVX (the 7th is the web-only Settings row, the 8th opens the same player for a watch party, the 9th offers a film or TV show to it, the 10th is the Settings switch for playback problem reports), each inside try{} and behind window.AVX&& (or _avx, which is null unless window.AVX exists)');
+  ok(codeUses.length===11&&codeUses.every(l=>/try\{/.test(l)&&(/window\.AVX&&/.test(l)||/\(_avx&&|if\(_avx&&/.test(l))),'index.html: exactly 9 code lines use AVX (the 7th is the web-only Settings row, the 8th opens the same player for a watch party, the 9th offers a film or TV show to it, the 10th is the Settings switch for playback problem reports, the 11th tells the update and background-job guards that the in-app player is a player), each inside try{} and behind window.AVX&& (or _avx, which is null unless window.AVX exists)');
   ok(!/AVX\./.test(HTML.replace(/[^\n]*\bAVX\b[^\n]*/g,'')),'no other line in index.html references AVX');
   ok(!/<script[^>]+anivexa-web/.test(HTML),'no static <script src> for it in the page');
   ok(/watchAnime\('\$\{forId\}',\$\{n\}\)/.test(HTML),'episode tiles still call watchAnime(id, n)');

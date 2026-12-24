@@ -319,6 +319,89 @@ export default {
       return json({ ok: true, reports: out }, 200, cors);
     }
 
+    // ── COMMENTS ON AN EPISODE, BETWEEN FRIENDS ─────────────────────────────
+    //
+    // Same shape as the party notice: each person writes ONE key of their own per
+    // show (cm:<their friend code>:<show>), and friends read it. Fanning out on read
+    // keeps a comment at exactly one write however many friends there are, and a
+    // comment is only findable by someone who already holds that friend code.
+    //
+    // A friend code is handed out on purpose, so by itself it must not be enough to
+    // WRITE as that person. The first comment under a code registers a write key
+    // chosen by that device (only its hash is kept); after that a comment or a
+    // delete needs the same key, or proof of the private sync code. So a friend can
+    // read what you wrote and cannot write or delete in your name.
+    // A picture on a comment is fetched by itself, by whoever holds the writer's code and the comment's id.
+    if (op === 'cm_img') {
+      const code = String(body.code || ''), id = String(body.id || '');
+      if (!/^[A-Za-z0-9]{10,64}$/.test(code) || !/^[a-z0-9]{6,24}$/.test(id)) return json({ error: 'bad' }, 400, cors);
+      const v = await env.LISTS.get('cmi:' + code + ':' + id);
+      return v ? json({ ok: true, img: 'data:image/jpeg;base64,' + v }, 200, cors) : json({ error: 'gone' }, 404, cors);
+    }
+    if (op === 'cm_send' || op === 'cm_del' || op === 'cm_list') {
+      const okCode = c => /^[A-Za-z0-9]{10,64}$/.test(c);
+      const show = String(body.show || '');
+      if (!/^(\d{1,9}|imdb:tt\d{5,10}|tvm:\d{1,9})$/.test(show)) return json({ error: 'bad show' }, 400, cors);
+      const readBox = async c => { try { const v = await env.LISTS.get('cm:' + c + ':' + show); const j = v ? JSON.parse(v) : null; return (j && Array.isArray(j.list)) ? j : null; } catch { return null; } };
+
+      if (op === 'cm_list') {
+        const codes = [...new Set((Array.isArray(body.codes) ? body.codes : []).map(c => String(c || '')).filter(okCode))].slice(0, 40);
+        const out = [];
+        await Promise.all(codes.map(async c => {
+          const box = await readBox(c); if (!box) return;
+          for (const m of box.list) out.push({ id: m.id, code: c, name: box.name || '', ep: m.ep, text: m.text, at: m.at, t: m.t || 0, sp: m.sp ? 1 : 0, img: m.img ? 1 : 0 });
+        }));
+        out.sort((x, y) => x.at - y.at);
+        return json({ ok: true, comments: out }, 200, cors);
+      }
+
+      const code = String(body.code || '');
+      if (!okCode(code)) return json({ error: 'bad code' }, 400, cors);
+      const key = String(body.key || '');
+      const hash = async v => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(b => b.toString(16).padStart(2, '0')).join('');
+      let owner = false, fresh = false;
+      const have = await env.LISTS.get('cmk:' + code);
+      if (/^[A-Za-z0-9]{20,64}$/.test(key)) { const h = await hash(key); if (!have) fresh = h; else owner = have === h; }
+      if (!owner && !fresh) owner = await ownsMailbox(code, body.sync);
+      if (!owner && !fresh) return json({ error: 'not yours' }, 403, cors);
+
+      const box = (await readBox(code)) || { name: '', list: [] };
+      const boxKey = 'cm:' + code + ':' + show, YEAR = { expirationTtl: 60 * 60 * 24 * 365 };
+      if (op === 'cm_del') {
+        const id = String(body.id || '');
+        const left = box.list.filter(m => m.id !== id);
+        if (box.list.some(m => m.id === id && m.img)) { try { await env.LISTS.delete('cmi:' + code + ':' + id); } catch {} }
+        if (left.length !== box.list.length) { if (left.length) await env.LISTS.put(boxKey, JSON.stringify({ name: box.name, list: left }), YEAR); else await env.LISTS.delete(boxKey); }
+        return json({ ok: true }, 200, cors);
+      }
+      // Text only: control characters go, runs of blank space collapse, 500 characters at most.
+      const text = String(body.text || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+      // A picture: one JPEG, already shrunk by the app, as base64. Anything else is refused, not stored.
+      let img = '';
+      if (body.img != null && body.img !== '') {
+        img = String(body.img);
+        if (img.length > 420000 || !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(img)) return json({ error: 'bad picture' }, 400, cors);
+      }
+      if (!text && !img) return json({ error: 'empty' }, 400, cors);
+      const now = Date.now(), last = box.list[box.list.length - 1];
+      if (last && now - last.at < 4000) return json({ error: 'slow down' }, 429, cors);
+      const m = {
+        id: now.toString(36) + Math.random().toString(36).slice(2, 6),
+        ep: Math.max(0, Math.min(9999, Math.floor(Number(body.ep)) || 0)),
+        text, at: now,
+        t: Math.max(0, Math.min(86400, Math.floor(Number(body.t)) || 0)),   // where in the episode, in seconds
+      };
+      if (body.sp) m.sp = 1;                                               // the writer marked it a spoiler
+      if (img) m.img = 1;
+      box.name = String(body.name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
+      box.list.push(m);
+      if (box.list.length > 300) { for (const d of box.list.slice(0, box.list.length - 300)) if (d.img) { try { await env.LISTS.delete('cmi:' + code + ':' + d.id); } catch {} } box.list = box.list.slice(box.list.length - 300); }
+      if (img) await env.LISTS.put('cmi:' + code + ':' + m.id, img, YEAR);
+      if (fresh) await env.LISTS.put('cmk:' + code, fresh);
+      await env.LISTS.put(boxKey, JSON.stringify(box), YEAR);
+      return json({ ok: true, comment: { id: m.id, code, name: box.name, ep: m.ep, text: m.text, at: m.at, t: m.t, sp: m.sp ? 1 : 0, img: m.img ? 1 : 0 } }, 200, cors);
+    }
+
     // ── ERASING A BACKUP ────────────────────────────────────────────────────
     //
     // Turning backup off only ever dropped the key from the device. The copy in

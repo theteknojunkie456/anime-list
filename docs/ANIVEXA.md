@@ -211,3 +211,20 @@ language, reason, the source it moved to, which sources are on, and the browser 
 full user agent or address is sent or stored; the worker checks every field against a pattern and keeps
 reports 30 days. It is on by default and has a switch in Settings → Privacy and alerts (`avx_report=0` is off).
 Read them at `playback-reports.html` with the worker's `ADMIN_TOKEN` (`op: pf_list`).
+
+## Comments between friends
+
+The in-app player shows comments under the episode list (a link in the list's header jumps to them).
+A comment belongs to one episode of one show and is shown only on that episode. Only WatchList friends
+see it: the app asks the sync worker for the comments of the friend codes in your own friends list
+(and your own), nothing else.
+
+- A comment can carry a time in the episode (typed, or the "Now" button), a spoiler mark (blurred for
+  readers until they tap it) and one picture (shrunk on the device to a JPEG of 1280px at most).
+- Worker ops: `cm_send`, `cm_list`, `cm_del`, `cm_img` in `cloud/sync-worker.js`. One key per person
+  per show (`cm:<friend code>:<show>`), pictures beside it (`cmi:<friend code>:<comment id>`), kept a
+  year, 300 comments per show per person, 500 characters each.
+- A friend code is shared on purpose, so it is not enough to write. The first comment registers a
+  write key made on that device (`avx_cmkey`; only its hash is stored). The private sync code also
+  proves ownership, which is how a second device of the same person can comment.
+- Web build only. Tests: `cloud/comments.test.mjs` and the comments block in `scripts/anivexa-player-test.mjs`.

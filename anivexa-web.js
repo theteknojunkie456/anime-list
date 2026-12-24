@@ -394,6 +394,23 @@
     '.avx-eq::placeholder{color:var(--t2,#999)}.avx-eq:focus{outline:none;border-color:var(--a,#fff)}',
     '.avx-epe{margin:16px 2px;font-size:13px;color:var(--t2,#999)}',
     '.avx-eps [hidden]{display:none!important}',
+    // Comments: always under the episode list, per episode, only between WatchList friends.
+    '.avx-cmgo{background:none;border:0;color:var(--a,#fff);font:inherit;font-size:12.5px;font-weight:600;padding:6px 2px;cursor:pointer}',
+    '.avx-cm{margin:18px 0 4px;padding:12px 2px 0;border-top:1px solid var(--bn,rgba(255,255,255,.09))}.avx-cm h4{margin:0 0 2px;font-family:var(--fd,inherit);font-weight:700;font-size:17px}.avx-cm h4 small{font-family:var(--fb,inherit);font-weight:500;font-size:12px;color:var(--t2,#999);margin-left:6px}',
+    '.avx-cmh{margin:0 0 10px;font-size:12.5px;line-height:1.4;color:var(--t2,#999)}',
+    '.avx-cmf textarea{display:block;width:100%;box-sizing:border-box;min-height:42px;max-height:120px;resize:none;padding:10px 12px;border:1px solid var(--bn,rgba(255,255,255,.09));border-radius:12px;background:none;color:inherit;font:inherit;font-size:16px;line-height:1.3;user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}',
+    '.avx-cmf textarea::placeholder,.avx-cmt::placeholder{color:var(--t2,#999)}.avx-cmf textarea:focus,.avx-cmt:focus{outline:none;border-color:var(--a,#fff)}',
+    '.avx-cmo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 12px}.avx-cmo .avx-b{height:36px;min-width:36px;padding:0 10px;font-size:12.5px}.avx-cmo .avx-b[aria-pressed="true"]{border-color:var(--a,#fff);color:var(--a,#fff)}',
+    '.avx-cmt{width:62px;box-sizing:border-box;height:36px;padding:0 8px;border:1px solid var(--bn,rgba(255,255,255,.09));border-radius:10px;background:none;color:inherit;font:inherit;font-size:14px;font-variant-numeric:tabular-nums;text-align:center;user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}',
+    '.avx-cmo .avx-cmsend{margin-left:auto;padding:0 16px;font-weight:700;font-size:14px;background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000)}.avx-cmo .avx-cmsend[disabled]{opacity:.45}',
+    '.avx-cmpv{position:relative;display:inline-block;margin:8px 0 0}.avx-cmpv img{display:block;max-width:140px;max-height:100px;border-radius:10px}.avx-cmpv button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:15px;line-height:1;cursor:pointer}',
+    '.avx-cmi{padding:10px 0;border-top:1px solid var(--bn,rgba(255,255,255,.09))}.avx-cmi header{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--t2,#999)}.avx-cmi header b{font-size:13.5px;color:var(--t1,#fff);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.avx-cmi header i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--a,#fff)}.avx-cmi header button{margin-left:auto;background:none;border:0;color:var(--t2,#999);font:inherit;font-size:12px;padding:6px 4px;cursor:pointer}.avx-cmi header button:hover{color:var(--t1,#fff)}',
+    '.avx-cmb{position:relative;margin-top:3px}.avx-cmb p{margin:0;font-size:14.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.avx-cmb img{display:block;max-width:100%;max-height:280px;border-radius:10px;margin-top:6px;background:var(--bg3,rgba(255,255,255,.07))}.avx-cmb .ph{width:160px;height:100px;border-radius:10px;margin-top:6px;background:var(--bg3,rgba(255,255,255,.07))}',
+    // A spoiler is blurred until its reader asks for it.
+    '.avx-cmb.sp>*:not(.avx-cmr){filter:blur(9px);user-select:none;-webkit-user-select:none;pointer-events:none}.avx-cmb.sp{min-height:40px;overflow:hidden;border-radius:10px}',
+    '.avx-cmr{display:none}.avx-cmb.sp .avx-cmr{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;background:rgba(0,0,0,.25);border:0;border-radius:10px;color:var(--t1,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer}',
+    '.avx-cme{margin:10px 0;font-size:13px;line-height:1.45;color:var(--t2,#999)}',
     '.avx-srcp{margin:18px 0 4px;padding:12px 2px 0;border-top:1px solid var(--bn,rgba(255,255,255,.09))}',
     '.avx-srcp h4{margin:0 0 2px;font-family:var(--fd,inherit);font-weight:700;font-size:17px}.avx-srcp p{margin:0 0 10px;font-size:12.5px;line-height:1.4;color:var(--t2,#999)}',
     '.avx-srcl{display:flex;flex-wrap:wrap;gap:8px}',
@@ -613,9 +630,10 @@
       w.innerHTML = '<h4>Source</h4><p>' + (list.length > 1 ? 'Playing from ' + esc(S.src.name) + '. Pick another if this one is slow or missing something.' : 'Playing from ' + esc(S.src.name) + '. Turn on more players to have a choice.') + '</p><div class="avx-srcl">' +
         list.map(function(x){ var on = x.id === S.src.by; return '<button class="avx-b' + (on ? ' on' : '') + (x.has === false ? ' na' : '') + '" data-p="' + esc(x.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(x.name) + '</button>'; }).join('') +
         (E.manage ? '<button class="avx-b" data-a="srcs">Manage</button>' : '') + '</div>';
-      S.root.classList.remove('srcbar'); box.appendChild(w);
+      S.root.classList.remove('srcbar'); box.insertBefore(w, box.querySelector('.avx-cm'));
       var side = false; try{ side = win.matchMedia('(orientation:landscape) and (max-height:520px)').matches; }catch(e){}
-      S.root.classList.toggle('srcbar', side || box.scrollHeight > box.clientHeight + 1);
+      var cmEl = box.querySelector('.avx-cm'); if(cmEl) cmEl.style.display = 'none';   // the row is placed by whether the EPISODES fit; comments scroll below either way
+      S.root.classList.toggle('srcbar', side || box.scrollHeight > box.clientHeight + 1); if(cmEl) cmEl.style.display = '';
       var si = q('.avx-srci'), wide = false; try{ wide = win.innerWidth > win.innerHeight; }catch(e){}
       S.root.classList.remove('srcin');
       if(si){
@@ -653,6 +671,94 @@
         note('Now playing from ' + src.name + (src.lang !== st.lang ? ' (' + (src.lang === 'dub' ? 'Dub' : 'Sub') + ')' : '') + '.' + atNote(src, at), 7000);
       }, function(){ if(S === st){ S.moving = false; busy(false); } });
     }
+    // Comments on this episode, between WatchList friends. A tab beside the episode list; what each friend wrote is
+    // fetched once per show and filtered to the episode on screen, so nothing about a later episode is shown early.
+    function cmShow(){ var k = String(S.a.aniId || ''); return /^(\d{1,9}|imdb:tt\d{5,10}|tvm:\d{1,9})$/.test(k) ? k : ''; }
+    function cmOn(){ return !!(E.comments && S && S.src && S.src.kind === 'embed' && cmShow() && E.comments.can()); }
+    function ago(at){ var d = Math.max(0, (Date.now() - at) / 1000); return d < 60 ? 'just now' : d < 3600 ? Math.floor(d / 60) + ' min ago' : d < 86400 ? Math.floor(d / 3600) + ' h ago' : d < 2592000 ? Math.floor(d / 86400) + ' d ago' : new Date(at).toLocaleDateString(); }
+    function cmLoad(force){
+      if(!cmOn()) return; var st = S, c = S.cm || (S.cm = {list: null, at: 0, busy: false});
+      if(c.busy || (!force && c.list && Date.now() - c.at < 30000)) return; c.busy = true;
+      E.comments.load(cmShow()).then(function(l){ if(S !== st) return; c.busy = false; c.list = l || []; c.at = Date.now(); c.err = false; renderEps(); },
+        function(){ if(S !== st) return; c.busy = false; c.err = true; if(!c.list) c.list = []; var bx = q('.avx-eps'); if(bx) renderCm(bx); });
+    }
+    // "12:34", "1:02:03" or plain seconds, as seconds; 0 when it is not a time.
+    function parseT(v){ v = String(v || '').trim(); if(!/^\d{1,5}(:\d{1,2}){0,2}$/.test(v)) return 0; return v.split(':').reduce(function(a, x){ return a * 60 + Number(x); }, 0); }
+    function nowT(){ return S.vid ? Math.floor(S.vid.currentTime || 0) : (S.provLast ? Math.floor(S.provLast.t || 0) : 0); }
+    function cmHere(){ return ((S.cm && S.cm.list) || []).filter(function(m){ return m.ep === S.ep; }); }
+    function renderCm(box){
+      var on = cmOn(), cm = box.querySelector('.avx-cm'), go = box.querySelector('.avx-cmgo');
+      if(!on){ if(cm) cm.remove(); if(go) go.hidden = true; return; }
+      if(!S.cm) cmLoad();
+      var here = cmHere();
+      if(go){ go.hidden = false; go.textContent = here.length ? 'Comments ' + here.length : 'Comments'; go.setAttribute('aria-label', 'Go to comments on this episode' + (here.length ? ', ' + here.length : '')); }
+      if(!cm){
+        cm = doc.createElement('div'); cm.className = 'avx-cm'; cm.setAttribute('role', 'region'); cm.setAttribute('aria-label', 'Comments');
+        cm.innerHTML = '<h4>Comments<small></small></h4><p class="avx-cmh"></p><div class="avx-cmf"><textarea rows="1" maxlength="500" placeholder="Add a comment" aria-label="Your comment on this episode"></textarea><div class="avx-cmpv" hidden><img alt="Your picture"><button data-a="cmunpic" aria-label="Remove the picture">\u00d7</button></div>' +
+          '<div class="avx-cmo"><input class="avx-cmt" type="text" inputmode="numeric" maxlength="8" placeholder="0:00" aria-label="Time in the episode this is about"><button class="avx-b" data-a="cmnow" aria-label="Tag the time the episode is at now">Now</button>' +
+          '<button class="avx-b" data-a="cmsp" aria-pressed="false">Spoiler</button><button class="avx-b" data-a="cmpic" aria-label="Add a picture">Picture</button><input type="file" accept="image/*" hidden><button class="avx-b avx-cmsend" data-a="cmsend">Send</button></div></div><div class="avx-cml" role="list"></div>';
+        var ta = cm.querySelector('textarea'); ta.value = S.cmDraft || '';
+        ta.addEventListener('input', function(){ S.cmDraft = this.value; this.style.height = 'auto'; this.style.height = Math.min(120, this.scrollHeight + 2) + 'px'; });
+        cm.querySelector('.avx-cmt').value = S.cmT || ''; cm.querySelector('.avx-cmt').addEventListener('input', function(){ S.cmT = this.value; });
+        cm.querySelector('input[type=file]').addEventListener('change', function(){ var f = this.files && this.files[0]; this.value = ''; if(f) cmPic(f); });
+      }
+      if(cm !== box.lastElementChild) box.appendChild(cm);   // always last: under the episodes (and the source row when it is shown)
+      cm.querySelector('[data-a="cmsp"]').setAttribute('aria-pressed', S.cmSp ? 'true' : 'false');
+      var pv = cm.querySelector('.avx-cmpv'); pv.hidden = !S.cmImg; if(S.cmImg) pv.querySelector('img').src = 'data:image/jpeg;base64,' + S.cmImg;
+      cm.querySelector('h4 small').textContent = 'Episode ' + S.ep;
+      var nf = 0; try{ nf = E.comments.friends(); }catch(e){}
+      cm.querySelector('.avx-cmh').textContent = 'Only your WatchList friends can see what you write here' + (nf ? '.' : ', and you have not added any yet.');
+      var me = ''; try{ me = E.comments.me(); }catch(e){}
+      var sig = S.ep + '|' + here.map(function(m){ return m.id; }).join() + '|' + (S.cm && S.cm.list ? 1 : 0) + '|' + (S.cm && S.cm.err ? 1 : 0), list = cm.querySelector('.avx-cml');
+      if(list.getAttribute('data-n') === sig) return; list.setAttribute('data-n', sig);
+      var shown = S.cmShown || (S.cmShown = {});
+      list.innerHTML = !(S.cm && S.cm.list) ? '<p class="avx-cme">Loading\u2026</p>' : here.length ? here.slice().reverse().map(function(m){
+        var mine = m.code === me, sp = m.sp && !mine && !shown[m.id];
+        return '<div class="avx-cmi" role="listitem"><header><b>' + esc(mine ? 'You' : (E.comments.name(m) || 'Friend')) + '</b>' + (m.t >= 1 ? '<i>at ' + fmt(m.t) + '</i>' : '') + '<span>' + esc(ago(m.at)) + (m.sp ? ' \u00b7 spoiler' : '') + '</span>' + (mine ? '<button data-a="cmdel" data-v="' + esc(m.id) + '" aria-label="Delete your comment">Delete</button>' : '') + '</header>' +
+          '<div class="avx-cmb' + (sp ? ' sp' : '') + '">' + (m.text ? '<p>' + esc(m.text) + '</p>' : '') + (m.img ? '<div class="ph" data-img="' + esc(m.code) + ':' + esc(m.id) + '"></div>' : '') + '<button class="avx-cmr" data-a="cmrev" data-v="' + esc(m.id) + '">Spoiler \u00b7 tap to show</button></div></div>';
+      }).join('') : '<p class="avx-cme">' + (S.cm.err ? 'Comments could not be loaded just now.' : 'No comments on this episode yet.') + '</p>';
+      // Pictures arrive separately, one request each, and are remembered for the sitting.
+      var st = S, pics = S.cmPics || (S.cmPics = {});
+      [].forEach.call(list.querySelectorAll('[data-img]'), function(ph){
+        var k = ph.getAttribute('data-img'), put = function(u){ if(S !== st || !ph.parentNode || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u || '')) return; var im = doc.createElement('img'); im.alt = 'Picture'; im.src = u; ph.parentNode.replaceChild(im, ph); };
+        if(pics[k]){ put(pics[k]); return; }
+        E.comments.img(k.split(':')[0], k.split(':')[1]).then(function(u){ if(u){ pics[k] = u; put(u); } }, function(){});
+      });
+    }
+    // A chosen photo is shrunk on the device before it goes anywhere: 1280px at most on its long side, a JPEG small enough to send.
+    function cmPic(file){
+      var st = S; if(!/^image\//.test(file.type || '')){ note('That file is not a picture.', 4000); return; }
+      var url = win.URL.createObjectURL(file), im = new win.Image();
+      im.onload = function(){
+        try{
+          var k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = doc.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          var out = '', ql = [0.82, 0.7, 0.55, 0.4, 0.28];
+          for(var i = 0; i < ql.length; i++){ out = c.toDataURL('image/jpeg', ql[i]).replace(/^data:image\/jpeg;base64,/, ''); if(out.length <= 400000) break; }
+          win.URL.revokeObjectURL(url); if(S !== st) return;
+          if(!/^\/9j\//.test(out) || out.length > 400000){ note('That picture is too large to send.', 5000); return; }
+          S.cmImg = out; renderCm(q('.avx-eps'));
+        }catch(e){ if(S === st) note('That picture could not be read.', 5000); }
+      };
+      im.onerror = function(){ win.URL.revokeObjectURL(url); if(S === st) note('That picture could not be read.', 5000); };
+      im.src = url;
+    }
+    function cmSend(){
+      var cm = q('.avx-cm'); if(!cm || !cmOn()) return; var ta = cm.querySelector('textarea'), btn = cm.querySelector('[data-a="cmsend"]'), text = String(ta.value || '').replace(/\s+/g, ' ').trim(); if((!text && !S.cmImg) || btn.disabled) return;
+      var st = S, ep = S.ep; btn.disabled = true;
+      E.comments.send(cmShow(), ep, text, {t: parseT(S.cmT), sp: !!S.cmSp, img: S.cmImg || ''}).then(function(m){
+        if(S !== st) return; btn.disabled = false;
+        if(!m){ note('That comment could not be sent. Try again in a moment.', 5000); return; }
+        if(m.img && S.cmImg) (S.cmPics || (S.cmPics = {}))[m.code + ':' + m.id] = 'data:image/jpeg;base64,' + S.cmImg;
+        ta.value = ''; S.cmDraft = ''; ta.style.height = ''; S.cmT = ''; cm.querySelector('.avx-cmt').value = ''; S.cmSp = false; S.cmImg = '';
+        if(S.cm && S.cm.list) S.cm.list.push(m); renderEps();
+      }, function(){ if(S === st){ btn.disabled = false; note('That comment could not be sent. Try again in a moment.', 5000); } });
+    }
+    function cmDel(id){
+      if(!cmOn() || !S.cm || !S.cm.list) return; var st = S, keep = S.cm.list;
+      S.cm.list = keep.filter(function(m){ return m.id !== id; }); renderEps();
+      E.comments.del(cmShow(), id).then(function(ok){ if(S === st && !ok){ S.cm.list = keep; renderEps(); note('That comment could not be deleted just now.', 5000); } }, function(){ if(S === st){ S.cm.list = keep; renderEps(); } });
+    }
     function epView(){ try{ var v = win.localStorage.getItem('avx_epview'); return v === 'grid' || v === 'list' ? v : ''; }catch(e){ return ''; } }
     function renderEps(){
       var box = q('.avx-eps'); if(!box) return; var tot = Math.min(epTotal(), 600), i;
@@ -668,7 +774,7 @@
         var seg = function(g, v, lbl, name){ return '<button data-a="' + g + '" data-v="' + v + '" aria-label="' + name + '" aria-pressed="false">' + lbl + '</button>'; };
         var h = '<div class="avx-eph"><span class="avx-epht">Episodes' + (tot ? '<small>' + tot + '</small>' : '') + '</span>' +
           (both ? '<span class="avx-seg" role="group" aria-label="Show">' + seg('epf', 'all', 'All', 'All episodes') + seg('epf', 'sub', 'Sub', 'Subbed episodes') + seg('epf', 'dub', 'Dub', 'Dubbed episodes') + '</span>' : '') +
-          (tot ? '<span class="avx-seg" role="group" aria-label="Layout">' + seg('epv', 'list', I.list, 'Rows') + seg('epv', 'grid', I.grid, 'Numbers') + '</span>' : '') + '</div>' +
+          '<button class="avx-cmgo" data-a="cmgo" hidden></button>' + (tot ? '<span class="avx-seg" role="group" aria-label="Layout">' + seg('epv', 'list', I.list, 'Rows') + seg('epv', 'grid', I.grid, 'Numbers') + '</span>' : '') + '</div>' +
           '<input class="avx-eq" type="search" placeholder="Search episodes" aria-label="Search episodes" autocomplete="off"' + (tot >= 10 ? '' : ' hidden') + '>' +
           '<div class="avx-epl' + (rows ? ' rows' + (nArt ? '' : ' noart') : '') + '" role="list">';
         for(i = 1; i <= tot; i++){
@@ -693,6 +799,7 @@
         if(pos && pos.ep === n && pos.dur > 0 && pos.t >= 10 && rows){ var th = b.querySelector('.avx-eth'), bar = doc.createElement('i'); bar.className = 'avx-epp'; bar.style.width = Math.max(4, Math.min(100, Math.round(pos.t / pos.dur * 100))) + '%'; th.appendChild(bar); }
       });
       renderSrcs(box);
+      renderCm(box);
       filterEps();
       if(cur && !cur.hidden && box.scrollHeight > box.clientHeight + 1){ var top = cur.offsetTop - list.offsetTop + (list.offsetTop - box.offsetTop), headH = list.offsetTop - box.offsetTop; if(top - headH < box.scrollTop || top > box.scrollTop + box.clientHeight - cur.offsetHeight - 8) box.scrollTop = Math.max(0, top - headH - 44); }
     }
@@ -1011,6 +1118,14 @@
           if(!hasLang(L, S.ep)){ showNA(L, S.ep); return; }
           core.setPref(L); go(S.ep, L, S.vid ? S.vid.currentTime : (S.provLast ? S.provLast.t : 0)); return;
         }
+        if(b.dataset.a === 'cmgo'){ cmLoad(); var cg = q('.avx-cm'), bx = q('.avx-eps'); if(cg && bx){ if(bx.scrollHeight > bx.clientHeight + 1) bx.scrollTop = cg.offsetTop - bx.offsetTop; else { try{ cg.scrollIntoView({block: 'start'}); }catch(x){} } } return; }
+        if(b.dataset.a === 'cmnow'){ var tn = nowT(), ti = q('.avx-cmt'); if(tn > 0){ S.cmT = fmt(tn); ti.value = S.cmT; } else { note('The player has not said where it is yet. Type the time, like 12:34.', 5000); ti.focus(); } return; }
+        if(b.dataset.a === 'cmsp'){ S.cmSp = !S.cmSp; b.setAttribute('aria-pressed', S.cmSp ? 'true' : 'false'); return; }
+        if(b.dataset.a === 'cmpic'){ var fi = q('.avx-cm input[type=file]'); if(fi) fi.click(); return; }
+        if(b.dataset.a === 'cmunpic'){ S.cmImg = ''; renderCm(q('.avx-eps')); return; }
+        if(b.dataset.a === 'cmrev'){ (S.cmShown || (S.cmShown = {}))[b.dataset.v] = 1; b.parentNode.classList.remove('sp'); return; }
+        if(b.dataset.a === 'cmsend'){ cmSend(); return; }
+        if(b.dataset.a === 'cmdel'){ cmDel(b.dataset.v); return; }
         if(b.dataset.a === 'epf'){ S.epf = b.dataset.v; renderEps(); return; }
         if(b.dataset.a === 'epv'){ try{ win.localStorage.setItem('avx_epview', b.dataset.v); }catch(x){} renderEps(); return; }
         if(b.dataset.a === 'desc'){ b.classList.toggle('open'); return; }
@@ -1061,6 +1176,8 @@
       q('.avx-vol').addEventListener('input', function(){ if(S.vid){ S.vid.volume = Number(this.value); S.vid.muted = false; } });
       S.key = function(e){
         if(!S) return; var k = e.key, tg = e.target, typing = tg && tg.tagName === 'INPUT' && tg.type === 'search';
+        if(tg && tg.tagName === 'INPUT' && tg.type === 'text'){ if(k === 'Escape') tg.blur(); return; }   // the time tag
+        if(tg && tg.tagName === 'TEXTAREA'){ if(k === 'Escape'){ e.preventDefault(); tg.blur(); } else if(k === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); cmSend(); } return; }   // writing a comment: the shortcuts are letters too
         if(typing){ if(k === 'Escape'){ e.preventDefault(); if(tg.value){ tg.value = ''; S.epq = ''; filterEps(); } else tg.blur(); } return; }
         if(k === 'Escape' && q('.avx-keys').classList.contains('on')){ keysCard(false); return; }
         if(k === 'Escape' && q('.avx-menu').classList.contains('on')){ var mb = q('.avx-srcb'), viaSrc = mb && mb.getAttribute('aria-expanded') === 'true'; closeMenu(); if(viaSrc){ try{ mb.focus(); }catch(x){} } return; }   // an open menu closes first, not the player
@@ -1099,7 +1216,7 @@
       try{ if(!silent && f && f.focus) f.focus(); }catch(e){}
     }
 
-    return {play: play, close: close, active: function(){ return !!S; }, _seekBy: seekBy, setReport: function(f){ E.report = f; }, setManage: function(f){ E.manage = f; }};
+    return {play: play, close: close, active: function(){ return !!S; }, _seekBy: seekBy, setReport: function(f){ E.report = f; }, setManage: function(f){ E.manage = f; }, setComments: function(o){ E.comments = o; }};
   }
 
   // Browser entry: run only on the public web build, and never in the native app.
@@ -1413,6 +1530,28 @@
         try{ root.fetch(SYNC_URL, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(r), credentials: 'omit', keepalive: true}).catch(function(){}); }catch(e){}
       });
       P.setManage(function(done){ core.openSources(done); });
+      // Comments between friends. WatchList's own friend code and friends list say who you are and whose comments
+      // to ask for; the write key is made on this device and proves later comments and deletes are yours.
+      (function(){
+        var g = function(n){ try{ return typeof root[n] === 'function' ? root[n] : null; }catch(e){ return null; } };
+        var url = function(){ return (typeof SYNC_URL === 'string' && /^https:\/\//.test(SYNC_URL)) ? SYNC_URL : ''; };
+        var me = function(){ try{ var f = g('myFriendCode'); return f ? String(f() || '') : ''; }catch(e){ return ''; } };
+        var pals = function(){ try{ var f = g('friendsList'); return (f ? f() : []).filter(function(x){ return x && /^[A-Za-z0-9]{10,64}$/.test(x.code || ''); }); }catch(e){ return []; } };
+        var key = function(){ try{ var k = root.localStorage.getItem('avx_cmkey'); if(!/^[A-Za-z0-9]{20,64}$/.test(k || '')){ var a = new Uint8Array(24); root.crypto.getRandomValues(a); k = [].map.call(a, function(b){ return 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]; }).join(''); root.localStorage.setItem('avx_cmkey', k); } return k; }catch(e){ return ''; } };
+        var post = function(b){ return root.fetch(url(), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b), credentials: 'omit'}).then(function(r){ return r.ok ? r.json() : null; }); };
+        var sync = function(){ try{ var f = g('syncCode'); return f ? String(f() || '') : ''; }catch(e){ return ''; } };
+        P.setComments({
+          can: function(){ return !!(url() && me()); },
+          me: me,
+          friends: function(){ return pals().length; },
+          name: function(m){ var f = pals().filter(function(x){ return x.code === m.code; })[0], lbl = g('friendLabel'); return f ? (lbl ? lbl(f) : (f.alias || f.name || '')) : ''; },
+          // Only codes in your own friends list (and yours) are ever asked for, so a comment is shown to friends only.
+          load: function(show){ var codes = [me()].concat(pals().map(function(x){ return x.code; })).slice(0, 40); return post({op: 'cm_list', show: show, codes: codes}).then(function(j){ if(!j || !Array.isArray(j.comments)) throw 0; return j.comments.filter(function(m){ return m && codes.indexOf(m.code) >= 0 && typeof m.text === 'string'; }); }); },
+          send: function(show, ep, text, o){ var nm = ''; try{ var f = g('myFriendName'); nm = f ? String(f() || '') : ''; }catch(e){} return post({op: 'cm_send', code: me(), key: key(), sync: sync(), name: nm, show: show, ep: ep, text: text, t: (o && o.t) || 0, sp: (o && o.sp) ? 1 : 0, img: (o && o.img) || ''}).then(function(j){ return j && j.comment ? j.comment : null; }); },
+          img: function(code, id){ return post({op: 'cm_img', code: code, id: id}).then(function(j){ return j && j.img ? j.img : ''; }); },
+          del: function(show, id){ return post({op: 'cm_del', code: me(), key: key(), sync: sync(), show: show, id: id}).then(function(j){ return !!(j && j.ok); }); }
+        });
+      })();
       core.play = P.play; core.closePlayer = P.close; core.playerActive = P.active;
       root.AVX = core;
     }catch(e){}

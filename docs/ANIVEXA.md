@@ -221,6 +221,7 @@ see it: the app asks the sync worker for the comments of the friend codes in you
 
 - A comment can carry a time in the episode (typed, or the "Now" button), a spoiler mark (blurred for
   readers until they tap it) and one picture (shrunk on the device to a JPEG of 1280px at most).
+  Tapping a time tag takes the video there: a `seek` command on Animepapa, a reload at that time elsewhere.
 - Worker ops: `cm_send`, `cm_list`, `cm_del`, `cm_img` in `cloud/sync-worker.js`. One key per person
   per show (`cm:<friend code>:<show>`), pictures beside it (`cmi:<friend code>:<comment id>`), kept a
   year, 300 comments per show per person, 500 characters each.

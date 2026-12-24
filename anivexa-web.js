@@ -405,7 +405,7 @@
     '.avx-cmo .avx-cmsend{margin-left:auto;padding:0 16px;font-weight:700;font-size:14px;background:var(--a,#fff);border-color:var(--a,#fff);color:var(--bg,#000)}.avx-cmo .avx-cmsend[disabled]{opacity:.45}',
     '.avx-cmpv{position:relative;display:inline-block;margin:8px 0 0}.avx-cmpv img{display:block;max-width:140px;max-height:100px;border-radius:10px}.avx-cmpv button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:15px;line-height:1;cursor:pointer}',
     '.avx-cmi{padding:10px 0;border-top:1px solid var(--bn,rgba(255,255,255,.09))}.avx-cmi header{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--t2,#999)}.avx-cmi header b{font-size:13.5px;color:var(--t1,#fff);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '.avx-cmi header i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--a,#fff)}.avx-cmi header button{margin-left:auto;background:none;border:0;color:var(--t2,#999);font:inherit;font-size:12px;padding:6px 4px;cursor:pointer}.avx-cmi header button:hover{color:var(--t1,#fff)}',
+    '.avx-cmi header .avx-cmat{background:none;border:0;padding:6px 2px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums;color:var(--a,#fff);text-decoration:underline;cursor:pointer}.avx-cmi header [data-a="cmdel"]{margin-left:auto;background:none;border:0;color:var(--t2,#999);font:inherit;font-size:12px;padding:6px 4px;cursor:pointer}.avx-cmi header [data-a="cmdel"]:hover{color:var(--t1,#fff)}',
     '.avx-cmb{position:relative;margin-top:3px}.avx-cmb p{margin:0;font-size:14.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.avx-cmb img{display:block;max-width:100%;max-height:280px;border-radius:10px;margin-top:6px;background:var(--bg3,rgba(255,255,255,.07))}.avx-cmb .ph{width:160px;height:100px;border-radius:10px;margin-top:6px;background:var(--bg3,rgba(255,255,255,.07))}',
     // A spoiler is blurred until its reader asks for it.
     '.avx-cmb.sp>*:not(.avx-cmr){filter:blur(9px);user-select:none;-webkit-user-select:none;pointer-events:none}.avx-cmb.sp{min-height:40px;overflow:hidden;border-radius:10px}',
@@ -714,7 +714,7 @@
       var shown = S.cmShown || (S.cmShown = {});
       list.innerHTML = !(S.cm && S.cm.list) ? '<p class="avx-cme">Loading\u2026</p>' : here.length ? here.slice().reverse().map(function(m){
         var mine = m.code === me, sp = m.sp && !mine && !shown[m.id];
-        return '<div class="avx-cmi" role="listitem"><header><b>' + esc(mine ? 'You' : (E.comments.name(m) || 'Friend')) + '</b>' + (m.t >= 1 ? '<i>at ' + fmt(m.t) + '</i>' : '') + '<span>' + esc(ago(m.at)) + (m.sp ? ' \u00b7 spoiler' : '') + '</span>' + (mine ? '<button data-a="cmdel" data-v="' + esc(m.id) + '" aria-label="Delete your comment">Delete</button>' : '') + '</header>' +
+        return '<div class="avx-cmi" role="listitem"><header><b>' + esc(mine ? 'You' : (E.comments.name(m) || 'Friend')) + '</b>' + (m.t >= 1 ? '<button class="avx-cmat" data-a="cmat" data-v="' + Math.floor(m.t) + '" aria-label="Jump to ' + fmt(m.t) + '">at ' + fmt(m.t) + '</button>' : '') + '<span>' + esc(ago(m.at)) + (m.sp ? ' \u00b7 spoiler' : '') + '</span>' + (mine ? '<button data-a="cmdel" data-v="' + esc(m.id) + '" aria-label="Delete your comment">Delete</button>' : '') + '</header>' +
           '<div class="avx-cmb' + (sp ? ' sp' : '') + '">' + (m.text ? '<p>' + esc(m.text) + '</p>' : '') + (m.img ? '<div class="ph" data-img="' + esc(m.code) + ':' + esc(m.id) + '"></div>' : '') + '<button class="avx-cmr" data-a="cmrev" data-v="' + esc(m.id) + '">Spoiler \u00b7 tap to show</button></div></div>';
       }).join('') : '<p class="avx-cme">' + (S.cm.err ? 'Comments could not be loaded just now.' : 'No comments on this episode yet.') + '</p>';
       // Pictures arrive separately, one request each, and are remembered for the sitting.
@@ -742,6 +742,17 @@
       };
       im.onerror = function(){ win.URL.revokeObjectURL(url); if(S === st) note('That picture could not be read.', 5000); };
       im.src = url;
+    }
+    // A time tag on a comment: take the video there. The player is the provider's, so it is asked in the way that
+    // provider documents: Animepapa takes a seek command; the others are reopened starting at that time.
+    function jumpTo(t){
+      if(!S || !S.src || !(t >= 1) || S.moving) return;
+      if(S.vid){ S.vid.currentTime = t; return; }
+      if(S.src.hello === 'animepapa' && S.provLast && S.prov){
+        try{ S.prov.contentWindow.postMessage({ns: 'animepapa.player', v: 1, type: 'command', id: 'wl-s', command: 'seek', args: {seconds: t}}, new URL(S.src.url).origin); note('Jumping to ' + fmt(t) + '.', 3000); return; }catch(e){}
+      }
+      if(S.src.startParam || S.src.resume){ var pinned = S.pinned; attach(S.src, t); S.pinned = pinned; chrome(); note('Jumping to ' + fmt(t) + '.', 3000); return; }
+      note(S.src.name + ' cannot be moved from here. Go to ' + fmt(t) + ' in its player.', 6000);
     }
     function cmSend(){
       var cm = q('.avx-cm'); if(!cm || !cmOn()) return; var ta = cm.querySelector('textarea'), btn = cm.querySelector('[data-a="cmsend"]'), text = String(ta.value || '').replace(/\s+/g, ' ').trim(); if((!text && !S.cmImg) || btn.disabled) return;
@@ -1123,6 +1134,7 @@
         if(b.dataset.a === 'cmsp'){ S.cmSp = !S.cmSp; b.setAttribute('aria-pressed', S.cmSp ? 'true' : 'false'); return; }
         if(b.dataset.a === 'cmpic'){ var fi = q('.avx-cm input[type=file]'); if(fi) fi.click(); return; }
         if(b.dataset.a === 'cmunpic'){ S.cmImg = ''; renderCm(q('.avx-eps')); return; }
+        if(b.dataset.a === 'cmat'){ jumpTo(Number(b.dataset.v)); return; }
         if(b.dataset.a === 'cmrev'){ (S.cmShown || (S.cmShown = {}))[b.dataset.v] = 1; b.parentNode.classList.remove('sp'); return; }
         if(b.dataset.a === 'cmsend'){ cmSend(); return; }
         if(b.dataset.a === 'cmdel'){ cmDel(b.dataset.v); return; }

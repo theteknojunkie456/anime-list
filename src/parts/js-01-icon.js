@@ -1041,6 +1041,12 @@ function renderAdmin(){
       <div id="messList"><p class="ai-desc">Loading members…</p></div>
     </details>
 
+    <details class="src-fold" ontoggle="if(this.open)loadFunTargets()">
+      <summary>${icon('sparkles')} Fun</summary>
+      <p class="ai-desc" style="margin-top:8px">Whatever one person presses opens a show and episode you pick. It ends on its own after the time you set or a number of presses, and Stop ends it at once.</p>
+      <div id="funList"><p class="ai-desc">Open to load…</p></div>
+    </details>
+
     <details class="src-fold" ontoggle="if(this.open)loadUpdates()">
       <summary>${icon('clock')} Updates <span class="src-tag" id="updCount"></span></summary>
       <p class="ai-desc" style="margin-top:8px">Every change since day one.</p>

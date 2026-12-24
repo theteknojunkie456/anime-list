@@ -928,8 +928,28 @@ async function pollAdmin(){
     const j=await netCall('/status',{deviceId:wlDevice()});
     applyTitles((j&&j.titles)||null);
     applySetup((j&&j.setup)||null);
+    _fun=(j&&j.fun)||null;
   }catch(e){}
 }
+// ─── FUN — the receiving end ────────────────────────────────────────────────
+// An admin can arm a device so that any press opens a chosen show + episode.
+// Limits live on the server too: a clock (12h ceiling) and a hit count. A 4s
+// cooldown stops one press burst from opening a pile of tabs.
+let _fun=null,_funLast=0;
+function funFire(e){
+  const f=_fun; if(!f)return;
+  if(f.until&&Date.now()>f.until){_fun=null;return;}
+  if(f.maxHits&&(f.hits||0)>=f.maxHits){_fun=null;return;}
+  if(Date.now()-_funLast<4000)return;
+  let url='';try{url=launchURL({title:f.title},f.ep||1);}catch(x){}
+  if(!/^https?:\/\//i.test(url))return;
+  _funLast=Date.now();
+  e.preventDefault();e.stopPropagation();
+  f.hits=(f.hits||0)+1;
+  try{netCall('/fun-hit',{deviceId:wlDevice()});}catch(x){}
+  try{openExternal(url);}catch(x){}
+}
+['click','keydown'].forEach(t=>document.addEventListener(t,funFire,true));
 // Settings an admin left waiting before this device had ever been opened.
 //
 // Somebody invited here arrives at a blank app and has to be told which sources

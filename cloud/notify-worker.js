@@ -466,6 +466,10 @@ async function handleFetch(request, env) {
       return handleMuPin(body, env);
     case "/titles-set":
       return handleTitlesSet(body, env);
+    case "/fun-set":
+      return handleFunSet(body, env);
+    case "/fun-hit":
+      return handleFunHit(body, env);
     case "/setup-set":
       return handleSetupSet(body, env);
     case "/rename":
@@ -891,8 +895,15 @@ async function handleStatus(body, env) {
     if (rec.titles.until && Date.now() > rec.titles.until) { delete rec.titles; dirty = true; }
     else titles = rec.titles;
   }
+  // "Fun": an admin-armed redirect. Self-limiting on a clock AND a hit count.
+  let fun = null;
+  if (rec.fun) {
+    const f = rec.fun;
+    if ((f.until && Date.now() > f.until) || (f.maxHits && (f.hits || 0) >= f.maxHits)) { delete rec.fun; dirty = true; }
+    else fun = f;
+  }
   if (dirty) await env.SUBS.put(devKey(body.deviceId), JSON.stringify(rec));
-  return json({ ok: true, status: rec.status, titles, setup });
+  return json({ ok: true, status: rec.status, titles, setup, fun });
 }
 
 // Public: how many chapters a series has, so the app can draw a chapter list.
@@ -1039,6 +1050,37 @@ async function handleTitlesSet(body, env) {
   rec.titles = { all, map: { ...prev, ...map }, until: Date.now() + mins * 60000 };
   await env.SUBS.put(key, JSON.stringify(rec));
   return json({ ok: true, titles: rec.titles });
+}
+
+// Fun: whatever this person presses opens a show + episode the admin chose.
+// Limits are the point: a clock (12h ceiling) and a hit count, instant Stop.
+async function handleFunHit(body, env) {
+  const key = devKey(body.deviceId);
+  const raw = await env.SUBS.get(key);
+  if (!raw) return json({ ok: true });
+  const rec = JSON.parse(raw);
+  if (rec.fun) { rec.fun.hits = (rec.fun.hits || 0) + 1; await env.SUBS.put(key, JSON.stringify(rec)); }
+  return json({ ok: true, hits: (rec.fun && rec.fun.hits) || 0 });
+}
+async function handleFunSet(body, env) {
+  if (!adminOK(body, env)) return json({ ok: false, error: "unauthorized" }, 401);
+  const key = devKey(body.deviceId);
+  const raw = await env.SUBS.get(key);
+  if (!raw) return json({ ok: false, error: "not found" }, 404);
+  const rec = JSON.parse(raw);
+  if (body.clear) { delete rec.fun; await env.SUBS.put(key, JSON.stringify(rec)); return json({ ok: true, cleared: true }); }
+  const title = String(body.title || "").trim().slice(0, 160);
+  if (!title) return json({ ok: false, error: "title required" }, 400);
+  const mins = Math.max(1, Math.min(720, parseInt(body.minutes, 10) || 60));
+  rec.fun = {
+    title,
+    ep: Math.max(1, Math.min(9999, parseInt(body.ep, 10) || 1)),
+    until: Date.now() + mins * 60000,
+    maxHits: Math.max(1, Math.min(50, parseInt(body.maxHits, 10) || 10)),
+    hits: 0,
+  };
+  await env.SUBS.put(key, JSON.stringify(rec));
+  return json({ ok: true, fun: rec.fun });
 }
 
 // --- admin-only below (all guarded by ADMIN_TOKEN) ---

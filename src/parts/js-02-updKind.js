@@ -302,6 +302,49 @@ async function loadRenameTargets(){
     </div>`;
   }).join('');
 }
+async function loadFunTargets(){
+  const box=document.getElementById('funList'); if(!box)return;
+  let r;try{r=await adminCall('/members');}catch{box.innerHTML='<p class="ai-desc">Couldn’t reach the network.</p>';return;}
+  const devs=((r&&r.devices)||[]).filter(d=>d.status==='approved').sort((a,b)=>(b.lastSeen||0)-(a.lastSeen||0));
+  if(!devs.length){box.innerHTML='<p class="ai-desc">No approved members yet.</p>';return;}
+  box.innerHTML=devs.map(d=>{
+    const plain=d.alias||d.name||'(unnamed)';
+    const f=d.fun;
+    return `<div class="src-opt" style="display:flex;align-items:center;gap:8px">
+      <div style="flex:1;min-width:0"><div class="src-name">${presDot(d)}${escH(plain)} ${f?`<span class="src-tag">${escH(f.title)} · ep ${f.ep}</span>`:''}</div>
+      <div class="src-sub">${f?`until ${new Date(f.until).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} · ${f.hits||0}/${f.maxHits} used`:presText(d)}</div></div>
+      ${f?`<button class="src-chip on" onclick="funStop('${escH(d.id)}')">Stop</button>`:''}
+      <button class="src-chip" onclick="funOpen('${escH(d.id)}','${escH(plain).replace(/'/g,'&#39;')}')">Set</button>
+    </div>`;
+  }).join('');
+}
+function funOpen(id,name){
+  const box=document.getElementById('funList'); if(!box)return;
+  const old=document.getElementById('funArmBox'); if(old)old.remove();
+  box.insertAdjacentHTML('afterbegin',`<div class="call-fallback" id="funArmBox">
+    <span><b>${escH(name)}</b> — what should every press open?</span>
+    <input class="ai-prompt-in" id="funTitle" placeholder="show title (e.g. Classroom of the Elite Season 2)" style="flex:1 0 100%">
+    <input class="ai-prompt-in" id="funEp" inputmode="numeric" placeholder="episode" style="flex:1 0 100%">
+    <div class="src-picks" style="flex:1 0 100%">
+      <button class="src-chip on" onclick="funSend('${escH(id)}',60)">1 hour</button>
+      <button class="src-chip on" onclick="funSend('${escH(id)}',720)">All day</button>
+      <button class="src-chip" onclick="document.getElementById('funArmBox').remove()">Cancel</button>
+    </div>
+  </div>`);
+}
+async function funSend(id,minutes){
+  const title=((document.getElementById('funTitle')||{}).value||'').trim();
+  const ep=parseInt((document.getElementById('funEp')||{}).value,10)||1;
+  if(!title){toast('Type the show title');return;}
+  try{const r=await adminCall('/fun-set',{deviceId:id,title,ep,minutes,maxHits:10});if(r&&r.error){toast(r.error);return;}}
+  catch{toast('Couldn’t set that');return;}
+  toast(`Set — every press opens ${title} ep ${ep}`);
+  loadFunTargets();
+}
+async function funStop(id){
+  try{await adminCall('/fun-set',{deviceId:id,clear:true});}catch{toast('Couldn’t stop it');return;}
+  toast('Stopped');loadFunTargets();
+}
 function renameOpen(id,name){
   // Their titles can be renamed one at a time, so the show picker comes from
   // YOUR list — the shows you can actually name.

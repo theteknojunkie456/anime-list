@@ -57,4 +57,16 @@ assert.equal((await call(env, { ...mine, img:'PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+' })).
 assert.equal((await call(env, { ...mine, img:'/9j/' + 'A'.repeat(500000) })).status, 400); ok('an oversized picture is refused');
 await call(env, { op:'cm_del', code:ME, key:K, show:'16498', id:pic.comment.id });
 assert.equal((await call(env, { op:'cm_img', code:ME, id:pic.comment.id })).status, 404); ok('deleting the comment deletes its picture');
+
+// With the Durable Object bound (as deployed), comments never spend a KV write.
+{
+  const e2 = mkEnv(), boxes = new Map(); let kvWrites = 0;
+  const put = e2.LISTS.put; e2.LISTS.put = async (k, v) => { kvWrites++; return put(k, v); };
+  e2.LISTBOX = { idFromName: n => n, get: n => ({ fetch: async (u, o) => { const p = new URL(u).pathname; if (p === '/put') boxes.set(n, o.body); else if (p === '/drop') boxes.delete(n); return new Response(p === '/get' ? (boxes.get(n) || '') : 'ok'); } }) };
+  const c = await call(e2, { ...mine, img: JPG });
+  assert.equal(c.ok, true); assert.equal((await call(e2, { op:'cm_list', show:'16498', codes:[ME] })).comments.length, 1);
+  assert.equal(kvWrites, 0); ok('with Durable Objects bound, a comment and its picture use no KV writes');
+  await call(e2, { op:'cm_del', code:ME, key:K, show:'16498', id:c.comment.id });
+  assert.equal((await call(e2, { op:'cm_img', code:ME, id:c.comment.id })).status, 404); assert.equal((await call(e2, { op:'cm_list', show:'16498', codes:[ME] })).comments.length, 0); ok('...and deleting removes both there');
+}
 console.log(`\n${pass} passed`);

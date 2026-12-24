@@ -223,8 +223,9 @@ see it: the app asks the sync worker for the comments of the friend codes in you
   readers until they tap it) and one picture (shrunk on the device to a JPEG of 1280px at most).
   Tapping a time tag takes the video there: a `seek` command on Animepapa, a reload at that time elsewhere.
 - Worker ops: `cm_send`, `cm_list`, `cm_del`, `cm_img` in `cloud/sync-worker.js`. One key per person
-  per show (`cm:<friend code>:<show>`), pictures beside it (`cmi:<friend code>:<comment id>`), kept a
-  year, 300 comments per show per person, 500 characters each.
+  per show (`cm:<friend code>:<show>`), pictures beside it (`cmi:<friend code>:<comment id>`), 300
+  comments per show per person, 500 characters each. Stored in the `LISTBOX` Durable Objects rather than
+  KV (the free plan allows about 100,000 writes a day there against 1,000), and kept until deleted.
 - A friend code is shared on purpose, so it is not enough to write. The first comment registers a
   write key made on that device (`avx_cmkey`; only its hash is stored). The private sync code also
   proves ownership, which is how a second device of the same person can comment.

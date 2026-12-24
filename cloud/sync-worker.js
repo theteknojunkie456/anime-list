@@ -319,6 +319,7 @@ export default {
       return json({ ok: true, reports: out }, 200, cors);
     }
 
+    // Comments live in the per-key Durable Objects, not KV: the free plan allows far more writes there.
     // ── COMMENTS ON AN EPISODE, BETWEEN FRIENDS ─────────────────────────────
     //
     // Same shape as the party notice: each person writes ONE key of their own per
@@ -335,14 +336,14 @@ export default {
     if (op === 'cm_img') {
       const code = String(body.code || ''), id = String(body.id || '');
       if (!/^[A-Za-z0-9]{10,64}$/.test(code) || !/^[a-z0-9]{6,24}$/.test(id)) return json({ error: 'bad' }, 400, cors);
-      const v = await env.LISTS.get('cmi:' + code + ':' + id);
+      const v = await listRead(env, 'cmi:' + code + ':' + id);
       return v ? json({ ok: true, img: 'data:image/jpeg;base64,' + v }, 200, cors) : json({ error: 'gone' }, 404, cors);
     }
     if (op === 'cm_send' || op === 'cm_del' || op === 'cm_list') {
       const okCode = c => /^[A-Za-z0-9]{10,64}$/.test(c);
       const show = String(body.show || '');
       if (!/^(\d{1,9}|imdb:tt\d{5,10}|tvm:\d{1,9})$/.test(show)) return json({ error: 'bad show' }, 400, cors);
-      const readBox = async c => { try { const v = await env.LISTS.get('cm:' + c + ':' + show); const j = v ? JSON.parse(v) : null; return (j && Array.isArray(j.list)) ? j : null; } catch { return null; } };
+      const readBox = async c => { try { const v = await listRead(env, 'cm:' + c + ':' + show); const j = v ? JSON.parse(v) : null; return (j && Array.isArray(j.list)) ? j : null; } catch { return null; } };
 
       if (op === 'cm_list') {
         const codes = [...new Set((Array.isArray(body.codes) ? body.codes : []).map(c => String(c || '')).filter(okCode))].slice(0, 40);
@@ -360,18 +361,18 @@ export default {
       const key = String(body.key || '');
       const hash = async v => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(b => b.toString(16).padStart(2, '0')).join('');
       let owner = false, fresh = false;
-      const have = await env.LISTS.get('cmk:' + code);
+      const have = await listRead(env, 'cmk:' + code);
       if (/^[A-Za-z0-9]{20,64}$/.test(key)) { const h = await hash(key); if (!have) fresh = h; else owner = have === h; }
       if (!owner && !fresh) owner = await ownsMailbox(code, body.sync);
       if (!owner && !fresh) return json({ error: 'not yours' }, 403, cors);
 
       const box = (await readBox(code)) || { name: '', list: [] };
-      const boxKey = 'cm:' + code + ':' + show, YEAR = { expirationTtl: 60 * 60 * 24 * 365 };
+      const boxKey = 'cm:' + code + ':' + show;
       if (op === 'cm_del') {
         const id = String(body.id || '');
         const left = box.list.filter(m => m.id !== id);
-        if (box.list.some(m => m.id === id && m.img)) { try { await env.LISTS.delete('cmi:' + code + ':' + id); } catch {} }
-        if (left.length !== box.list.length) { if (left.length) await env.LISTS.put(boxKey, JSON.stringify({ name: box.name, list: left }), YEAR); else await env.LISTS.delete(boxKey); }
+        if (box.list.some(m => m.id === id && m.img)) { try { await listDrop(env, 'cmi:' + code + ':' + id); } catch {} }
+        if (left.length !== box.list.length) { if (left.length) await listWrite(env, boxKey, JSON.stringify({ name: box.name, list: left })); else await listDrop(env, boxKey); }
         return json({ ok: true }, 200, cors);
       }
       // Text only: control characters go, runs of blank space collapse, 500 characters at most.
@@ -395,10 +396,10 @@ export default {
       if (img) m.img = 1;
       box.name = String(body.name || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
       box.list.push(m);
-      if (box.list.length > 300) { for (const d of box.list.slice(0, box.list.length - 300)) if (d.img) { try { await env.LISTS.delete('cmi:' + code + ':' + d.id); } catch {} } box.list = box.list.slice(box.list.length - 300); }
-      if (img) await env.LISTS.put('cmi:' + code + ':' + m.id, img, YEAR);
-      if (fresh) await env.LISTS.put('cmk:' + code, fresh);
-      await env.LISTS.put(boxKey, JSON.stringify(box), YEAR);
+      if (box.list.length > 300) { for (const d of box.list.slice(0, box.list.length - 300)) if (d.img) { try { await listDrop(env, 'cmi:' + code + ':' + d.id); } catch {} } box.list = box.list.slice(box.list.length - 300); }
+      if (img) await listWrite(env, 'cmi:' + code + ':' + m.id, img);
+      if (fresh) await listWrite(env, 'cmk:' + code, fresh);
+      await listWrite(env, boxKey, JSON.stringify(box));
       return json({ ok: true, comment: { id: m.id, code, name: box.name, ep: m.ep, text: m.text, at: m.at, t: m.t, sp: m.sp ? 1 : 0, img: m.img ? 1 : 0 } }, 200, cors);
     }
 

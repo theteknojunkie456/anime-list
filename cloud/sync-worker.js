@@ -403,6 +403,20 @@ export default {
       return json({ ok: true, comment: { id: m.id, code, name: box.name, ep: m.ep, text: m.text, at: m.at, t: m.t, sp: m.sp ? 1 : 0, img: m.img ? 1 : 0 } }, 200, cors);
     }
 
+    // ── PASSKEY SIGN-IN ─────────────────────────────────────────────────────
+    // A device's cloud key, encrypted on that device, filed under an id that only
+    // someone holding the passkey can derive. Nothing here can be read without it.
+    if (op === 'pk_put' || op === 'pk_get' || op === 'pk_del') {
+      const id = String(body.id || '');
+      if (!/^[a-f0-9]{64}$/.test(id)) return json({ error: 'bad id' }, 400, cors);
+      if (op === 'pk_del') { await listDrop(env, 'pk:' + id); return json({ ok: true }, 200, cors); }
+      if (op === 'pk_get') { const v = await listRead(env, 'pk:' + id); return v ? json({ ok: true, blob: v }, 200, cors) : json({ error: 'none' }, 404, cors); }
+      const blob = String(body.blob || '');
+      if (!/^[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{20,200}={0,2}$/.test(blob)) return json({ error: 'bad blob' }, 400, cors);
+      await listWrite(env, 'pk:' + id, blob);
+      return json({ ok: true }, 200, cors);
+    }
+
     // ── ERASING A BACKUP ────────────────────────────────────────────────────
     //
     // Turning backup off only ever dropped the key from the device. The copy in

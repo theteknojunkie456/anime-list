@@ -653,6 +653,7 @@ function joinTrailer(on){
 function showJoinGate(st){
   const el=document.getElementById('joinScreen');if(!el)return;
   try{joinTrailer(st==='pending');}catch(e){}
+  try{const pl=document.getElementById('joinPasskey');if(pl)pl.style.display=pkSyncPossible()?'':'none';}catch(e){}
   const t=document.getElementById('joinTitle'),s=document.getElementById('joinSub'),b=document.getElementById('joinBtn'),r=document.getElementById('joinRetry'),ic=document.getElementById('joinIco');
   const f=document.getElementById('joinFields'),setIco=n=>{if(ic)ic.innerHTML=icon(n);};
   // THE FIRST THING ANYBODY SEES. It stays invite-only -- that is the app's, not

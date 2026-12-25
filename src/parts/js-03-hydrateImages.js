@@ -943,6 +943,116 @@ async function passkeySecret(credId){
   if(!first)throw new Error('no-prf');
   return _b64(first);
 }
+// ─── SIGN IN ON ANOTHER DEVICE (passkey) ────────────────────────────────────
+// The list already follows whoever holds the cloud key; the trouble is getting
+// the key onto a new device. A passkey does that: it syncs through iCloud
+// Keychain or Google Password Manager, and its PRF output is the same secret on
+// every device that has it. From that secret come a lookup id and an encryption
+// key; the worker holds only the cloud key, encrypted, under that id.
+// Web only. The iOS app keeps its own identity in the Keychain.
+const PKS_SALT=new TextEncoder().encode('watchlist-signin-v1');
+const PKS_USER=new TextEncoder().encode('watchlist-signin');
+const PKS_STORE='sync_pk';   // a sync_ key, so it is never itself synced
+function pkSyncPossible(){return !(typeof IS_NATIVE!=='undefined'&&IS_NATIVE)&&passkeyAPI()&&!!(window.crypto&&crypto.subtle)&&!!SYNC_URL;}
+function pkSyncMine(){try{return JSON.parse(localStorage.getItem(PKS_STORE)||'null');}catch(e){return null;}}
+async function pksHash(label,secret){
+  const l=new TextEncoder().encode(label), all=new Uint8Array(l.length+secret.length);
+  all.set(l); all.set(secret,l.length);
+  return new Uint8Array(await crypto.subtle.digest('SHA-256',all));
+}
+async function pksDerive(secret){
+  const s=new Uint8Array(secret);
+  const id=[...await pksHash('wl-signin-id',s)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  return {id,k:_b64(await pksHash('wl-signin-key',s))};
+}
+async function pksKey(k){return crypto.subtle.importKey('raw',_unb64(k),'AES-GCM',false,['encrypt','decrypt']);}
+async function pksSeal(k,code){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await pksKey(k),new TextEncoder().encode(code));
+  return _b64(iv)+'.'+_b64(new Uint8Array(ct));
+}
+async function pksOpen(k,blob){
+  const [iv,ct]=String(blob).split('.');
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:_unb64(iv)},await pksKey(k),_unb64(ct));
+  return new TextDecoder().decode(pt);
+}
+async function pksPost(body){
+  const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j=null; try{j=await r.json();}catch(e){}
+  return {status:r.status,j};
+}
+function pksPrfOf(cred){const r=cred&&cred.getClientExtensionResults&&cred.getClientExtensionResults();return r&&r.prf&&r.prf.results&&r.prf.results.first;}
+// No allowCredentials when signing in: a new device has nothing to name, and the
+// phone offers whichever WatchList passkey it holds (or another phone's, by QR).
+async function pksAsk(credId){
+  const pk={challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,userVerification:'required',
+    extensions:{prf:{eval:{first:PKS_SALT}}},timeout:120000};
+  if(credId)pk.allowCredentials=[{type:'public-key',id:credId}];
+  const a=await navigator.credentials.get({publicKey:pk});
+  if(!a)throw new Error('cancelled');
+  const first=pksPrfOf(a); if(!first)throw new Error('no-prf');
+  return first;
+}
+function pksWhy(e){
+  const m=String((e&&(e.name+' '+e.message))||'');
+  if(/no-prf/.test(m))return 'This phone or browser is too old for passkey sign-in. Use your cloud key instead';
+  if(/NotAllowed|Abort|cancelled/i.test(m))return 'Cancelled';
+  return 'That did not work. Use your cloud key instead';
+}
+async function pkSyncSetUp(){
+  const code=syncCode();
+  if(!pkSyncPossible()||!code){toast('Turn on cloud backup first');return;}
+  try{
+    const cred=await navigator.credentials.create({publicKey:{
+      challenge:crypto.getRandomValues(new Uint8Array(32)),
+      rp:{name:'WatchList',id:location.hostname},
+      user:{id:PKS_USER,name:'WatchList sign-in',displayName:'WatchList sign-in'},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{residentKey:'required',userVerification:'required'},
+      extensions:{prf:{eval:{first:PKS_SALT}}},timeout:120000,
+    }});
+    if(!cred)throw new Error('cancelled');
+    const secret=pksPrfOf(cred)||await pksAsk(cred.rawId);   // not every browser answers PRF while creating
+    const {id,k}=await pksDerive(secret);
+    const res=await pksPost({op:'pk_put',id,blob:await pksSeal(k,code)});
+    if(!res.j||!res.j.ok){toast('Could not reach the cloud. Try again');return;}
+    localStorage.setItem(PKS_STORE,JSON.stringify({id,k,code}));
+    toast('Done. On another device, tap Sign in with passkey');
+    renderSyncUI();
+  }catch(e){toast(pksWhy(e));}
+}
+// The cloud key can change (a merge, a restore). Keep the passkey pointing at the current one.
+async function pkSyncRefresh(){
+  try{
+    const m=pkSyncMine(), code=syncCode();
+    if(!pkSyncPossible()||!m||!m.id||!m.k||!code||m.code===code)return;
+    const res=await pksPost({op:'pk_put',id:m.id,blob:await pksSeal(m.k,code)});
+    if(res.j&&res.j.ok)localStorage.setItem(PKS_STORE,JSON.stringify({id:m.id,k:m.k,code}));
+  }catch(e){}
+}
+async function pkSyncForget(){
+  const m=pkSyncMine(); if(!m)return;
+  try{localStorage.removeItem(PKS_STORE);}catch(e){}
+  try{await pksPost({op:'pk_del',id:m.id});}catch(e){}
+}
+async function pkSignIn(){
+  if(!pkSyncPossible())return;
+  if(appLocked){toast('Unlock the list first');return;}
+  const gate=document.getElementById('joinScreen'), atGate=!!(gate&&gate.classList.contains('on'));
+  const say=t=>{const er=atGate&&document.getElementById('joinErr'); if(er)er.textContent=t; else toast(t);};
+  try{
+    const {id,k}=await pksDerive(await pksAsk());
+    const res=await pksPost({op:'pk_get',id});
+    if(res.status===404){say('No list is saved under that passkey. Pick "WatchList sign-in", or set it up on a device that has your list');return;}
+    if(!res.j||!res.j.blob){say('Could not reach the cloud. Try again');return;}
+    const code=await pksOpen(k,res.j.blob);
+    if(!/^[A-Z0-9]{10,64}$/.test(code)){say('That did not work. Use your cloud key instead');return;}
+    localStorage.setItem(PKS_STORE,JSON.stringify({id,k,code}));
+    if(atGate){const i=document.getElementById('joinSyncIn'); if(i)i.value=code; await keyUnlock(); return;}
+    if(code===syncCode()){toast('This device already has that list');renderSyncUI();return;}
+    await joinListByCode(code,false);      // merges, so nothing already here is lost
+  }catch(e){say(pksWhy(e));}
+}
 async function enableFaceID(){
   if(!cryptoKey||!envWraps){toast('Set a password first');return;}
   try{

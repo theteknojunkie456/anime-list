@@ -595,6 +595,10 @@ async function pairJoin(){
   }
   const code=String(r.code||'');
   if(!/^[A-Z0-9]{10,64}$/.test(code)){toast('The cloud sent back something odd. Nothing changed');return;}
+  await joinListByCode(code,rep);
+}
+// The same whether the code arrived by eight characters or by passkey.
+async function joinListByCode(code,rep){
   if(code===syncCode()){toast('Already on that key');renderSyncUI();return;}
   // Read the key we are joining BEFORE adopting it, so a locked or unreadable
   // list is refused while this device still has its own.
@@ -876,6 +880,7 @@ async function syncForget(){
   if(appLocked){toast('Unlock the list first');return;}
   const GENERIC="The copy stored in the cloud under this code — list, settings and friends — is deleted for good. This device keeps the titles it has; it just stops backing them up. Any OTHER device still using this code keeps its own copy until it next backs up.";
   const doErase=async()=>{
+    try{pkSyncForget();}catch(e){}
     try{clearTimeout(pushT);}catch(e){}
     _pushPending=false;_pushSince=0;_pushAgain=false;
     let r=null;
@@ -1054,6 +1059,10 @@ function renderSyncUI(){
         <button class="imp-all" onclick="copySyncCode()">${icon('clipboard')} Copy</button>
       </div>
       <p class="ai-desc" style="font-size:calc(12px*var(--tx,1));margin-top:8px">Save this somewhere safe. It is the only way back to your list and it cannot be recovered for you. Anyone with it can read your list and settings. This is not your <b>recovery key</b>.</p>
+      ${pkSyncPossible()?`<div class="dt-label" style="margin-top:16px">${icon('lock')} Sign in without the key</div>
+      <p class="ai-desc" style="font-size:calc(12px*var(--tx,1));margin-top:4px">${pkSyncMine()?'Passkey sign-in is set up. On another device, tap <b>Sign in with passkey</b>.':'Set this up once on the device that has your list. Your other devices then sign in with Face ID, a fingerprint or the screen lock.'}</p>
+      <button class="parse-btn" id="pkSetBtn" style="margin:8px 0 0;width:100%" onclick="pkSyncSetUp()">${pkSyncMine()?'Set up again':'Set up passkey sign-in'}</button>
+      <button class="imp-all" id="pkInBtn" style="width:100%;margin-top:8px" onclick="pkSignIn()">Sign in with passkey</button>`:''}
       ${adminToken()?`<button class="sync-quiet" onclick="copySetupKey()">Copy setup key — both keys in one line, for your own devices. <b style="color:#ff6b6b">Never share it</b></button>`:''}
 
       <!-- Everything below is a rescue, not a routine. One place, not four. -->
@@ -1093,6 +1102,7 @@ function renderSyncUI(){
   }else{
     box.innerHTML=`<div class="dt-label">${icon('cloud')} Cloud backup · OFF</div>${meter}
       <p class="ai-desc">Keeps your list safe if you lose this device, and keeps your devices in step. Only someone with your secret code can open it.</p>
+      ${pkSyncPossible()?`<button class="parse-btn" id="pkInBtn" style="margin:0 0 8px" onclick="pkSignIn()">Sign in with passkey</button>`:''}
       <button class="parse-btn" style="margin-top:0" onclick="syncEnableNew()">Turn on cloud backup</button>
       <div style="display:flex;gap:8px;margin-top:8px;">
         <textarea class="ai-prompt-in urlin" rows="2" id="syncCodeIn" placeholder="…or paste a code to restore" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="formatCodeInput(this,20,4)" onkeydown="if(event.key==='Enter'){event.preventDefault();syncRestore();}"></textarea>

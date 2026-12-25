@@ -29,6 +29,7 @@ function syncCode(){try{return localStorage.getItem('sync_'+LSKEY)||'';}catch{re
 // \u2014 the panel offers it, and the offer is the whole point, because the
 // alternative is a copy nobody can reach and nobody knows about.
 function setSyncCode(c){
+  if(c)setTimeout(()=>{try{pkSyncRefresh();}catch(e){}},1500);
   try{
     const prev=localStorage.getItem('sync_'+LSKEY)||'';
     // Only a MOVE leaves something behind. Turning backup off keeps the key's

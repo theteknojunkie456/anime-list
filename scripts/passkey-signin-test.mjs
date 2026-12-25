@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {spawn} from 'node:child_process';
 import worker from '../cloud/sync-worker.js';
 const require=createRequire(new URL('../',import.meta.url));
-const {chromium}=require('playwright');
+let chromium;try{({chromium}=require('playwright'));}catch(e){console.log('  skipped: playwright is not installed');process.exit(0);}
 const root=new URL('../',import.meta.url).pathname;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let pass=0,fail=0;const t=(n,ok,x)=>{if(ok){pass++;console.log('ok   '+n);}else{fail++;console.log('FAIL '+n+(x===undefined?'':'  '+JSON.stringify(x)));}};

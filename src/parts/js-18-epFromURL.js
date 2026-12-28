@@ -970,7 +970,7 @@ function watchOpen(i){
 // All localStorage + the KV mailbox. Gated to the web build (mirrors party=app).
 const FRIEND_COLORS=['#ff6b6b','#4dabf7','#51cf66','#ffd43b','#cc5de8','#20c997','#ff922b','#f783ac','#748ffc','#a9e34b'];
 function friendColor(code){let h=2166136261;const s=String(code||'');for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return FRIEND_COLORS[(h>>>0)%FRIEND_COLORS.length];}
-function myFriendCode(){try{let c=localStorage.getItem('friend_code');if(!c||!/^[A-Za-z0-9]{10,64}$/.test(c)){c=(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/[^A-Za-z0-9]/g,'').slice(0,16);while(c.length<12)c+='7';localStorage.setItem('friend_code',c);try{_mintedNow.add('friend_code');}catch(e){}}return c;}catch{return '';}}
+function myFriendCode(){try{let c=localStorage.getItem('friend_code');if(!c||!/^[A-Za-z0-9]{10,64}$/.test(c)){c=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');localStorage.setItem('friend_code',c);try{_mintedNow.add('friend_code');}catch(e){}}return c;}catch{return '';}}
 function myFriendName(){try{return localStorage.getItem('friend_name')||localStorage.getItem('party_name')||'';}catch{return '';}}
 function setMyFriendName(n){try{localStorage.setItem('friend_name',String(n||'').slice(0,40));}catch{}}
 function friendsList(){try{const a=JSON.parse(localStorage.getItem('friends')||'[]');return Array.isArray(a)?a:[];}catch{return [];}}

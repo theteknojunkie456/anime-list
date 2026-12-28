@@ -297,8 +297,8 @@ async function loadRenameTargets(){
     return `<div class="src-opt" style="display:flex;align-items:center;gap:8px">
       <div style="flex:1;min-width:0"><div class="src-name">${nm} ${ren}</div>
       <div class="src-sub">${isOnline(d)?'online':(d.lastSeen?'last open '+relTime(d.lastSeen):'not seen yet')}${d.titles?` · until ${new Date(d.titles.until).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`:''}</div></div>
-      ${d.titles?`<button class="src-chip on" onclick="titlesClear('${escH(d.id)}')">Undo</button>`:''}
-      <button class="src-chip" onclick="renameOpen('${escH(d.id)}','${escH(plain).replace(/'/g,'&#39;')}')">Rename</button>
+      ${d.titles?`<button class="src-chip on" onclick="titlesClear('${jsq(d.id)}')">Undo</button>`:''}
+      <button class="src-chip" onclick="renameOpen('${jsq(d.id)}','${jsq(plain)}')">Rename</button>
     </div>`;
   }).join('');
 }
@@ -313,8 +313,8 @@ async function loadFunTargets(){
     return `<div class="src-opt" style="display:flex;align-items:center;gap:8px">
       <div style="flex:1;min-width:0"><div class="src-name">${presDot(d)}${escH(plain)} ${f?`<span class="src-tag">${escH(f.title)} · ep ${f.ep}</span>`:''}</div>
       <div class="src-sub">${f?`until ${new Date(f.until).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} · ${f.hits||0}/${f.maxHits} used`:presText(d)}</div></div>
-      ${f?`<button class="src-chip on" onclick="funStop('${escH(d.id)}')">Stop</button>`:''}
-      <button class="src-chip" onclick="funOpen('${escH(d.id)}','${escH(plain).replace(/'/g,'&#39;')}')">Set</button>
+      ${f?`<button class="src-chip on" onclick="funStop('${jsq(d.id)}')">Stop</button>`:''}
+      <button class="src-chip" onclick="funOpen('${jsq(d.id)}','${jsq(plain)}')">Set</button>
     </div>`;
   }).join('');
 }
@@ -646,6 +646,8 @@ function migrate(list){
   // once and permanently, rather than at each of the places a title is drawn.
   // Two passes, because some of these arrived double-encoded (&amp;#39;), and it
   // stays safe because every one of those surfaces still runs escH on the way out.
+  // ids land raw inside onclick strings, and a backup file can carry anything
+  mapped.forEach(a=>{a.id=safeId(a.id)||uid();});
   mapped.forEach(a=>{a.title=deEnt(a.title);a.genre=deEnt(a.genre);a.notes=deEnt(a.notes);});
   mapped.forEach(a=>{a.img=safeImg(a.img);a.banner=safeImg(a.banner);a.imgXL=safeImg(a.imgXL);a.bgImage=safeImg(a.bgImage);});
   return normalizeFinished(normalizeRatings(dedupeList(mapped).kept));   // no duplicates, no old rating scale, no "plan" that is actually finished

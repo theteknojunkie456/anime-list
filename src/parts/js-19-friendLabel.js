@@ -38,6 +38,13 @@ async function healFriendships(){
   try{localStorage.setItem(FR_ANNOUNCED,JSON.stringify(done.slice(-300)));}catch(e){}
 }
 setTimeout(()=>{try{healFriendships();}catch(e){}},4200);
+// An 'accept' from someone I never asked would add them without me doing anything,
+// and anyone can send one. It becomes a normal request, so one tap still heals a
+// one-sided friendship.
+function unaskedAccept(m,friends){
+  const c=m.from.code;
+  if(m.type==='accept'&&!friends.some(f=>f.code===c)&&!friendsOut().some(f=>f.code===c))m.type='request';
+}
 async function pullFriendReqs(){
   // Was disabled on the official app while the Friends UI stayed visible, so the
   // app could send a request and never receive the acceptance — the friendship
@@ -53,6 +60,7 @@ async function pullFriendReqs(){
       m.from.code=safeCode(m.from.code); m.id=safeId(m.id); if(!m.from.code)continue;
       refreshFriendName(m.from.code,m.from.name,m.at);   // keep friend names current (newest wins)
       if(handled.includes(m.id))continue;
+      unaskedAccept(m,friends);
       if(m.type==='accept'){
         if(!friends.some(f=>f.code===m.from.code)){friends.push(newFriendObj(m.from.code,m.from.name,m.at));changed=true;}
         saveFriendsOut(friendsOut().filter(f=>f.code!==m.from.code));
@@ -105,6 +113,7 @@ function mergeFriendMsg(m){
   refreshFriendName(m.from.code,m.from.name,m.at);
   if(frHandled().includes(m.id))return;
   let friends=friendsList();
+  unaskedAccept(m,friends);
   if(m.type==='accept'){
     if(!friends.some(f=>f.code===m.from.code)){friends.push(newFriendObj(m.from.code,m.from.name,m.at));saveFriends(friends);}
     saveFriendsOut(friendsOut().filter(f=>f.code!==m.from.code));

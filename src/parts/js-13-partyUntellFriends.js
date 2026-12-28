@@ -15,7 +15,7 @@ function partyCreate(){
     try{const el=document.getElementById('ptName');if(el){el.focus();el.scrollIntoView({block:'center'});}}catch(e){}
     return;}
   setPartyName(n);
-  const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<6;i++)code+=CH[Math.floor(Math.random()*CH.length)];
+  const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<6;i++)code+=CH[crypto.getRandomValues(new Uint32Array(1))[0]%CH.length];
   partyConnect(code,true);
   try{localStorage.setItem('party_active',code);}catch{}
   renderParty();toast('Party created. Share the code');

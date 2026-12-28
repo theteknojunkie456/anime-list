@@ -204,7 +204,7 @@ const SENT_BYTES='sync_sent_bytes';
 // what is to hand and the ciphertext is what travels.
 function lastSentBytes(){try{const v=+localStorage.getItem(SENT_BYTES);return v>0?v:0;}catch(e){return 0;}}
 function syncPayloadSize(){const sent=lastSentBytes();if(sent)return sent;try{return new Blob([JSON.stringify({v:3,list:anime,extra:collectExtra()})]).size;}catch(e){try{return JSON.stringify(anime).length;}catch(_){return 0;}}}
-function genCode(){let s='';const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';for(let i=0;i<20;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+function genCode(){let s='';const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';for(let i=0;i<20;i++)s+=c[crypto.getRandomValues(new Uint32Array(1))[0]%c.length];return s;}
 let pushT;
 // ─── EVERY SETTING REACHES THE CLOUD ────────────────────────────────────────
 // save() pushes the list. Nothing pushed when only a SETTING changed, so a

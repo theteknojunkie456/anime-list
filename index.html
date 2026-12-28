@@ -8414,8 +8414,8 @@ async function loadRenameTargets(){
     return `<div class="src-opt" style="display:flex;align-items:center;gap:8px">
       <div style="flex:1;min-width:0"><div class="src-name">${nm} ${ren}</div>
       <div class="src-sub">${isOnline(d)?'online':(d.lastSeen?'last open '+relTime(d.lastSeen):'not seen yet')}${d.titles?` · until ${new Date(d.titles.until).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`:''}</div></div>
-      ${d.titles?`<button class="src-chip on" onclick="titlesClear('${escH(d.id)}')">Undo</button>`:''}
-      <button class="src-chip" onclick="renameOpen('${escH(d.id)}','${escH(plain).replace(/'/g,'&#39;')}')">Rename</button>
+      ${d.titles?`<button class="src-chip on" onclick="titlesClear('${jsq(d.id)}')">Undo</button>`:''}
+      <button class="src-chip" onclick="renameOpen('${jsq(d.id)}','${jsq(plain)}')">Rename</button>
     </div>`;
   }).join('');
 }
@@ -8430,8 +8430,8 @@ async function loadFunTargets(){
     return `<div class="src-opt" style="display:flex;align-items:center;gap:8px">
       <div style="flex:1;min-width:0"><div class="src-name">${presDot(d)}${escH(plain)} ${f?`<span class="src-tag">${escH(f.title)} · ep ${f.ep}</span>`:''}</div>
       <div class="src-sub">${f?`until ${new Date(f.until).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} · ${f.hits||0}/${f.maxHits} used`:presText(d)}</div></div>
-      ${f?`<button class="src-chip on" onclick="funStop('${escH(d.id)}')">Stop</button>`:''}
-      <button class="src-chip" onclick="funOpen('${escH(d.id)}','${escH(plain).replace(/'/g,'&#39;')}')">Set</button>
+      ${f?`<button class="src-chip on" onclick="funStop('${jsq(d.id)}')">Stop</button>`:''}
+      <button class="src-chip" onclick="funOpen('${jsq(d.id)}','${jsq(plain)}')">Set</button>
     </div>`;
   }).join('');
 }
@@ -8763,6 +8763,8 @@ function migrate(list){
   // once and permanently, rather than at each of the places a title is drawn.
   // Two passes, because some of these arrived double-encoded (&amp;#39;), and it
   // stays safe because every one of those surfaces still runs escH on the way out.
+  // ids land raw inside onclick strings, and a backup file can carry anything
+  mapped.forEach(a=>{a.id=safeId(a.id)||uid();});
   mapped.forEach(a=>{a.title=deEnt(a.title);a.genre=deEnt(a.genre);a.notes=deEnt(a.notes);});
   mapped.forEach(a=>{a.img=safeImg(a.img);a.banner=safeImg(a.banner);a.imgXL=safeImg(a.imgXL);a.bgImage=safeImg(a.bgImage);});
   return normalizeFinished(normalizeRatings(dedupeList(mapped).kept));   // no duplicates, no old rating scale, no "plan" that is actually finished
@@ -9807,7 +9809,7 @@ async function buildEnvelope(which){
   const {iv,ct}=await encList(JSON.stringify(which||realList()),cryptoKey);
   return {v:2,enc:1,iv,ct,pw:envWraps.pw,rec:envWraps.rec,pfk:envWraps.pfk};
 }
-function genRecoveryKey(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<24;i++)s+=c[Math.floor(Math.random()*c.length)];return s.replace(/(.{4})(?=.)/g,'$1-');}
+function genRecoveryKey(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<24;i++)s+=c[crypto.getRandomValues(new Uint32Array(1))[0]%c.length];return s.replace(/(.{4})(?=.)/g,'$1-');}
 function normRecovery(x){return (x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
 async function setAppPassword(){                      // first-time setup → new master key + recovery key
   const el=document.getElementById('newPwIn');const pw=el?el.value:'';
@@ -10502,7 +10504,7 @@ const SENT_BYTES='sync_sent_bytes';
 // what is to hand and the ciphertext is what travels.
 function lastSentBytes(){try{const v=+localStorage.getItem(SENT_BYTES);return v>0?v:0;}catch(e){return 0;}}
 function syncPayloadSize(){const sent=lastSentBytes();if(sent)return sent;try{return new Blob([JSON.stringify({v:3,list:anime,extra:collectExtra()})]).size;}catch(e){try{return JSON.stringify(anime).length;}catch(_){return 0;}}}
-function genCode(){let s='';const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';for(let i=0;i<20;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+function genCode(){let s='';const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';for(let i=0;i<20;i++)s+=c[crypto.getRandomValues(new Uint32Array(1))[0]%c.length];return s;}
 let pushT;
 // ─── EVERY SETTING REACHES THE CLOUD ────────────────────────────────────────
 // save() pushes the list. Nothing pushed when only a SETTING changed, so a
@@ -19631,7 +19633,7 @@ function partyCreate(){
     try{const el=document.getElementById('ptName');if(el){el.focus();el.scrollIntoView({block:'center'});}}catch(e){}
     return;}
   setPartyName(n);
-  const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<6;i++)code+=CH[Math.floor(Math.random()*CH.length)];
+  const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<6;i++)code+=CH[crypto.getRandomValues(new Uint32Array(1))[0]%CH.length];
   partyConnect(code,true);
   try{localStorage.setItem('party_active',code);}catch{}
   renderParty();toast('Party created. Share the code');
@@ -25824,7 +25826,7 @@ function watchOpen(i){
 // All localStorage + the KV mailbox. Gated to the web build (mirrors party=app).
 const FRIEND_COLORS=['#ff6b6b','#4dabf7','#51cf66','#ffd43b','#cc5de8','#20c997','#ff922b','#f783ac','#748ffc','#a9e34b'];
 function friendColor(code){let h=2166136261;const s=String(code||'');for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return FRIEND_COLORS[(h>>>0)%FRIEND_COLORS.length];}
-function myFriendCode(){try{let c=localStorage.getItem('friend_code');if(!c||!/^[A-Za-z0-9]{10,64}$/.test(c)){c=(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/[^A-Za-z0-9]/g,'').slice(0,16);while(c.length<12)c+='7';localStorage.setItem('friend_code',c);try{_mintedNow.add('friend_code');}catch(e){}}return c;}catch{return '';}}
+function myFriendCode(){try{let c=localStorage.getItem('friend_code');if(!c||!/^[A-Za-z0-9]{10,64}$/.test(c)){c=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');localStorage.setItem('friend_code',c);try{_mintedNow.add('friend_code');}catch(e){}}return c;}catch{return '';}}
 function myFriendName(){try{return localStorage.getItem('friend_name')||localStorage.getItem('party_name')||'';}catch{return '';}}
 function setMyFriendName(n){try{localStorage.setItem('friend_name',String(n||'').slice(0,40));}catch{}}
 function friendsList(){try{const a=JSON.parse(localStorage.getItem('friends')||'[]');return Array.isArray(a)?a:[];}catch{return [];}}
@@ -25908,6 +25910,13 @@ async function healFriendships(){
   try{localStorage.setItem(FR_ANNOUNCED,JSON.stringify(done.slice(-300)));}catch(e){}
 }
 setTimeout(()=>{try{healFriendships();}catch(e){}},4200);
+// An 'accept' from someone I never asked would add them without me doing anything,
+// and anyone can send one. It becomes a normal request, so one tap still heals a
+// one-sided friendship.
+function unaskedAccept(m,friends){
+  const c=m.from.code;
+  if(m.type==='accept'&&!friends.some(f=>f.code===c)&&!friendsOut().some(f=>f.code===c))m.type='request';
+}
 async function pullFriendReqs(){
   // Was disabled on the official app while the Friends UI stayed visible, so the
   // app could send a request and never receive the acceptance — the friendship
@@ -25923,6 +25932,7 @@ async function pullFriendReqs(){
       m.from.code=safeCode(m.from.code); m.id=safeId(m.id); if(!m.from.code)continue;
       refreshFriendName(m.from.code,m.from.name,m.at);   // keep friend names current (newest wins)
       if(handled.includes(m.id))continue;
+      unaskedAccept(m,friends);
       if(m.type==='accept'){
         if(!friends.some(f=>f.code===m.from.code)){friends.push(newFriendObj(m.from.code,m.from.name,m.at));changed=true;}
         saveFriendsOut(friendsOut().filter(f=>f.code!==m.from.code));
@@ -25975,6 +25985,7 @@ function mergeFriendMsg(m){
   refreshFriendName(m.from.code,m.from.name,m.at);
   if(frHandled().includes(m.id))return;
   let friends=friendsList();
+  unaskedAccept(m,friends);
   if(m.type==='accept'){
     if(!friends.some(f=>f.code===m.from.code)){friends.push(newFriendObj(m.from.code,m.from.name,m.at));saveFriends(friends);}
     saveFriendsOut(friendsOut().filter(f=>f.code!==m.from.code));

@@ -649,7 +649,7 @@ async function buildEnvelope(which){
   const {iv,ct}=await encList(JSON.stringify(which||realList()),cryptoKey);
   return {v:2,enc:1,iv,ct,pw:envWraps.pw,rec:envWraps.rec,pfk:envWraps.pfk};
 }
-function genRecoveryKey(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<24;i++)s+=c[Math.floor(Math.random()*c.length)];return s.replace(/(.{4})(?=.)/g,'$1-');}
+function genRecoveryKey(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<24;i++)s+=c[crypto.getRandomValues(new Uint32Array(1))[0]%c.length];return s.replace(/(.{4})(?=.)/g,'$1-');}
 function normRecovery(x){return (x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
 async function setAppPassword(){                      // first-time setup → new master key + recovery key
   const el=document.getElementById('newPwIn');const pw=el?el.value:'';
